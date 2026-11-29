@@ -1159,9 +1159,19 @@ def _is_named_color_reference(source_file: KotlinFile, index: int) -> bool:
 REGISTRY_HEADER = ["Component", "Pen component", "Composable", "Required testTag", "Wraps Material"]
 
 
+def product_docs_root(project_root: Path) -> Path:
+    """Product docs live in the common harness (mobile-harness-engineering) two levels above this app;
+    a project root with its own docs/product/ (e.g. a contract fixture) keeps using it."""
+    if (project_root / "docs" / "product").is_dir():
+        return project_root
+    override = os.environ.get("HARNESS_COMMON_ROOT")
+    common = Path(override) if override else Path(__file__).resolve().parents[4]
+    return common if (common / "docs" / "product").is_dir() else project_root
+
+
 def load_component_registry(project_root: Path) -> list[tuple[str, str, set[str]]]:
     """(component, wrapper path, wrapped Material primitives) from the design-system Component Registry."""
-    design_system = project_root / "docs" / "product" / "design_system.md"
+    design_system = product_docs_root(project_root) / "docs" / "product" / "design_system.md"
     if not design_system.is_file():
         return []
     lines = design_system.read_text(encoding="utf-8").splitlines()

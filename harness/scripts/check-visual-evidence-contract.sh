@@ -10,6 +10,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_DIR/harness-common.sh"
 FEATURE_DIR="${1:-}"
 MODE="${2:---evaluate}"
 ROOT_DIR="${HARNESS_PROJECT_ROOT:-$(pwd)}"
@@ -69,8 +70,9 @@ fi
 REPORT="$FEATURE_DIR/ui_verification.json"
 [ -f "$REPORT" ] || fail "missing $REPORT (record the conformance review before the slice can pass)"
 args=("$CONTRACT" --test-plan "$TEST_PLAN" --report "$REPORT" --runtime --project-root "$ROOT_DIR")
-if [ -f "$ROOT_DIR/docs/product/design_system.md" ]; then
-  args+=(--design-system "$ROOT_DIR/docs/product/design_system.md")
+DESIGN_SYSTEM="$(harness_product_root "$ROOT_DIR")/docs/product/design_system.md"
+if [ -f "$DESIGN_SYSTEM" ]; then
+  args+=(--design-system "$DESIGN_SYSTEM")
 fi
 python3 "$SCRIPT_DIR/check-ui-contract.py" "${args[@]}"
 echo "PASS: every UI state has an approved conformance review."

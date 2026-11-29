@@ -68,7 +68,7 @@ def heading_index(lines, heading):
     return None
 
 
-def table(path, heading, columns):
+def table(path, heading, columns, allow_empty=False):
     if not path.is_file():
         fail(f"missing {path}")
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -88,7 +88,7 @@ def table(path, heading, columns):
         rows.append(cells)
     if not rows or rows[0] != columns:
         fail(f"{path} ## {heading} needs columns: {', '.join(columns)}")
-    if len(rows) < 2:
+    if len(rows) < 2 and not allow_empty:
         fail(f"{path} ## {heading} has no state rows")
     for row in rows[1:]:
         if len(row) != len(columns) or any(not cell or "<" in cell or ">" in cell for cell in row):
@@ -108,7 +108,8 @@ def component_names(value):
 
 
 def registry(design_system):
-    rows = table(design_system, "Component Registry", REGISTRY_COLUMNS)
+    # A new product may register no components yet; any reused component then fails as unregistered.
+    rows = table(design_system, "Component Registry", REGISTRY_COLUMNS, allow_empty=True)
     names = set()
     for row in rows:
         names.add(row["Component"])

@@ -331,4 +331,22 @@ expect_fail "not approved and PASS" "$C" --base main --complete
 printf '{"state_results": [{"state_id": "default", "review_decision": "approved", "result": "PASS"}]}' > "$C/ui_verification.json"
 expect_pass "$C" --base main --complete
 
+# 10. split layout: the change record lives in the common harness repo while the code lives in an
+#     app submodule repo. The diff must come from the app repo (the current repo when it is nested
+#     inside the docs repo, or HARNESS_PROJECT_ROOT); otherwise production edits go uncounted.
+D="$(new_repo split-docs)"; C="$D/.scratch/2026-11-15-qc-1"
+A="$D/android/App"
+mkdir -p "$A/app/src/main/java/a/ui" "$A/app/src/test/java/a"
+git -C "$A" init -q -b main
+git -C "$A" config user.email t@t; git -C "$A" config user.name t
+echo "class EditorViewModel" > "$A/app/src/main/java/a/ui/EditorViewModel.kt"
+git -C "$A" add -A; git -C "$A" commit -qm base
+git -C "$A" checkout -qb work
+echo "class EditorViewModelTest" > "$A/app/src/test/java/a/EditorViewModelTest.kt"
+write_intent "$C" "$OK" test-only "None — test-only" "[x]"
+(cd "$A" && expect_pass "$C" --base main) || exit 1
+echo "class EditorViewModel { val x = 2 }" > "$A/app/src/main/java/a/ui/EditorViewModel.kt"
+(cd "$A" && expect_fail "test-only change must not modify production" "$C" --base main) || exit 1
+HARNESS_PROJECT_ROOT="$A" expect_fail "test-only change must not modify production" "$C" --base main
+
 echo "PASS: quick-change contract (refactor, behavior incl. existing-screen UI, appearance, bug-fix, test-only, and data-logic changes accepted; record, scope, contract-code, file-cap, delta, scenario-count, Rule Applicability, Approach, design-source, Differences, logic-file, theme-approval, ui_verification, central-spec merge, structural-test, RED/GREEN, and test-only violations rejected)."

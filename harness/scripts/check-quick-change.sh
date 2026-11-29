@@ -11,6 +11,7 @@ set -euo pipefail
 
 exec python3 - "$@" <<'PY'
 import json
+import os
 import re
 import subprocess
 import sys
@@ -61,7 +62,8 @@ def fail(msg):
     errors.append(msg)
 
 def git(*cmd, check=True):
-    r = subprocess.run(["git", "-C", str(root), *cmd], capture_output=True, text=True)
+    # The diff is the app's: code lives in the app repo, which may be a submodule of the docs repo.
+    r = subprocess.run(["git", "-C", str(app_root), *cmd], capture_output=True, text=True)
     if check and r.returncode != 0:
         raise SystemExit(f"FAIL: git {' '.join(cmd)}: {r.stderr.strip()}")
     return r
@@ -99,6 +101,18 @@ if len(re.findall(r"^\s*-\s*\[[xX]\]", entry, re.M)) < ENTRY_ITEMS:
 
 root = Path(subprocess.run(["git", "-C", str(change_dir), "rev-parse", "--show-toplevel"],
                            capture_output=True, text=True, check=True).stdout.strip())
+# root holds the change record and living requirements (the common harness repo). The code under
+# review lives in app_root: HARNESS_PROJECT_ROOT, else the current repo when it is an app submodule
+# inside root, else root itself (single-repo layout).
+app_root = root
+if os.environ.get("HARNESS_PROJECT_ROOT"):
+    app_root = Path(os.environ["HARNESS_PROJECT_ROOT"]).resolve()
+else:
+    cwd_top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if cwd_top.returncode == 0:
+        candidate = Path(cwd_top.stdout.strip()).resolve()
+        if candidate != root.resolve() and root.resolve() in candidate.parents:
+            app_root = candidate
 
 scenario = section(text, "## Scenario Affected") or ""
 specs = sorted((change_dir / "specs").glob("*.md")) if (change_dir / "specs").is_dir() else []
@@ -231,7 +245,7 @@ for path in sorted(changed):
         if CONTRACT_PATH.search(path):
             fail(f"{path}: DTO/API contract changes are outside quick-change scope")
         prod_kt.append(path)
-        f = root / path
+        f = app_root / path
         src = f.read_text() if f.is_file() else ""
         if kind == "appearance":
             if APPEARANCE_FORBIDDEN.search(path) or "/ui/" not in path:
