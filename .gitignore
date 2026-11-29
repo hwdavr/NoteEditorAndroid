@@ -28,3 +28,6 @@
 # Retired Roborazzi golden output and draft Pen candidates (canonical design: UX/NotesApp.pen).
 /.scratch/**/visual_evidence/
 /.scratch/**/*.pen
+
+# Harness script bytecode
+__pycache__/
