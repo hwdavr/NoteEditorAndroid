@@ -1,0 +1,30 @@
+.gradle/
+/local.properties
+/.idea/
+/.freebuff/
+/.trae-html-share-packages/
+/build/
+/app/build/
+/docs/changes/
+/docs/current/
+*.iml
+.DS_Store
+/.qa-artifacts/
+
+# Local OpenPencil CLI install
+/.scratch/openpencil-cli/
+
+# Raw runtime output in feature workspaces (.agents/rules/artifact-retention.md).
+# Commit the written record (summaries, plans, JSON, design/review images); never raw output.
+/.scratch/**/*.log
+/.scratch/**/*.logcat
+/.scratch/**/*.apk
+/.scratch/**/*.aab
+/.scratch/**/*.mp4
+/.scratch/**/*.webm
+/.scratch/**/*.ndjson
+/.scratch/**/*.hprof
+/.scratch/**/*.trace
+# Retired Roborazzi golden output and draft Pen candidates (canonical design: UX/NotesApp.pen).
+/.scratch/**/visual_evidence/
+/.scratch/**/*.pen

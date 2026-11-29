@@ -1,0 +1,161 @@
+build:
+  maxIssues: 0
+  excludeCorrectable: false
+
+complexity:
+  active: true
+  ComplexCondition:
+    active: true
+    threshold: 4
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 30
+  LargeClass:
+    active: true
+    threshold: 1000
+  LongMethod:
+    active: true
+    threshold: 350
+  LongParameterList:
+    active: true
+    functionThreshold: 20
+    constructorThreshold: 7
+    ignoreDefaultParameters: true
+    ignoreDataClasses: true
+    ignoreAnnotatedParameter: []
+  NestedBlockDepth:
+    active: true
+    threshold: 6
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 30
+    thresholdInClasses: 30
+    thresholdInInterfaces: 30
+    thresholdInObjects: 30
+    thresholdInEnums: 30
+    ignoreDeprecated: false
+    ignorePrivate: false
+    ignoreOverridden: false
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunWithFlowReturnType:
+    active: true
+
+empty-blocks:
+  active: true
+
+exceptions:
+  active: true
+  TooGenericExceptionCaught:
+    active: true
+    exceptionNames:
+      - ArrayIndexOutOfBoundsException
+      - Error
+      - IllegalMonitorStateException
+      - IndexOutOfBoundsException
+      - NullPointerException
+      - RuntimeException
+  TooGenericExceptionThrown:
+    active: true
+    exceptionNames:
+      - Error
+      - Exception
+      - RuntimeException
+      - Throwable
+
+naming:
+  active: true
+  FunctionNaming:
+    active: true
+    # Allow @Composable functions to use PascalCase
+    ignoreAnnotated:
+      - "Composable"
+      - "androidx.compose.runtime.Composable"
+  TopLevelPropertyNaming:
+    active: true
+    constantPattern: "[A-Z][_A-Z0-9]*"
+    propertyPattern: "[A-Za-z][_A-Za-z0-9]*"
+    privatePropertyPattern: "_?[A-Za-z][_A-Za-z0-9]*"
+
+performance:
+  active: true
+  SpreadOperator:
+    active: false
+
+potential-bugs:
+  active: true
+
+style:
+  active: true
+  ForbiddenComment:
+    active: false
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    active: true
+    maxLineLength: 120
+    excludePackageStatements: true
+    excludeImportStatements: true
+    excludeCommentStatements: true
+  ReturnCount:
+    active: true
+    max: 3
+    excludedFunctions:
+      - "equals"
+    excludeLabeled: false
+    excludeReturnFromLambda: true
+    excludeGuardClauses: true
+  UnusedPrivateMember:
+    active: true
+    allowedNames: "(_|ignored|expected|serialVersionUID)"
+  WildcardImport:
+    active: false
+  # ── Layer boundary import enforcement ─────────────────────────────────────
+  # Enforces android-architecture.md layer rules via Detekt ForbiddenImport.
+  # Replaces the import-based checks previously in check-architecture-rules.sh / .cmd.
+  #
+  # Scoping notes:
+  #   - excludes: test source sets are excluded because repository/data-layer tests
+  #     legitimately import the classes they are testing.
+  #   - di/ files are excluded because Hilt modules wire data-layer implementations
+  #     to domain interfaces — that is their entire purpose.
+  #   - Android framework imports (android.content.*, android.app.*) are NOT listed
+  #     here because Detekt cannot scope a rule to a subdirectory (e.g. domain/ only).
+  #     Those checks remain in check-architecture-rules.sh / .cmd Section 3 (domain files only).
+  ForbiddenImport:
+    active: true
+    excludes:
+      # Test sources legitimately import data-layer classes under test
+      - '**/src/test/**'
+      - '**/src/androidTest/**'
+      # Hilt DI modules wire data-layer implementations to domain interfaces
+      - '**/di/**'
+      # The data layer itself is where Room, Retrofit, DTOs, and DAOs live
+      - '**/data/**'
+    imports:
+      # ── Production UI / Presentation / Domain must not import data-layer impl packages ──
+      - value: 'com.example.notesapp.data.remote.*'
+        reason: 'Data-layer remote classes (DTOs, ApiService) must not be imported outside the data layer. Use domain interfaces instead.'
+      - value: 'com.example.notesapp.data.local.*'
+        reason: 'Data-layer local/Room classes (DAOs, Entities) must not be imported outside the data layer.'
+      - value: 'com.example.notesapp.data.repository.*'
+        reason: 'Repository implementations must not be imported outside the data layer. Depend on domain interfaces.'
+      # ── Retrofit must never appear in production code outside the data layer ──
+      # (test sources excluded above, so integration test base class is not flagged)
+      - value: 'retrofit2.*'
+        reason: 'Retrofit must not be imported in ViewModels, domain, or UI. All network access goes through repositories.'
+      # ── Room must not appear outside the data layer ───────────────────────────
+      - value: 'androidx.room.*'
+        reason: 'Room must not be imported outside the data layer. Use repository interfaces defined in the domain layer.'
+
+      # ── Security-sensitive imports ────────────────────────────────────────
+      # These APIs bypass the approved OkHttp/Retrofit transport or provide an
+      # always-trusting TLS implementation. Import checks are syntax-based, so
+      # they remain effective in the standard non-type-resolved Detekt task.
+      - value: 'java.net.HttpURLConnection'
+        reason: 'Use the approved OkHttp/Retrofit transport abstraction so HTTPS and timeout policy are centralized.'
+      - value: 'org.apache.http.conn.ssl.AllowAllHostnameVerifier'
+        reason: 'This hostname verifier trusts every host and disables TLS hostname verification.'
