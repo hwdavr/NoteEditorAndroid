@@ -3,7 +3,7 @@ Platform index. Read the common `AGENTS.md` (mobile-harness-engineering root) fi
 
 **Stack**: Kotlin · Jetpack Compose · Material 3 · Navigation Compose · Room · Hilt · KSP · Java 17 · minSdk 24 / targetSdk 34. Module: `app/`.
 
-**Load**: L1 `.agents/rules/android-architecture.md`; UI work `compose-rules.md`; SEC triggers `android-security.md`. This repo's `.agents/rules/` and `.agents/skills/` (`android-*`, `design-to-ui`, `ui-verification`, `security-and-hardening`) hold the Android detail behind the common ones; `harness/scripts/` holds the Android gates.
+**Load**: L1 `.agents/rules/android-architecture.md`; UI work `compose-rules.md`; SEC triggers `android-security.md`. This repo's `.agents/rules/` and `.agents/skills/` (`android-*`, `ui-verification`, `security-and-hardening`) hold the Android detail behind the common ones; `harness/scripts/` holds the Android gates.
 
 **Concrete APIs**: secrets `local.properties` + `BuildConfig`; strings `stringResource()`; test IDs `testTag`; boundary tests via `run-android-instrumented-tests.sh`; approval needed for `@Suppress`, `@SuppressLint`, `tools:ignore`, ktlint/detekt disables, baselines.
 
