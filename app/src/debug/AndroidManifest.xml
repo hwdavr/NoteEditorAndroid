@@ -2,9 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application android:networkSecurityConfig="@xml/debug_localhost_network_security_config">
-        <activity
-            android:name=".HiltTestActivity"
-            android:exported="false" />
     </application>
 
 </manifest>
