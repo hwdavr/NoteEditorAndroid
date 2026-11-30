@@ -71,7 +71,7 @@ unaffected sections and their checklist rows; a skipped layer must be recorded a
 
 ## Output
 
-Update the active summary (`$FEATURE_DIR/summary.md`, or `summary_{feature_id}.md` in the sliced lane): mark the Implementation (Data + Domain + UI) stage complete.
+Record the stage from the common harness root once the build passes: `python3 harness/scripts/record-stage.py "$FEATURE_DIR" --stage Implementation --platform android -- ./android/gradlew -p android assembleDebug` (sliced lane: `--stage Implement --slice <feature_id>`). It is recorded only on exit 0. List the changed files in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in the sliced lane); never edit the Stage Progress table.
 
 ---
 

@@ -14,7 +14,7 @@ An adversarial evaluator pass covering requirement-to-test traceability, test qu
 Identify the active workflow first. The test-review report is an **output**, never an input.
 
 - **Single-lane review**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, `test-plan.md`, `summary.md`, and any testing-stage evidence.
-- **Harness evaluation**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, the slice's `test-plan.md` section, `$FEATURE_DIR/feature_list.json`, the active slice summary, and testing-stage evidence recorded in `$FEATURE_DIR/summary.md` or the slice summary.
+- **Harness evaluation**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, the slice's `test-plan.md` section, `$FEATURE_DIR/feature_list.json`, the slice's `## Slice <ID>` section of `$FEATURE_DIR/summary.md`, and its testing-stage evidence and stage receipts (`evidence/stage-receipts.jsonl`).
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   `harness/templates/test-review-template.md`, and

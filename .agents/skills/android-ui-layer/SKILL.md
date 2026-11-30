@@ -82,8 +82,8 @@ Updated / created:
 - Navigation graph (if changed)
 - `strings.xml` (for all new copy)
 
-Record the UI layer changes in the active summary (`$FEATURE_DIR/summary.md`, or the slice
-summary): files changed, UiState branches covered, testTags added, and registered components reused.
+Record the UI layer changes in `$FEATURE_DIR/summary.md` (the slice's `## Slice <ID>` section in
+the sliced lane; the stage itself is recorded by `android-implementation`): files changed, UiState branches covered, testTags added, and registered components reused.
 
 ---
 
