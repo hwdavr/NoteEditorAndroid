@@ -34,4 +34,4 @@ UI appearance is approved by a conformance review, never by a screenshot golden.
 ## Rendered Rich-Text Evidence
 
 Assert the rendered node's `AnnotatedString` span styles through `SemanticsProperties.Text`, plus the
-review capture; run `bash harness/scripts/check-rendered-output-contract.sh` for the named method.
+review capture; run `bash harness/scripts/check-rendered-output-contract.sh --platform android` for the named method.

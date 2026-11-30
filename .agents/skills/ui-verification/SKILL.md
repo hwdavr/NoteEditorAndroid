@@ -128,8 +128,9 @@ A claim that formatted text is visible needs a test asserting the rendered node'
 span styles through `SemanticsProperties.Text`, plus the review capture:
 
 ```bash
-bash harness/scripts/check-rendered-output-contract.sh \
-  --project-root . --test-file <file> --test-method <method> --claim <claim>
+# from the common harness root
+bash harness/scripts/check-rendered-output-contract.sh --platform android \
+  --project-root android --test-file <file> --test-method <method> --claim <claim>
 ```
 
 ## Output
@@ -139,8 +140,9 @@ fill one `state_results` entry per `UI_contract.md` state (capture, review-captu
 check and result, reused components, decision, approver, date, notes, result). Validate:
 
 ```bash
+# from the common harness root
 bash harness/scripts/check-ui-verification-artifact.sh "$FEATURE_DIR"
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/check-visual-evidence-contract.sh --platform android "$FEATURE_DIR" --evaluate
 ```
 
 then the workflow's `ui-verification` stage gate. Record command results in the summary.

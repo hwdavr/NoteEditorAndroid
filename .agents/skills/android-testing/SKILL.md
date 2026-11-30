@@ -107,14 +107,14 @@ and runtime in the stage evidence. Keep verbose output in a referenced log or ge
 Do not report project coverage from a scoped test run.
 
 For the harness workflow, after writing tests and before leaving this stage, run the
-acceptance-test traceability checker in evaluation mode:
+acceptance-test traceability checker (a common gate) in evaluation mode from the common harness root:
 
-    bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate "$FEATURE_ID"
+    bash harness/scripts/check-acceptance-test-traceability.sh --platform android "$FEATURE_DIR" --evaluate "$FEATURE_ID"
 
 The gate requires every selected acceptance Test ID to name a real Kotlin test method,
 a suite-scoped Gradle selector, and any declared shared JSON scenario to be referenced
 from the named method. For a required production journey, also run
-`bash harness/scripts/check-journey-test-contract.sh` with the planned test file,
+`bash harness/scripts/check-journey-test-contract.sh --platform android` with the planned test file,
 method, and production entry point; the source checker must find the real graph,
 gestures, return boundary, and visible post-return assertion.
 

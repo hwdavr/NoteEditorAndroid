@@ -46,7 +46,7 @@ Checklist for reviewing any code change before it is considered complete.
 - [ ] UI states have an approved conformance review (capture at Viewport, structural check, registered components); no screenshot golden was recorded or compared.
 - [ ] `koverLog` coverage ≥ 80% overall, ≥ 90% for new classes
 - [ ] All tests pass: `./gradlew testDebugUnitTest`
-- [ ] Declared offline assets (`file:///android_asset/`) exist on disk — run `bash harness/scripts/check-declared-assets.sh`
+- [ ] Declared offline assets (`file:///android_asset/`) exist on disk — run `bash harness/scripts/check-declared-assets.sh --platform android "$FEATURE_DIR"` from the common harness root
 - [ ] Full-source rules bundle passes — run `bash harness/scripts/check-full-source-rules.sh` (or `harness\scripts\check-full-source-rules.cmd` on Windows); this includes the AI/WebView security evaluator and contract test
 - [ ] Rendering/generation tests assert semantic content (node labels, shapes, connectors), not just envelope tags (`<svg>`, `<html>`) — confirm the test-assertion result from the full-source bundle or run `bash harness/scripts/check-test-assertions-quality.sh` for diagnosis
 

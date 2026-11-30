@@ -2,6 +2,10 @@
 
 ## Purpose
 Defines the minimum set of checks that must pass before a change is considered ready to merge.
+Sections 1–8b and the Conditional Checks run from this app's root. Sections 9–13a are the common
+workflow gates and their Android contract tests: they live in the mobile-harness-engineering
+`harness/scripts/` and run from that root with `--platform android`; this app's facts for them (source
+sets, Gradle / AndroidJUnitRunner commands, the Kotlin AST checker) are in `harness/platform_adapter.py`.
 
 ---
 
@@ -137,7 +141,7 @@ maps every Required row, and the stage gate rejects incomplete matrices.
 
 ### 9a. Separate UX Design Stage Contract
 ```bash
-python3 harness/scripts/tests/ux-design-stage-contract-test.py
+python3 harness/scripts/tests/platform/android/ux-design-stage-contract-test.py
 ```
 **Must pass.** The `design.md` Screen States lead to a complete UI_contract inventory before Pen
 generation. Inventory gates allow only design-reference fields and Reused components to be Pending;
@@ -145,7 +149,7 @@ full UX/planning gates require completed references and registered components. N
 
 ### 9b. Dated Workspace and Analyze Gates
 ```bash
-bash harness/scripts/tests/stage-artifacts-lanes-contract-test.sh
+bash harness/scripts/tests/platform/android/stage-artifacts-lanes-contract-test.sh
 bash harness/scripts/tests/spec-plan-consistency-contract-test.sh
 ```
 **Must pass.** Every lane works in one `.scratch/<YYYY-MM-DD>-<feature-id>/` workspace; the analyze
@@ -153,8 +157,8 @@ gate keeps the approved `intent.md`, `design.md`, and `specs/` deltas, `implemen
 `tasks.md` and `feature_list.json` consistent.
 
 ### 10. Acceptance-Test Traceability Contract
-bash harness/scripts/check-acceptance-test-traceability.sh "$FEATURE_DIR" --evaluate
-bash harness/scripts/tests/acceptance-test-traceability-contract-test.sh
+bash harness/scripts/check-acceptance-test-traceability.sh --platform android "$FEATURE_DIR" --evaluate
+bash harness/scripts/tests/platform/android/acceptance-test-traceability-contract-test.sh
 
 **Must pass** before a harness slice is marked tested or evaluated. It proves that
 each acceptance Test ID maps to one declared Kotlin test method, a suite-scoped Gradle
@@ -164,12 +168,12 @@ the same gate invokes the rendered-output contract for the named span-style test
 
 ### 10.0 Rendered Output Evidence Contract
 ```bash
-bash harness/scripts/check-rendered-output-contract.sh \
-  --project-root "$PWD" \
+bash harness/scripts/check-rendered-output-contract.sh --platform android \
+  --project-root android \
   --test-file app/src/test/java/<package>/<Feature>RenderedTextTest.kt \
   --test-method <method> \
   --claim "Following text visibly inherits Bold"
-bash harness/scripts/tests/rendered-output-contract-test.sh
+bash harness/scripts/tests/platform/android/rendered-output-contract-test.sh
 ```
 **Must pass** for any acceptance, reproduction, or visual row that claims formatted
 text is visibly rendered. The named test method must assert the rendered node's
@@ -180,8 +184,8 @@ the claim is explicit.
 
 ### 10.1 Production Journey Planning Contract
 ```bash
-bash harness/scripts/check-journey-planning-contract.sh "$FEATURE_DIR"
-bash harness/scripts/tests/journey-planning-contract-test.sh
+bash harness/scripts/check-journey-planning-contract.sh --platform android "$FEATURE_DIR"
+bash harness/scripts/tests/platform/android/journey-planning-contract-test.sh
 ```
 **Must pass during harness planning.** It requires every slice to classify whether
 it crosses a production navigation/lifecycle boundary, mirrors that decision in
@@ -190,8 +194,8 @@ production-entry instrumented journey with real actions, a return boundary, and 
 visible post-return assertion.
 
 ### 10a. Evaluation/Fix Lifecycle Contract
-bash harness/scripts/check-evaluation-fix-contract.sh "$FEATURE_DIR" --evaluation
-bash harness/scripts/tests/review-lifecycle-contract-test.sh
+bash harness/scripts/check-evaluation-fix-contract.sh --platform android "$FEATURE_DIR" --evaluation
+bash harness/scripts/tests/platform/android/review-lifecycle-contract-test.sh
 
 **Must pass** whenever evaluator/fix workflows, review templates, or their artifact
 validators change. It rejects score/routing mismatches, contradictory successful
@@ -207,7 +211,7 @@ fails or its prerequisite is unavailable.
 
 ### 10c. Project Documentation Root Contract
 ```bash
-bash harness/scripts/tests/project-doc-location-contract-test.sh
+bash harness/scripts/tests/platform/android/project-doc-location-contract-test.sh
 ```
 **Must pass** when stage artifact location handling changes. Stage artifacts are accepted only
 in dated `.scratch/<YYYY-MM-DD>-<feature-id>/` workspaces of the consumer repository; `docs/current/`
@@ -215,7 +219,7 @@ and workspaces inside the shared harness checkout are rejected.
 
 ### 10d. Production Journey Contract
 ```bash
-bash harness/scripts/tests/journey-test-contract-test.sh
+bash harness/scripts/tests/platform/android/journey-test-contract-test.sh
 ```
 **Must pass** for navigation, saved-state, back-stack, destination-recreation, and
 post-return persistence regressions. It rejects direct-ViewModel or Content-only tests
@@ -234,17 +238,17 @@ template paths, and unavailable evaluator skill names in `.agents/agents/`.
 ### 11. Platform Capability Evidence (when a platform boundary is in scope)
 ```bash
 # Generator: validates the selected slice's platform-boundary ownership.
-bash harness/scripts/check-platform-evidence.sh "$FEATURE_DIR" --evaluate --slice "$FEATURE_ID"
+bash harness/scripts/check-platform-evidence.sh --platform android "$FEATURE_DIR" --evaluate --slice "$FEATURE_ID"
 
 # Final feature evaluation: validates every declared real boundary.
-bash harness/scripts/check-platform-evidence.sh "$FEATURE_DIR" --evaluate
+bash harness/scripts/check-platform-evidence.sh --platform android "$FEATURE_DIR" --evaluate
 ```
 **Must pass.** A non-owning slice validates the declared contract without waiting for a later slice's boundary test. The boundary-owning slice and final feature evaluation reject missing capability matrices, pending/unavailable/skipped runtime evidence, and fake-only platform-boundary tests.
 
 ### 12. UI Conformance Review Contract (when the change has UI scope)
 ```bash
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --planning   # at planning
-bash harness/scripts/check-visual-evidence-contract.sh "$FEATURE_DIR" --evaluate   # before passing
+bash harness/scripts/check-visual-evidence-contract.sh --platform android "$FEATURE_DIR" --planning   # at planning
+bash harness/scripts/check-visual-evidence-contract.sh --platform android "$FEATURE_DIR" --evaluate   # before passing
 ```
 **Must pass.** Planning rejects retired `TC-*-VIS` rows and Roborazzi golden commands, and (sliced
 lane) requires exactly one final UI slice to own the conformance review. Evaluation requires
@@ -254,7 +258,7 @@ and the user's approval.
 
 ### 13. Keyboard State Contract (when a planned screen or bottom sheet has text input)
 ```bash
-bash harness/scripts/check-keyboard-mockup-contract.sh "$FEATURE_DIR"
+bash harness/scripts/check-keyboard-mockup-contract.sh --platform android "$FEATURE_DIR"
 ```
 **Must pass during harness planning.** This compatibility command validates UI_contract.md through
 the shared UI checker. Before Pen, pass `--inventory`: closed/open/dismissed state mappings and
@@ -266,7 +270,7 @@ also checks the focused input/required tags and the IME visible region. No desig
 ### 13a. IME State and Production Boundary Contract
 
 ```bash
-bash harness/scripts/tests/ime-state-boundary-contract-test.sh
+bash harness/scripts/tests/platform/android/ime-state-boundary-contract-test.sh
 ```
 
 **Must pass for harness changes.** The UI/bug-fixing gates require an editable-input inventory,
