@@ -17,15 +17,15 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 ## Load
 
 **At a new session, load L1:**
-- `rules/android-architecture.md` (skip if already loaded this session — L1 is session-scoped)
-- `rules/implementation-rules.md` (skip if already loaded this session)
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read
+- rule `ARCH` (skip if already loaded this session — L1 is session-scoped)
+- rule `IMPL` (skip if already loaded this session)
+- rule `TEST` is auto-loaded as a system rule — do not re-read
 
 **Then load only triggered context:**
-- `rules/api-contract-rules.md` when API is `Required` or excepted
-- `rules/compose-rules.md`, `rules/localization-rules.md`, `docs/product/design_system.md`, `UI_contract.md`, and its Pen/reference mappings when the slice affects UI
-- `rules/navigation-rules.md`, `rules/analytics-rules.md`, and `rules/observability.md` only when their Rule Applicability decision is `Required` or excepted
-- `rules/android-security.md` when `SEC` is Required or excepted, or the slice newly triggers authentication, sensitive storage, URI/IPC, exported components, networking/TLS, WebView, AI/model, SDK, or release-security scope
+- rule `API` when API is `Required` or excepted
+- rules `SUI`, `L10N`, `docs/product/design_system.md`, `UI_contract.md`, and its Pen/reference mappings when the slice affects UI
+- rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
+- rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers authentication, sensitive storage, URI/IPC, exported components, networking/TLS, WebView, AI/model, SDK, or release-security scope
 
 **Single lane** (`single-lane-generator`), all in `$FEATURE_DIR`:
 - `implementation-plan.md` — the approved plan: Rule Applicability, file list, UiState, UI State Stages and their reused registered components
@@ -34,7 +34,7 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 - `design/` — `*.layout.json` (extracted from the design source: the sizes, gaps, paddings, text sizes, line heights and copy to implement) and the PNG exports (review aid only; view them, never measure them)
 
 **Sliced lane** (`sliced-lane-generator`):
-- Run `bash harness/scripts/print-context-index.sh --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"` and use its hashes and source pointers.
+- From the common harness root, run `bash harness/scripts/print-context-index.sh --platform android --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"` and use its hashes and source pointers.
 - Read only the selected story's `tasks.md` section, its mapped requirements in the `specs/` deltas, and its `### US-n` acceptance rows in `test-plan.md`. Read the selected `feature_list.json` entry for execution flags and verification IDs.
 - Work the slice's tasks in order (Prerequisites, Implementation, Tests, Final checks). When a task is finished, set `done: true` in the slice's `tasks` in `feature_list.json` and tick its checkbox in `tasks.md`; a slice cannot be `passing` while any of its tasks is not done.
 - Read the summary only for execution-stage evidence, blockers, and decisions made after approval; never treat it as a second requirement source.

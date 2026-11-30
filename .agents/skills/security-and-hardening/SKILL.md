@@ -11,7 +11,7 @@ Security-first development practices for Android applications. Treat every exter
 
 ## Governing Rule
 
-Before applying this skill, load `.agents/rules/android-security.md` whenever the
+Before applying this skill, load rule `SEC` whenever the
 change touches one of its Android trust boundaries. That rule is the authoritative
 baseline and evidence contract; this skill provides the operational guidance and
 must not weaken, suppress, or replace it.

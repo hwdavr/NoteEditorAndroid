@@ -18,7 +18,7 @@ or approved exceptions.
 
 When a change touches authentication, sensitive storage, URI/IPC, exported
 components, networking/TLS, WebView, AI/model, SDK, or release-security boundaries,
-also load `.agents/rules/android-security.md`. The full-source bundle is the
+also load rule `SEC`. The full-source bundle is the
 canonical mechanical security entry point and includes the AI/WebView evaluator and
 its contract test; do not add suppressions or bypasses to make it pass.
 

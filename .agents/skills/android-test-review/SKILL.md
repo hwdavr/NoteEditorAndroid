@@ -16,12 +16,12 @@ Identify the active workflow first. The test-review report is an **output**, nev
 - **Single-lane review**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, `test-plan.md`, `summary.md`, and any testing-stage evidence.
 - **Harness evaluation**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, the slice's `test-plan.md` section, `$FEATURE_DIR/feature_list.json`, the active slice summary, and testing-stage evidence recorded in `$FEATURE_DIR/summary.md` or the slice summary.
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read. Also load `rules/testing-practices.md`,
+- rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
   `harness/templates/test-review-template.md`, and
   `harness/templates/rule-applicability-template.md`.
-- Load `rules/testing-runtime-evidence.md` only when the plan or diff makes a
+- Load rule `RUNTIME-EVIDENCE` only when the plan or diff makes a
   platform, instrumented runtime, end-to-end journey, or visual claim.
-- Load `rules/android-security.md` when the approved `SEC` row is `Required` or
+- Load rule `SEC` when the approved `SEC` row is `Required` or
   excepted, or when the changed behavior newly triggers a security boundary.
 
 If a required baseline or test-evidence artifact is missing, record it as a blocking finding. Do not substitute a prior `test_review_*.md` for the missing source evidence.

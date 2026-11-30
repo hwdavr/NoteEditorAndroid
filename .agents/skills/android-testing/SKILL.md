@@ -22,22 +22,22 @@ Feature and enhancement workflows implement approved behavior before invoking th
 ## Load
 
 **At a new session, load L1:**
-- `rules/testing-strategy.md` is auto-loaded as a system rule — do not re-read
+- rule `TEST` is auto-loaded as a system rule — do not re-read
 
 **Then load only the selected test-layer guidance:**
-- `rules/testing-practices.md` for test structure, doubles, reliability, and assertion quality
+- rule `TEST-PRACTICES` for test structure, doubles, reliability, and assertion quality
 - `skills/android-unit-test/SKILL.md` for unit or JVM integration coverage
 - `skills/ui-verification/SKILL.md` for the UI conformance review (review captures at the Pen frame size, structural checks, user approval)
-- `rules/testing-runtime-evidence.md` for instrumented UI, navigation, platform, or other runtime claims; visual claims use the conformance review, never a screenshot golden
+- rule `RUNTIME-EVIDENCE` for instrumented UI, navigation, platform, or other runtime claims; visual claims use the conformance review, never a screenshot golden
 - `skills/shared-json-scenarios/SKILL.md` only when an API endpoint or shared fixture is in scope
-- `rules/android-security.md` when the test covers a security boundary; use its
+- rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
 **Single lane** (`single-lane-generator`):
 - `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
 
 **Sliced lane** (`sliced-lane-generator`):
-- Run `bash harness/scripts/print-context-index.sh --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
+- From the common harness root, run `bash harness/scripts/print-context-index.sh --platform android --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
 - Read only the selected acceptance-test rows and matching `feature_list.json` entry. Read the summary only for prior evidence, blockers, and handoff decisions.
 
 ---
@@ -49,7 +49,7 @@ Read the approved `$FEATURE_DIR/test-plan.md`. Single lane: its flat `## Accepta
 
 First determine whether any affected behavior requires instrumented evidence: Compose interaction,
 navigation, lifecycle, Android SDK or platform behavior, permissions, device capabilities, or an
-instrumented loopback boundary. Load `rules/testing-runtime-evidence.md` when it does. Identify
+instrumented loopback boundary. Load rule `RUNTIME-EVIDENCE` when it does. Identify
 the named instrumented methods and required runtime before selecting JVM tests. If a required
 runtime is unavailable, record `Blocked` or `Revise`; do not substitute a JVM or fake test.
 
@@ -68,7 +68,7 @@ assert redacted receipts and decoded results, and fail if listener or endpoint s
 
 ### 4. Instrumented UI tests (`app/src/androidTest/`)
 Write instrumented tests only when Android runtime or real UI rendering is required.
-Follow `rules/testing-runtime-evidence.md` — use stable test tags, not static text, and no `Thread.sleep`.
+Follow rule `RUNTIME-EVIDENCE` — use stable test tags, not static text, and no `Thread.sleep`.
 
 ### 5. Import hygiene — applies to ALL test layers
 These rules apply to every test file regardless of layer:

@@ -21,13 +21,13 @@ Used in two ways:
 
 ## Load
 - `docs/product/design_system.md` — mandatory project-wide visual tokens and component contracts
-- `rules/android-architecture.md` (skip if already loaded this session — L1 is session-scoped)
-- `rules/compose-rules.md`
-- `rules/navigation-rules.md`
-- `rules/analytics-rules.md`
-- `rules/localization-rules.md`
-- `rules/implementation-rules.md`
-- `rules/android-security.md` when the change handles deep links, URI grants,
+- rule `ARCH` (skip if already loaded this session — L1 is session-scoped)
+- rule `SUI`
+- rule `NAV`
+- rule `ANL`
+- rule `L10N`
+- rule `IMPL`
+- rule `SEC` when the change handles deep links, URI grants,
   permissions, WebView, exported entry points, AI/model output, or sensitive UI data
 - Within a workflow: `$FEATURE_DIR/implementation-plan.md` (UiState design, UI State Stages and their
   reused registered components) and `$FEATURE_DIR/UI_contract.md`.
@@ -38,7 +38,7 @@ Used in two ways:
 ## Execute
 
 ### 1. ViewModel
-1. Implement or update the ViewModel using the ViewModel pattern in `rules/android-architecture.md`
+1. Implement or update the ViewModel using the ViewModel pattern in rule `ARCH`
 2. Expose screen state as `StateFlow<UiState>` — one state object per screen
 3. Handle all states: loading, success, empty, error, retry, permission
 4. Emit one-off events (navigation, toast, dialog) via a separate `Channel<Event>`
@@ -51,7 +51,7 @@ Used in two ways:
 3. Do not pass domain models directly to Composables when UI formatting is needed
 
 ### 3. Composable screen
-1. Split every screen into stateless content + stateful wrapper (see `rules/compose-rules.md`)
+1. Split every screen into stateless content + stateful wrapper (see rule `SUI`)
 2. The stateless `Content` Composable receives `UiState` and callbacks — it does not call the ViewModel
 3. Keep Composables small — extract reusable UI to `components/`
 4. Use `stringResource()` for all user-visible text — **no hardcoded strings**
@@ -65,7 +65,7 @@ Used in two ways:
 
 ### 5. Analytics
 Fire analytics events from the ViewModel — not from Composables.
-Follow `rules/analytics-rules.md` for daily log and payload rules.
+Follow rule `ANL` for daily log and payload rules.
 
 ### 6. String resources
 Add all new user-visible text to `res/values/strings.xml` with descriptive keys following `rules/localization-rules.xml`.
@@ -98,7 +98,7 @@ summary): files changed, UiState branches covered, testTags added, and registere
 - [ ] `bash harness/scripts/check-compose-rules.sh` exits 0
 - [ ] UiState covers loading, success, empty, and error states
 - [ ] Navigation arguments are serializable types
-- [ ] No dummy code in UI-layer files — no `TODO()`, `NotImplementedError`, stub return values, no-op handlers (`{}` or log-only), or `// dummy implementation` comments in `ui/` sources; every ViewModel method, UiState branch, and Composable callback implements the actual requirement behavior. `@Preview` composables may use sample `UiState` values for tooling (see the rule's "Allowed exceptions"); production composables and `UiState` data classes are still in scope (see `rules/implementation-rules.md`)
+- [ ] No dummy code in UI-layer files — no `TODO()`, `NotImplementedError`, stub return values, no-op handlers (`{}` or log-only), or `// dummy implementation` comments in `ui/` sources; every ViewModel method, UiState branch, and Composable callback implements the actual requirement behavior. `@Preview` composables may use sample `UiState` values for tooling (see the rule's "Allowed exceptions"); production composables and `UiState` data classes are still in scope (see rule `IMPL`)
 - [ ] Build passes: `./gradlew assembleDebug`
 
 **APPROVED →** Return to the active workflow file and proceed to the next stage defined there.
