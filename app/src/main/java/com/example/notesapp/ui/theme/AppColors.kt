@@ -2,7 +2,7 @@ package com.example.notesapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-object SampleColors {
+object AppColors {
     val Background = Color(0xFFF0F4FF)
     val Surface = Color.White
     val Primary = Color(0xFF6C79FF)
@@ -13,6 +13,12 @@ object SampleColors {
     val Mint = Color(0xFFDDF5EB)
     val Yellow = Color(0xFFFFF0C9)
     val Gray = Color(0xFFE6EAF2)
+
+    // Onboarding illustration and recoverable-error text, sampled from the approved onboarding frames.
+    val IllustrationDisc = Color(0xFFE8F0FF)
+    val IllustrationShadow = Color(0xFFDCE6FF)
+    val IllustrationTip = Color(0xFFF2D3A6)
+    val Error = Color(0xFFB23A3A)
 
     // Row separator, matching the iOS system separator tone in the Settings sample.
     val Separator = Color(0xFFC6C6C8)

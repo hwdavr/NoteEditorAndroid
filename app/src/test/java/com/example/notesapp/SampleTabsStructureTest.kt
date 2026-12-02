@@ -11,6 +11,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.auth.viewmodel.SignOutUiStatus
 import com.example.notesapp.ui.sample.screen.SampleTabsScreen
 import com.example.notesapp.ui.sample.viewmodel.SampleTab
 import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
@@ -21,6 +23,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private val SIGNED_IN_ACCOUNT = AccountUi("Alex Morgan", "alex.morgan@example.com", SignOutUiStatus.IDLE)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
@@ -35,7 +39,7 @@ class SampleTabsStructureTest {
                 contentWindowInsets = WindowInsets(top = 62.dp)
             ) { inset ->
                 Box(Modifier.fillMaxSize().padding(inset)) {
-                    SampleTabsScreen(model)
+                    SampleTabsScreen(account = SIGNED_IN_ACCOUNT, onSignOut = {}, model = model)
                 }
             }
         }
@@ -78,10 +82,10 @@ class SampleTabsStructureTest {
 
     @Test fun home() = check(
         SampleTab.HOME,
-        "sample_home_note",
+        "sample_home_title",
         "sample_tab_home",
         Rect(21f, 767f, 131.7f, 821f),
-        Rect(16f, 329f, 190f, 516f)
+        Rect(16f, 79f, 80f, 108f)
     )
 
     @Test fun folders() = check(

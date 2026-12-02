@@ -9,16 +9,15 @@ if (localPropertiesFile.exists()) {
     localProperties.load(FileInputStream(localPropertiesFile))
 }
 
-val auth0ClientId =
-    localProperties.getProperty("AUTH0_CLIENT_ID") ?: System.getenv("AUTH0_CLIENT_ID") ?: ""
-val auth0Audience =
-    localProperties.getProperty("AUTH0_AUDIENCE")
-        ?: System.getenv("AUTH0_AUDIENCE")
-        ?: "https://api.example.com/"
-val apiBaseUrl =
-    localProperties.getProperty("API_BASE_URL")
-        ?: System.getenv("API_BASE_URL")
-        ?: "https://api.example.com/"
+// Environment-specific values come only from the untracked local.properties or the environment. Absent values
+// stay blank so sign-in and Notes requests fail loudly at runtime instead of using a stand-in tenant or URL.
+fun configValue(name: String): String = localProperties.getProperty(name) ?: System.getenv(name) ?: ""
+
+val auth0Domain = configValue("AUTH0_DOMAIN")
+val auth0ClientId = configValue("AUTH0_CLIENT_ID")
+val auth0Audience = configValue("AUTH0_AUDIENCE")
+val auth0Scheme = configValue("AUTH0_SCHEME").ifBlank { "notesapp" }
+val apiBaseUrl = configValue("API_BASE_URL")
 
 val firebaseAppId = localProperties.getProperty("FIREBASE_APP_ID") ?: System.getenv("FIREBASE_APP_ID") ?: ""
 val firebaseGroups = localProperties.getProperty("FIREBASE_GROUPS") ?: System.getenv("FIREBASE_GROUPS") ?: "MyAccounts"
@@ -67,10 +66,14 @@ android {
 
         testInstrumentationRunner = "com.example.notesapp.HiltTestRunner"
         vectorDrawables { useSupportLibrary = true }
-        manifestPlaceholders["auth0Domain"] = "dev-9sa8k5kv.us.auth0.com"
-        manifestPlaceholders["auth0Scheme"] = "notesapp"
-        resValue("string", "auth0_client_id", auth0ClientId)
-        resValue("string", "auth0_audience", auth0Audience)
+        // The manifest needs a host for the callback filter even when the tenant is not configured; the reserved
+        // .invalid name can never match a real callback, and BuildConfig keeps the blank value so sign-in fails.
+        manifestPlaceholders["auth0Domain"] = auth0Domain.ifBlank { "auth0-not-configured.invalid" }
+        manifestPlaceholders["auth0Scheme"] = auth0Scheme
+        buildConfigField("String", "AUTH0_DOMAIN", "\"$auth0Domain\"")
+        buildConfigField("String", "AUTH0_CLIENT_ID", "\"$auth0ClientId\"")
+        buildConfigField("String", "AUTH0_AUDIENCE", "\"$auth0Audience\"")
+        buildConfigField("String", "AUTH0_SCHEME", "\"$auth0Scheme\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 

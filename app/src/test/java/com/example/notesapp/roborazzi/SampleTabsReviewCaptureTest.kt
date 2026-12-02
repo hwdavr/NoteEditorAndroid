@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.auth.viewmodel.SignOutUiStatus
 import com.example.notesapp.ui.sample.screen.SampleTabsScreen
 import com.example.notesapp.ui.sample.viewmodel.SampleTab
 import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
@@ -31,6 +33,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private val SIGNED_IN_ACCOUNT = AccountUi("Alex Morgan", "alex.morgan@example.com", SignOutUiStatus.IDLE)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
@@ -43,7 +47,9 @@ class SampleTabsReviewCaptureTest {
         compose.setContent {
             Box(Modifier.fillMaxSize()) {
                 Scaffold(contentWindowInsets = WindowInsets(top = 62.dp)) { inset ->
-                    Box(Modifier.fillMaxSize().padding(inset)) { SampleTabsScreen(model) }
+                    Box(Modifier.fillMaxSize().padding(inset)) {
+                        SampleTabsScreen(account = SIGNED_IN_ACCOUNT, onSignOut = {}, model = model)
+                    }
                 }
                 // Simulated status bar is review-only system chrome.
                 // Covers the full 62 dp status-bar inset so no unpainted band shows beneath it.

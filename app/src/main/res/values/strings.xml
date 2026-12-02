@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">NotesTakingApp</string>
-    <string name="auth0_scheme">notesapp</string>
-    <string name="auth0_domain">dev-9sa8k5kv.us.auth0.com</string>
     
     <string name="folders_empty_state">Your folders will appear here once they are created.</string>
     <string name="folders_search_placeholder">Search your notes&#8230;</string>
@@ -64,6 +62,14 @@
     <string name="onboarding_create_account">Create account</string>
     <string name="onboarding_have_account">Have an account?</string>
     <string name="onboarding_log_in">Log in</string>
+    <string name="launch_restoring_status">Loading session…</string>
+    <string name="onboarding_pending_status">Opening sign-in…</string>
+    <string name="onboarding_error_message">Couldn\'t sign in. Try again.</string>
+    <string name="home_signed_in_title">Notes</string>
+    <string name="settings_account_signed_in_status">Signed in</string>
+    <string name="settings_sign_out_action">Sign out</string>
+    <string name="settings_sign_out_progress">Signing out…</string>
+    <string name="settings_sign_out_error">Couldn\'t sign out. Try again.</string>
     <string name="settings_ai_notes">AI Notes</string>
     <string name="settings_developer_api_routing_trigger_description">Open developer API routing</string>
     <string name="settings_developer_api_routing_title">Developer API routing</string>
@@ -659,9 +665,6 @@
     <string name="sample_pro_body">Unlimited Smart notes, no limits!</string>
     <string name="sample_upgrade">Upgrade to pro</string>
     <string name="sample_account">Account</string>
-    <string name="sample_guest">Guest</string>
-    <string name="sample_not_signed">Not signed in</string>
-    <string name="sample_sign_in">Sign in</string>
     <string name="sample_connected">Connected apps</string>
     <string name="sample_notion">Notion</string>
     <string name="sample_not_connected">Not connected</string>

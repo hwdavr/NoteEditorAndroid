@@ -5,17 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -31,29 +31,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
+import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.sample.viewmodel.SampleTab
 import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
-import com.example.notesapp.ui.theme.SampleColors
+import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleTabsScreen(model: SampleTabsViewModel = viewModel()) {
+fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTabsViewModel = viewModel()) {
     val selected by model.selectedTab.collectAsState()
-    Column(Modifier.fillMaxSize().background(SampleColors.Background).statusBarsPadding().navigationBarsPadding()) {
+    val parentPadding = WindowInsets.statusBars.asPaddingValues()
+    Column(Modifier.fillMaxSize().background(AppColors.Background).navigationBarsPadding()) {
         Box(Modifier.weight(1f)) {
             when (selected) {
-                SampleTab.HOME -> SampleHomeScreen(Modifier.fillMaxSize().testTag("sample_home_content"))
-                SampleTab.FOLDERS -> SampleFoldersScreen(Modifier.fillMaxSize().testTag("sample_folders_content"))
-                SampleTab.SETTINGS -> SampleSettingsScreen(Modifier.fillMaxSize().testTag("sample_settings_content"))
-            }
-            if (selected == SampleTab.HOME) {
-                Box(
-                    Modifier.align(
-                        Alignment.BottomEnd
-                    ).padding(16.dp).size(56.dp).background(SampleColors.Primary, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SampleIcon(Icons.Outlined.Add, SampleColors.Surface)
-                }
+                SampleTab.HOME -> SampleHomeScreen(parentPadding, Modifier.fillMaxSize().testTag("sample_home_content"))
+                SampleTab.FOLDERS -> SampleFoldersScreen(
+                    parentPadding,
+                    Modifier.fillMaxSize().testTag("sample_folders_content")
+                )
+                SampleTab.SETTINGS -> SampleSettingsScreen(
+                    parentPadding,
+                    account,
+                    onSignOut,
+                    Modifier.fillMaxSize().testTag("sample_settings_content")
+                )
             }
         }
         Row(
@@ -61,7 +61,7 @@ fun SampleTabsScreen(model: SampleTabsViewModel = viewModel()) {
                 start = 16.dp,
                 end = 16.dp,
                 bottom = 16.dp
-            ).background(SampleColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
+            ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -82,7 +82,7 @@ fun SampleTabsScreen(model: SampleTabsViewModel = viewModel()) {
                     ).height(
                         if (selected == SampleTab.FOLDERS) 50.dp else 54.dp
                     ).background(
-                        if (active) SampleColors.Primary else SampleColors.Background,
+                        if (active) AppColors.Primary else AppColors.Background,
                         RoundedCornerShape(30.dp)
                     ).selectable(selected = active, role = Role.Tab, onClick = {
                         model.selectTab(tab)
@@ -95,9 +95,9 @@ fun SampleTabsScreen(model: SampleTabsViewModel = viewModel()) {
                     Icon(
                         icon,
                         contentDescription = stringResource(title),
-                        tint = if (active) SampleColors.Surface else SampleColors.Secondary
+                        tint = if (active) AppColors.Surface else AppColors.Secondary
                     )
-                    SampleText(title, 12, if (active) SampleColors.Surface else SampleColors.Secondary)
+                    SampleText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
                 }
             }
         }

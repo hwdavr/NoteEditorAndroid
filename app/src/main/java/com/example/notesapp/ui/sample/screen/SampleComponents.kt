@@ -26,13 +26,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
-import com.example.notesapp.ui.theme.SampleColors
+import com.example.notesapp.ui.theme.AppColors
 
 @Composable
 fun SampleText(
     id: Int,
     size: Int = 14,
-    color: Color = SampleColors.Text,
+    color: Color = AppColors.Text,
     bold: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -69,7 +69,7 @@ fun SampleSectionTitle(id: Int) {
 }
 
 @Composable
-fun SampleIcon(icon: ImageVector, tint: Color = SampleColors.Primary, modifier: Modifier = Modifier) {
+fun SampleIcon(icon: ImageVector, tint: Color = AppColors.Primary, modifier: Modifier = Modifier) {
     Icon(icon, contentDescription = null, tint = tint, modifier = modifier.size(20.dp))
 }
 
@@ -81,18 +81,18 @@ fun SampleSearch() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f).background(SampleColors.Search, RoundedCornerShape(8.dp)).padding(12.dp),
+            Modifier.weight(1f).background(AppColors.Search, RoundedCornerShape(8.dp)).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SampleIcon(Icons.Outlined.Search, SampleColors.Secondary)
-            SampleText(R.string.sample_search, color = SampleColors.Secondary)
+            SampleIcon(Icons.Outlined.Search, AppColors.Secondary)
+            SampleText(R.string.sample_search, color = AppColors.Secondary)
         }
         Box(
-            Modifier.size(38.dp).background(SampleColors.Yellow, RoundedCornerShape(10.dp)),
+            Modifier.size(38.dp).background(AppColors.Yellow, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
-            SampleIcon(Icons.Outlined.PersonOutline, SampleColors.Text)
+            SampleIcon(Icons.Outlined.PersonOutline, AppColors.Text)
         }
     }
 }

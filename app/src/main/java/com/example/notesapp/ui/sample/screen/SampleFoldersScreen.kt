@@ -2,6 +2,7 @@ package com.example.notesapp.ui.sample.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,12 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.R
-import com.example.notesapp.ui.theme.SampleColors
+import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleFoldersScreen(modifier: Modifier = Modifier) {
+fun SampleFoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modifier) {
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.padding(parentPadding).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SampleSearch()
@@ -40,11 +41,11 @@ fun SampleFoldersScreen(modifier: Modifier = Modifier) {
                 Triple(R.string.sample_favorites, R.string.sample_3, Icons.Outlined.StarBorder),
                 Triple(R.string.sample_archive, R.string.sample_0, Icons.Outlined.Archive)
             ).forEachIndexed { index, (title, count, icon) ->
-                val color = listOf(SampleColors.Gray, SampleColors.Yellow, SampleColors.Purple)[index]
+                val color = listOf(AppColors.Gray, AppColors.Yellow, AppColors.Purple)[index]
                 SampleCard(color, Modifier.weight(1f)) {
                     SampleIcon(icon)
                     SampleText(title)
-                    SampleText(count, 12, SampleColors.Secondary)
+                    SampleText(count, 12, AppColors.Secondary)
                 }
             }
         }
@@ -78,11 +79,11 @@ private fun SampleFolderRow(title: Int, nested: Boolean, note: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!note) SampleIcon(Icons.Outlined.ChevronRight, SampleColors.Secondary)
+        if (!note) SampleIcon(Icons.Outlined.ChevronRight, AppColors.Secondary)
         SampleIcon(if (note) Icons.Outlined.Description else Icons.Outlined.Folder)
         SampleText(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(Icons.Outlined.MoreHoriz, SampleColors.Secondary)
+        SampleIcon(Icons.Outlined.MoreHoriz, AppColors.Secondary)
         SampleIcon(Icons.Outlined.Add)
     }
 }
