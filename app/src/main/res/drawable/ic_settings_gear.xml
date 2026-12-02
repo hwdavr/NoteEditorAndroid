@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings tab icon (design node 0:4096) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="2.28" android:translateY="1.51">
+        <path android:pathData="M6.72 0C7.63 0 8.38 0.69 8.47 1.59C8.52 2.16 8.84 2.67 9.34 2.96C9.83 3.24 10.44 3.27 10.96 3.03C11.78 2.65 12.75 2.97 13.2 3.75C13.65 4.53 13.44 5.53 12.7 6.05C12.24 6.38 11.96 6.92 11.96 7.49C11.96 8.06 12.24 8.6 12.7 8.93C13.44 9.45 13.65 10.45 13.2 11.23C12.75 12.01 11.78 12.32 10.96 11.95C10.44 11.71 9.83 11.74 9.34 12.02C8.84 12.31 8.52 12.82 8.47 13.39C8.38 14.29 7.63 14.98 6.72 14.98C5.82 14.98 5.06 14.29 4.97 13.39C4.92 12.82 4.6 12.31 4.1 12.02C3.61 11.74 3 11.71 2.48 11.95C1.66 12.32 0.69 12.01 0.24 11.23C-0.21 10.45 0 9.45 0.74 8.93C1.2 8.6 1.48 8.06 1.48 7.49C1.48 6.92 1.2 6.38 0.74 6.05C0 5.53 -0.21 4.53 0.24 3.75C0.69 2.97 1.66 2.66 2.48 3.03C3 3.27 3.61 3.24 4.1 2.96C4.6 2.67 4.92 2.16 4.97 1.59C5.06 0.69 5.82 0 6.72 0Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="6.75" android:translateY="6.75">
+        <path android:pathData="M0 2.25C0 3.49 1.01 4.5 2.25 4.5C3.49 4.5 4.5 3.49 4.5 2.25C4.5 1.01 3.49 0 2.25 0C1.01 0 0 1.01 0 2.25Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

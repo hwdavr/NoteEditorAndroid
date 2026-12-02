@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Restore Purchase icon (design node 0:4737) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="5.25" android:translateY="15">
+        <path android:pathData="M0 0.75C0 1.16 0.34 1.5 0.75 1.5C1.16 1.5 1.5 1.16 1.5 0.75C1.5 0.34 1.16 0 0.75 0C0.34 0 0 0.34 0 0.75Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="13.5" android:translateY="15">
+        <path android:pathData="M0 0.75C0 1.16 0.34 1.5 0.75 1.5C1.16 1.5 1.5 1.16 1.5 0.75C1.5 0.34 1.16 0 0.75 0C0.34 0 0 0.34 0 0.75Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="1.54" android:translateY="1.54">
+        <path android:pathData="M0 0L1.5 0L3.49 9.31C3.65 10.02 4.28 10.52 4.99 10.5L12.33 10.5C13.03 10.5 13.64 10.01 13.79 9.32L15.03 3.75L2.3 3.75"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

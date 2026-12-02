@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,12 +44,12 @@ import com.example.notesapp.ui.auth.viewmodel.OnboardingStatus
 import com.example.notesapp.ui.theme.AppColors
 
 // Geometry follows the onboarding design frames (390 x 844): title 28 sp, 220 dp illustration, 32 sp headline,
-// 194 x 58 action, status row 40 dp above it. The status bar inset replaces the frame's 62 dp chrome.
+// 194 x 58 action at 701, 48 dp log-in target (prompt at 777), status row 40 dp above the action. The status bar inset replaces the frame's 62 dp chrome.
 @Composable
 fun OnboardingScreen(status: OnboardingStatus, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     val enabled = status != OnboardingStatus.PENDING
     Column(
-        modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().navigationBarsPadding()
+        modifier.fillMaxSize().background(AppColors.OnboardingBackground).statusBarsPadding().navigationBarsPadding()
             .testTag("onboarding_content")
     ) {
         Column(
@@ -62,16 +63,16 @@ fun OnboardingScreen(status: OnboardingStatus, onSignIn: () -> Unit, modifier: M
             Text(
                 stringResource(R.string.onboarding_save_share),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                color = AppColors.Text,
+                color = AppColors.OnboardingText,
                 fontSize = 32.sp,
                 textAlign = TextAlign.Center
             )
         }
         OnboardingStatusRow(status)
         Column(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 24.dp),
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 33.5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(3.5.dp)
         ) {
             AccountAction(enabled, onSignIn)
             LogInRow(enabled, onSignIn)
@@ -82,8 +83,8 @@ fun OnboardingScreen(status: OnboardingStatus, onSignIn: () -> Unit, modifier: M
 @Composable
 private fun OnboardingTitle() {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.onboarding_write), color = AppColors.Primary, fontSize = 28.sp)
-        Text(stringResource(R.string.onboarding_your_ideas), color = AppColors.Text, fontSize = 28.sp)
+        Text(stringResource(R.string.onboarding_write), color = AppColors.Accent, fontSize = 28.sp)
+        Text(stringResource(R.string.onboarding_your_ideas), color = AppColors.OnboardingText, fontSize = 28.sp)
     }
 }
 
@@ -99,7 +100,7 @@ private fun OnboardingIllustration() {
         ) {
             BookPage(14.dp)
             BookPage(76.dp)
-            Box(Modifier.offset(63.dp, 0.dp).size(6.dp, 106.dp).background(AppColors.Background))
+            Box(Modifier.offset(63.dp, 0.dp).size(6.dp, 106.dp).background(AppColors.OnboardingBackground))
         }
         Box(
             Modifier.offset(106.dp, 133.dp).size(22.dp).rotate(PENCIL_TIP_ANGLE)
@@ -107,14 +108,17 @@ private fun OnboardingIllustration() {
         )
         Box(
             Modifier.offset(99.dp, 47.dp).size(18.dp, 118.dp).rotate(PENCIL_ANGLE)
-                .background(AppColors.Primary, RoundedCornerShape(9.dp))
+                .background(AppColors.Accent, RoundedCornerShape(9.dp))
         )
     }
 }
 
 @Composable
 private fun BookPage(left: Dp) {
-    Box(Modifier.offset(left, 14.dp).size(42.dp, 78.dp).background(AppColors.Background, RoundedCornerShape(6.dp)))
+    Box(
+        Modifier.offset(left, 14.dp).size(42.dp, 78.dp)
+            .background(AppColors.OnboardingBackground, RoundedCornerShape(6.dp))
+    )
 }
 
 private const val PENCIL_ANGLE = -27f
@@ -128,7 +132,7 @@ private fun OnboardingStatusRow(status: OnboardingStatus) {
     ) {
         when (status) {
             OnboardingStatus.PENDING -> Row(
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.fillMaxWidth().padding(start = PENDING_INSET).semantics { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -176,9 +180,9 @@ private fun AccountAction(enabled: Boolean, onClick: () -> Unit) {
 private fun LogInRow(enabled: Boolean, onClick: () -> Unit) {
     val linkColor = if (enabled) AppColors.Primary else AppColors.Primary.copy(alpha = DISABLED_ALPHA)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.onboarding_have_account), color = AppColors.Text, fontSize = 16.sp)
+        Text(stringResource(R.string.onboarding_have_account), color = AppColors.OnboardingText, fontSize = 16.sp)
         Box(
-            Modifier.heightIn(min = 48.dp).padding(start = 6.dp)
+            Modifier.heightIn(min = 48.dp).widthIn(min = 56.dp).padding(start = 6.dp)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .testTag("onboarding_log_in"),
             contentAlignment = Alignment.Center
@@ -189,3 +193,6 @@ private fun LogInRow(enabled: Boolean, onClick: () -> Unit) {
 }
 
 private const val DISABLED_ALPHA = 0.4f
+
+// The design places the pending indicator at x = 120, 104 dp inside the status row's 16 dp gutter.
+private val PENDING_INSET = 104.dp

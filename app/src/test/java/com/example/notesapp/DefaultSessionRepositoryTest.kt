@@ -60,7 +60,7 @@ class DefaultSessionRepositoryTest {
 
     @Test
     fun testRestoreWithoutSavedSessionShowsOnboarding() = runBlocking {
-        val repository = DefaultSessionRepository(ScriptedGateway(), MemoryStore())
+        val repository = DefaultSessionRepository(ScriptedGateway(), MemoryStore(), ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SessionState.SignedOut(), repository.state.value)
     }
@@ -68,7 +68,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testRestoreWithSavedSessionOpensTheAccount() = runBlocking {
         val store = MemoryStore().apply { current = session("Saved Account", "saved@example.test") }
-        val repository = DefaultSessionRepository(ScriptedGateway(), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(), store, ScriptedAuth0Renewer())
         repository.restore()
         val restored = repository.state.value as SessionState.SignedIn
         assertEquals(1L, restored.generation)
@@ -79,7 +79,7 @@ class DefaultSessionRepositoryTest {
     fun testSignInCancelledLeavesOnboardingWithoutSession() = runBlocking {
         val gateway = ScriptedGateway().apply { loginBehavior = { throw AuthGatewayException.Cancelled() } }
         val store = MemoryStore()
-        val repository = DefaultSessionRepository(gateway, store)
+        val repository = DefaultSessionRepository(gateway, store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignInResult.CANCELLED, repository.signIn())
         assertEquals(SessionState.SignedOut(), repository.state.value)
@@ -89,7 +89,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testSignInFailureReportsFailedAndKeepsOnboarding() = runBlocking {
         val gateway = ScriptedGateway().apply { loginBehavior = { throw AuthGatewayException.Failed() } }
-        val repository = DefaultSessionRepository(gateway, MemoryStore())
+        val repository = DefaultSessionRepository(gateway, MemoryStore(), ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignInResult.FAILED, repository.signIn())
         assertEquals(SessionState.SignedOut(), repository.state.value)
@@ -99,7 +99,7 @@ class DefaultSessionRepositoryTest {
     fun testSignInWhenPersistenceFailsDoesNotPublishASession() = runBlocking {
         val gateway = ScriptedGateway().apply { loginBehavior = { session("Unsaved", null) } }
         val store = MemoryStore(failWrite = true)
-        val repository = DefaultSessionRepository(gateway, store)
+        val repository = DefaultSessionRepository(gateway, store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignInResult.FAILED, repository.signIn())
         assertEquals(SessionState.SignedOut(), repository.state.value)
@@ -109,7 +109,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testSignInWhileSignedInIsBusy() = runBlocking {
         val store = MemoryStore().apply { current = session("Active", null) }
-        val repository = DefaultSessionRepository(ScriptedGateway(), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(), store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignInResult.BUSY, repository.signIn())
     }
@@ -117,7 +117,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testSignOutClearsTheStoreAndReturnsToOnboarding() = runBlocking {
         val store = MemoryStore().apply { current = session("Leaving", null) }
-        val repository = DefaultSessionRepository(ScriptedGateway(), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(), store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignOutResult.SUCCESS, repository.signOut())
         assertEquals(SessionState.SignedOut(), repository.state.value)
@@ -128,7 +128,7 @@ class DefaultSessionRepositoryTest {
     fun testSignOutFailureKeepsTheAccountAndMarksTheRowFailed() = runBlocking {
         val gateway = ScriptedGateway().apply { logoutBehavior = { throw AuthGatewayException.Failed() } }
         val store = MemoryStore().apply { current = session("Retained", null) }
-        val repository = DefaultSessionRepository(gateway, store)
+        val repository = DefaultSessionRepository(gateway, store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignOutResult.FAILED, repository.signOut())
         val retained = repository.state.value as SessionState.SignedIn
@@ -139,7 +139,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testSignOutWhenStoreCannotClearReportsFailed() = runBlocking {
         val store = MemoryStore(failClear = true).apply { current = session("Stuck", null) }
-        val repository = DefaultSessionRepository(ScriptedGateway(), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(), store, ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignOutResult.FAILED, repository.signOut())
         assertEquals(SignOutStatus.FAILED, (repository.state.value as SessionState.SignedIn).signOut)
@@ -147,7 +147,7 @@ class DefaultSessionRepositoryTest {
 
     @Test
     fun testSignOutWithoutSessionReportsNotSignedIn() = runBlocking {
-        val repository = DefaultSessionRepository(ScriptedGateway(), MemoryStore())
+        val repository = DefaultSessionRepository(ScriptedGateway(), MemoryStore(), ScriptedAuth0Renewer())
         repository.restore()
         assertEquals(SignOutResult.NOT_SIGNED_IN, repository.signOut())
     }
@@ -155,7 +155,7 @@ class DefaultSessionRepositoryTest {
     @Test
     fun testExpireRemovesTheCurrentGenerationOnly() = runBlocking {
         val store = MemoryStore().apply { current = session("Expiring", null) }
-        val repository = DefaultSessionRepository(ScriptedGateway(), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(), store, ScriptedAuth0Renewer())
         repository.restore()
         repository.expire(generation = 99L)
         assertEquals(SessionState.SignedIn(1L, AccountProfile("Expiring", null)), repository.state.value)

@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,24 +22,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.sample.viewmodel.SampleTab
 import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
 import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTabsViewModel = viewModel()) {
+fun SampleTabsScreen(
+    account: AccountUi,
+    onSignOut: () -> Unit,
+    homeState: HomeUiState = HomeUiState.Idle,
+    onRetryHome: () -> Unit = {},
+    model: SampleTabsViewModel = viewModel()
+) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
     Column(Modifier.fillMaxSize().background(AppColors.Background).navigationBarsPadding()) {
         Box(Modifier.weight(1f)) {
             when (selected) {
-                SampleTab.HOME -> SampleHomeScreen(parentPadding, Modifier.fillMaxSize().testTag("sample_home_content"))
+                SampleTab.HOME -> SampleHomeScreen(
+                    parentPadding,
+                    homeState,
+                    onRetryHome,
+                    Modifier.fillMaxSize().testTag("sample_home_content")
+                )
                 SampleTab.FOLDERS -> SampleFoldersScreen(
                     parentPadding,
                     Modifier.fillMaxSize().testTag("sample_folders_content")
@@ -59,6 +68,7 @@ fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTab
         Row(
             Modifier.fillMaxWidth().padding(
                 start = 16.dp,
+                top = 12.dp,
                 end = 16.dp,
                 bottom = 16.dp
             ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
@@ -66,9 +76,9 @@ fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTab
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                Triple(SampleTab.HOME, R.string.sample_home, Icons.Outlined.Home),
-                Triple(SampleTab.FOLDERS, R.string.sample_folders, Icons.Outlined.Folder),
-                Triple(SampleTab.SETTINGS, R.string.sample_settings, Icons.Outlined.Settings)
+                Triple(SampleTab.HOME, R.string.sample_home, R.drawable.ic_house),
+                Triple(SampleTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
+                Triple(SampleTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
             ).forEach { (tab, title, icon) ->
                 val active = selected == tab
                 val tag = when (tab) {
@@ -82,7 +92,7 @@ fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTab
                     ).height(
                         if (selected == SampleTab.FOLDERS) 50.dp else 54.dp
                     ).background(
-                        if (active) AppColors.Primary else AppColors.Background,
+                        if (active) AppColors.Accent else AppColors.Background,
                         RoundedCornerShape(30.dp)
                     ).selectable(selected = active, role = Role.Tab, onClick = {
                         model.selectTab(tab)
@@ -93,7 +103,7 @@ fun SampleTabsScreen(account: AccountUi, onSignOut: () -> Unit, model: SampleTab
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        icon,
+                        painterResource(icon),
                         contentDescription = stringResource(title),
                         tint = if (active) AppColors.Surface else AppColors.Secondary
                     )

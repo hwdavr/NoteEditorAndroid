@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Travel plane icon (design node 0:4135) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="2.25" android:translateY="2.11">
+        <path android:pathData="M9.75 6.14L12.38 3.52C13.5 2.39 13.88 0.89 13.5 0.14C12.75 -0.23 11.25 0.14 10.13 1.27L7.5 3.89L1.35 2.54C0.97 2.47 0.67 2.61 0.52 2.92L0.3 3.29C0.15 3.67 0.22 4.04 0.52 4.27L4.5 6.89L3 9.14L0.75 9.14L0 9.89L2.25 11.39L3.75 13.64L4.5 12.89L4.5 10.64L6.75 9.14L9.38 13.12C9.6 13.41 9.98 13.49 10.35 13.34L10.73 13.19C11.02 12.97 11.18 12.67 11.1 12.29L9.75 6.14Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

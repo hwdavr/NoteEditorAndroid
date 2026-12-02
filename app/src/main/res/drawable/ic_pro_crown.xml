@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pro badge crown (design node crown 0:4682) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <group android:translateX="1.33" android:translateY="2">
+        <path android:pathData="M6.37 0.17C6.43 0.07 6.54 0 6.67 0C6.79 0 6.9 0.07 6.96 0.17L8.93 3.91C9.02 4.08 9.19 4.21 9.38 4.25C9.58 4.28 9.78 4.23 9.94 4.1L12.79 1.66C12.9 1.57 13.06 1.56 13.18 1.64C13.3 1.72 13.36 1.87 13.32 2.01L11.43 8.84C11.35 9.13 11.09 9.33 10.79 9.33L2.54 9.33C2.24 9.33 1.98 9.13 1.9 8.84L0.01 2.01C-0.03 1.87 0.03 1.72 0.15 1.64C0.27 1.56 0.43 1.57 0.54 1.66L3.39 4.11C3.55 4.23 3.75 4.28 3.95 4.25C4.14 4.21 4.31 4.08 4.41 3.91L6.37 0.17Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.33"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="3.33" android:translateY="14">
+        <path android:pathData="M0 0L9.33 0"
+            android:strokeColor="#FF000000" android:strokeWidth="1.33"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

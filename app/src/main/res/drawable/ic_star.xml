@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Favorites star icon (design node 0:4209) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.62dp"
+    android:height="16.62dp"
+    android:viewportWidth="16.62"
+    android:viewportHeight="16.62">
+    <group android:translateX="1" android:translateY="1">
+        <path android:pathData="M6.66 0.2C6.73 0.08 6.86 0 7 0C7.14 0 7.27 0.08 7.34 0.2L8.95 3.39C9.16 3.82 9.58 4.11 10.07 4.18L13.68 4.7C13.82 4.72 13.93 4.81 13.98 4.94C14.03 5.07 13.99 5.22 13.89 5.32L11.27 7.79C10.92 8.12 10.76 8.61 10.84 9.07L11.46 12.58C11.49 12.71 11.43 12.85 11.31 12.93C11.2 13.01 11.05 13.02 10.92 12.96L7.69 11.3C7.26 11.08 6.74 11.08 6.31 11.3L3.08 12.96C2.95 13.02 2.8 13.01 2.69 12.93C2.57 12.85 2.51 12.71 2.54 12.58L3.16 9.07C3.24 8.61 3.08 8.12 2.73 7.79L0.11 5.32C0.01 5.22 -0.03 5.07 0.02 4.94C0.06 4.81 0.18 4.72 0.32 4.7L3.93 4.18C4.42 4.12 4.84 3.82 5.05 3.39L6.66 0.2Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.38"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

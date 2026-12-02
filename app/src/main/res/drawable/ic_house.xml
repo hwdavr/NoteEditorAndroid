@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home tab icon (design node 0:4086) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="6.75" android:translateY="9">
+        <path android:pathData="M4.5 6.75L4.5 0.75C4.5 0.34 4.16 0 3.75 0L0.75 0C0.34 0 0 0.34 0 0.75L0 6.75"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="2.25" android:translateY="1.5">
+        <path android:pathData="M0 6C0 5.56 0.19 5.14 0.53 4.85L5.78 0.35C6.34 -0.12 7.16 -0.12 7.72 0.35L12.97 4.85C13.31 5.14 13.5 5.56 13.5 6L13.5 12.75C13.5 13.58 12.83 14.25 12 14.25L1.5 14.25C0.67 14.25 0 13.58 0 12.75L0 6Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

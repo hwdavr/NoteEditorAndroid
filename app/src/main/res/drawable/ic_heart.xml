@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Personal heart icon (design node 0:3705) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="1.5" android:translateY="2.99">
+        <path android:pathData="M2.65 0.28C4.24 -0.33 6.05 0.11 7.19 1.38C7.27 1.46 7.38 1.51 7.5 1.51C7.62 1.51 7.73 1.46 7.81 1.38C8.95 0.1 10.76 -0.34 12.36 0.27C13.96 0.88 15.01 2.42 15 4.14C15 5.85 13.88 7.14 12.75 8.26L8.63 12.24C8.35 12.57 7.94 12.76 7.51 12.76C7.08 12.76 6.67 12.58 6.38 12.26L2.25 8.26C1.13 7.14 0 5.86 0 4.14C0 2.43 1.05 0.89 2.65 0.28Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

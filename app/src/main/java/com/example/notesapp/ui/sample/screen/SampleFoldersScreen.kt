@@ -10,15 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,13 +28,14 @@ fun SampleFoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modif
         SampleSectionTitle(R.string.sample_collections)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                Triple(R.string.sample_all, R.string.sample_12, Icons.Outlined.StickyNote2),
-                Triple(R.string.sample_favorites, R.string.sample_3, Icons.Outlined.StarBorder),
-                Triple(R.string.sample_archive, R.string.sample_0, Icons.Outlined.Archive)
+                Triple(R.string.sample_all, R.string.sample_12, R.drawable.ic_notebook),
+                Triple(R.string.sample_favorites, R.string.sample_3, R.drawable.ic_star),
+                Triple(R.string.sample_archive, R.string.sample_0, R.drawable.ic_archive)
             ).forEachIndexed { index, (title, count, icon) ->
+                val tint = listOf(AppColors.IconNotebook, AppColors.IconStar, AppColors.IconFolder)[index]
                 val color = listOf(AppColors.Gray, AppColors.Yellow, AppColors.Purple)[index]
                 SampleCard(color, Modifier.weight(1f)) {
-                    SampleIcon(icon)
+                    SampleIcon(icon, tint)
                     SampleText(title)
                     SampleText(count, 12, AppColors.Secondary)
                 }
@@ -79,12 +71,15 @@ private fun SampleFolderRow(title: Int, nested: Boolean, note: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!note) SampleIcon(Icons.Outlined.ChevronRight, AppColors.Secondary)
-        SampleIcon(if (note) Icons.Outlined.Description else Icons.Outlined.Folder)
+        if (!note) SampleIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
+        SampleIcon(
+            if (note) R.drawable.ic_file_text else R.drawable.ic_folder,
+            if (note) AppColors.IconNote else AppColors.IconFolder
+        )
         SampleText(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(Icons.Outlined.MoreHoriz, AppColors.Secondary)
-        SampleIcon(Icons.Outlined.Add)
+        SampleIcon(R.drawable.ic_more_horizontal, AppColors.Secondary)
+        SampleIcon(R.drawable.ic_plus, AppColors.Accent)
     }
 }
 
@@ -93,6 +88,6 @@ private fun SampleFolderSection(title: Int) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SampleSectionTitle(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(Icons.Outlined.Add)
+        SampleIcon(R.drawable.ic_plus, AppColors.Accent)
     }
 }

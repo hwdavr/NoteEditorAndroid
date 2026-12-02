@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Note file-text icon (design node 0:4254) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="3" android:translateY="2">
+        <path android:pathData="M1.5 15C1.11 15 0.72 14.85 0.44 14.57C0.16 14.28 0 13.9 0 13.51L0 1.49C0 0.67 0.67 0 1.5 0L7.5 0C7.98 0 8.44 0.19 8.78 0.52L11.47 3.22C11.81 3.56 12 4.02 12 4.5L12 13.51C12 13.9 11.84 14.28 11.56 14.57C11.28 14.85 10.89 15 10.5 15L1.5 15Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="6" android:translateY="2">
+        <path android:pathData="M4.5 0L4.5 3.99C4.5 4.44 4.83 4.8 5.25 4.8L9 4.8M1.49 5.6L0 5.6M5.99 8.79L0 8.79M5.99 12L0 12"
+            android:strokeColor="#FF000000" android:strokeWidth="1.55"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

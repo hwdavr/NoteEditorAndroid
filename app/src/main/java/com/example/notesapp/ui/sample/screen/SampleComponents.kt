@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.sample.screen
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,16 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -68,9 +66,10 @@ fun SampleSectionTitle(id: Int) {
     SampleText(id, 18, bold = true)
 }
 
+// Design icons (extracted vector drawables) keep their designed size; tint comes from the call site.
 @Composable
-fun SampleIcon(icon: ImageVector, tint: Color = AppColors.Primary, modifier: Modifier = Modifier) {
-    Icon(icon, contentDescription = null, tint = tint, modifier = modifier.size(20.dp))
+fun SampleIcon(@DrawableRes icon: Int, tint: Color = AppColors.Primary, modifier: Modifier = Modifier) {
+    Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = modifier)
 }
 
 @Composable
@@ -85,14 +84,14 @@ fun SampleSearch() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SampleIcon(Icons.Outlined.Search, AppColors.Secondary)
+            SampleIcon(R.drawable.ic_search, AppColors.Secondary)
             SampleText(R.string.sample_search, color = AppColors.Secondary)
         }
         Box(
-            Modifier.size(38.dp).background(AppColors.Yellow, RoundedCornerShape(10.dp)),
+            Modifier.size(38.dp).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
-            SampleIcon(Icons.Outlined.PersonOutline, AppColors.Text)
+            SampleIcon(R.drawable.ic_user, AppColors.Text)
         }
     }
 }

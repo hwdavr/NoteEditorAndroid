@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folder icon (design node 0:4232) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="2" android:translateY="3">
+        <path android:pathData="M13.51 13C13.9 13 14.28 12.83 14.57 12.55C14.85 12.27 15 11.87 15 11.47L15 3.83C15 3.41 14.85 3.03 14.57 2.74C14.28 2.46 13.9 2.29 13.51 2.29L7.57 2.29C7.07 2.3 6.59 2.04 6.31 1.61L5.7 0.69C5.42 0.26 4.95 0 4.45 0L1.49 0C0.67 0 0 0.69 0 1.53L0 11.47C0 11.87 0.15 12.27 0.43 12.55C0.72 12.83 1.1 13 1.49 13L13.51 13Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.52"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

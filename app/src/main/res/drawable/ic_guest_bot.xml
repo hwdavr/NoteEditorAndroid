@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Guest account icon (design icon Guest 0:4694) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="6" android:translateY="3">
+        <path android:pathData="M3 3L3 0L0 0"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="3" android:translateY="6">
+        <path android:pathData="M1.5 0L10.5 0C11.33 0 12 0.67 12 1.5L12 7.5C12 8.33 11.33 9 10.5 9L1.5 9C0.67 9 0 8.33 0 7.5L0 1.5C0 0.67 0.67 0 1.5 0Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="2" android:translateY="11">
+        <path android:pathData="M0 0L2 0"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="15" android:translateY="11">
+        <path android:pathData="M0 0L2 0"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="11" android:translateY="10">
+        <path android:pathData="M0 0L0 2"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="7" android:translateY="10">
+        <path android:pathData="M0 0L0 2"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

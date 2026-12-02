@@ -1,15 +1,20 @@
 package com.example.notesapp.auth
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.notesapp.FixtureAuth0TokenRenewer
 import com.example.notesapp.data.auth.local.AndroidSessionStore
 import com.example.notesapp.data.auth.local.SessionStore
 import com.example.notesapp.data.auth.remote.Auth0Gateway
+import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.AuthGatewayException
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
+import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.di.AuthBindingsModule
 import com.example.notesapp.domain.auth.model.AccountProfile
 import com.example.notesapp.domain.auth.model.Session
+import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -53,6 +58,18 @@ abstract class FakeAuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindSessionStore(store: SwitchableSessionStore): SessionStore
+
+    // The replaced AuthBindingsModule also carried these; the Notes and renewal bindings must be restated here.
+    @Binds
+    abstract fun bindProtectedRequestSession(repository: DefaultSessionRepository): ProtectedRequestSession
+
+    @Binds
+    @Singleton
+    abstract fun bindTokenRenewer(renewer: FixtureAuth0TokenRenewer): Auth0TokenRenewer
+
+    @Binds
+    @Singleton
+    abstract fun bindNoteTitleRepository(repository: DefaultNoteTitleRepository): NoteTitleRepository
 }
 
 // Stands in for the hosted Auth0 browser; behavior is built from the shared JSON scenarios.

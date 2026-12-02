@@ -1,0 +1,298 @@
+package com.example.notesapp
+
+import com.example.notesapp.auth.Auth0Scenarios
+import com.example.notesapp.auth.case
+import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
+import com.example.notesapp.data.auth.remote.RenewalException
+import com.example.notesapp.data.auth.remote.RenewedCredentials
+import com.example.notesapp.data.notes.remote.NotesApiConfig
+import com.example.notesapp.data.notes.remote.NotesService
+import com.example.notesapp.data.notes.remote.createNotesService
+import com.example.notesapp.di.NotesConfigModule
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.components.SingletonComponent
+import dagger.hilt.testing.TestInstallIn
+import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.rules.ExternalResource
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
+
+// Test-only composition for the authenticated Home rows. The Notes service is a loopback MockWebServer driven by
+// notes-authenticated-titles.json; the refresh grant is scripted from the same file. Production repositories,
+// ViewModels and the shipping MainActivity run unchanged. Nothing here is compiled into the shipping app.
+
+const val NOTES_SCENARIO_FILE = "notes-authenticated-titles.json"
+private const val LOOPBACK_HOST = "127.0.0.1"
+private const val UNMATCHED_STATUS = 599
+private const val RECEIVE_TIMEOUT_SECONDS = 10L
+private const val HOLD_TIMEOUT_SECONDS = 20L
+private const val CALL_TIMEOUT_SECONDS = 20L
+private const val NOTES_PATH = "/v1/items"
+private const val NOTES_QUERY = "type=note"
+
+// Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
+annotation class NotesScenario(val case: String)
+
+// One request as the loopback server saw it. The credential is a redacted label (credential#n), never the token.
+data class NotesReceipt(
+    val method: String,
+    val path: String,
+    val query: String?,
+    val credential: String,
+    val status: Int
+)
+
+// The Notes fixture of one test: scripted responses consumed in order per authorization token, plus the held and
+// renewal behavior the case declares. Failures are loud: an unmatched request gets 599 and is recorded.
+class NotesFixture private constructor(
+    val caseName: String,
+    private val case: JSONObject,
+    private val renewalResponses: JSONObject,
+    private val server: MockWebServer,
+    // Trust anchor for the test-owned client only; the shipping client keeps the system trust store.
+    val clientTrust: HandshakeCertificates
+) : AutoCloseable {
+    private class Step(val authorization: String, val status: Int, val body: String, val hold: Boolean) {
+        val consumed = AtomicBoolean(false)
+    }
+
+    private val steps: List<Step> = parseSteps(case.getJSONArray("notes"))
+    private val credentialLabels = ConcurrentHashMap<String, String>()
+    private val arrivals = LinkedBlockingQueue<NotesReceipt>()
+    private val history = CopyOnWriteArrayList<NotesReceipt>()
+    private val released = CountDownLatch(1)
+    private val renewals = AtomicInteger(0)
+    private val served = AtomicInteger(0)
+
+    init {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = answer(request)
+        }
+    }
+
+    // Built from the bound loopback address: MockWebServer.url() reports the host name, which is not the allowlisted IP.
+    val baseUrl: HttpUrl = HttpUrl.Builder().scheme("https").host(LOOPBACK_HOST).port(server.port).build()
+
+    // Waits for the next request in arrival order; a missing request fails the test instead of passing silently.
+    fun takeRequest(): NotesReceipt = arrivals.poll(RECEIVE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        ?: throw AssertionError("No Notes request arrived within $RECEIVE_TIMEOUT_SECONDS seconds for $caseName")
+
+    fun receivedRequests(): List<NotesReceipt> = history.toList()
+
+    fun releaseHeld() {
+        released.countDown()
+    }
+
+    fun servedCount(): Int = served.get()
+
+    fun renewalCalls(): Int = renewals.get()
+
+    // The refresh grant named by the case; an unscripted renewal fails loudly.
+    fun renewCredentials(): RenewedCredentials {
+        renewals.incrementAndGet()
+        val name = if (case.isNull("renewal")) {
+            throw IllegalStateException("Renewal was not scripted for Notes scenario $caseName")
+        } else {
+            case.getString("renewal")
+        }
+        val response = renewalResponses.getJSONObject(name)
+        return renewalResult(response.getInt("status"), response.getJSONObject("body"))
+    }
+
+    override fun close() {
+        server.shutdown()
+    }
+
+    private fun answer(request: RecordedRequest): MockResponse {
+        val token = request.getHeader("Authorization")?.removePrefix("Bearer ")?.trim().orEmpty()
+        val credential = credentialLabel(token)
+        val url = request.requestUrl
+        val path = url?.encodedPath.orEmpty()
+        val query = url?.encodedQuery
+        val step = steps.firstOrNull { it.authorization == token && it.consumed.compareAndSet(false, true) }
+        val wellFormed = request.method == "GET" && path == NOTES_PATH && query == NOTES_QUERY
+        if (!wellFormed || step == null) {
+            record(NotesReceipt(request.method.orEmpty(), path, query, credential, UNMATCHED_STATUS))
+            return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("unmatched fixture request")
+        }
+        record(NotesReceipt(request.method.orEmpty(), path, query, credential, step.status))
+        if (step.hold && !released.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("hold was never released")
+        }
+        served.incrementAndGet()
+        val isJson = step.body.startsWith("[") || step.body.startsWith("{")
+        val contentType = if (isJson) "application/json" else "text/plain"
+        return MockResponse().setResponseCode(step.status).setHeader("Content-Type", contentType).setBody(step.body)
+    }
+
+    private fun record(receipt: NotesReceipt) {
+        history.add(receipt)
+        arrivals.add(receipt)
+    }
+
+    private fun credentialLabel(token: String): String = synchronized(credentialLabels) {
+        credentialLabels.getOrPut(token) { "credential#${credentialLabels.size + 1}" }
+    }
+
+    companion object {
+        // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
+        fun start(caseName: String, root: JSONObject): NotesFixture {
+            val case = root.getJSONObject("cases").optJSONObject(caseName)
+                ?: throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
+            // On-device TLS with a generated loopback certificate; cleartext is blocked by the app's network policy.
+            val certificate = HeldCertificate.Builder()
+                .commonName(LOOPBACK_HOST)
+                .addSubjectAlternativeName(LOOPBACK_HOST)
+                .build()
+            val serverHandshake = HandshakeCertificates.Builder().heldCertificate(certificate).build()
+            val clientTrust = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+            val server = MockWebServer()
+            server.useHttps(serverHandshake.sslSocketFactory(), false)
+            server.start(InetAddress.getByName(LOOPBACK_HOST), 0)
+            check(server.port > 0) { "Notes fixture did not bind a loopback port" }
+            return NotesFixture(caseName, case, root.getJSONObject("renewalResponses"), server, clientTrust)
+        }
+
+        private fun parseSteps(array: JSONArray): List<Step> = (0 until array.length()).map { index ->
+            val step = array.getJSONObject(index)
+            val body = step.opt("body")
+            Step(
+                authorization = step.getString("authorization"),
+                status = step.getInt("status"),
+                body = if (body == null || body == JSONObject.NULL) "" else body.toString(),
+                hold = step.optBoolean("hold", false)
+            )
+        }
+
+        // Same mapping contract as Auth0RefreshTokenRenewer: blank optional values are omitted, 400-403 is definitive.
+        private fun renewalResult(status: Int, body: JSONObject): RenewedCredentials = when (status) {
+            in 200..299 -> RenewedCredentials(
+                accessToken = body.getString("access_token"),
+                refreshToken = body.optString("refresh_token").takeIf { it.isNotBlank() },
+                idToken = body.optString("id_token").takeIf { it.isNotBlank() },
+                expiresAtMillis = null
+            )
+            in 400..403 -> throw RenewalException.Rejected()
+            else -> throw RenewalException.Temporary()
+        }
+    }
+}
+
+// Holds the active fixture for the Hilt composition and the scripted renewer; cleared after each test.
+object NotesFixtureRegistry {
+    @Volatile
+    var active: NotesFixture? = null
+}
+
+// Starts the loopback Notes fixture before the activity-launching rule and shuts it down afterwards.
+// The case comes from the test's @NotesScenario annotation, which is read before the rule chain runs.
+class NotesFixtureRule : ExternalResource() {
+    private var caseName: String? = null
+    private var fixture: NotesFixture? = null
+
+    override fun apply(base: Statement, description: Description): Statement {
+        caseName = description.getAnnotation(NotesScenario::class.java)?.case
+            ?: throw IllegalStateException("${description.methodName} needs @NotesScenario for the Notes fixture")
+        return super.apply(base, description)
+    }
+
+    override fun before() {
+        val name = checkNotNull(caseName) { "NotesFixtureRule applied without a scenario" }
+        val root = Auth0Scenarios.load(NOTES_SCENARIO_FILE)
+        val started = NotesFixture.start(name, root)
+        fixture = started
+        NotesFixtureRegistry.active = started
+    }
+
+    override fun after() {
+        NotesFixtureRegistry.active = null
+        fixture?.close()
+        fixture = null
+    }
+
+    fun takeRequest(): NotesReceipt = checkNotNull(fixture) { "Notes fixture is not running" }.takeRequest()
+
+    fun receivedRequests(): List<NotesReceipt> =
+        checkNotNull(fixture) { "Notes fixture is not running" }.receivedRequests()
+
+    fun renewalCalls(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.renewalCalls()
+
+    fun releaseHeld() {
+        checkNotNull(fixture) { "Notes fixture is not running" }.releaseHeld()
+    }
+
+    fun servedCount(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.servedCount()
+}
+
+// Scripted refresh grant for the instrumented session: the response comes from the active case's renewal key.
+@Singleton
+class FixtureAuth0TokenRenewer @Inject constructor() : Auth0TokenRenewer {
+    override suspend fun renew(refreshToken: String): RenewedCredentials {
+        val fixture = NotesFixtureRegistry.active
+            ?: throw IllegalStateException("Renewal requested without an active Notes fixture")
+        return fixture.renewCredentials()
+    }
+}
+
+// Routes the shipping NotesService to the loopback fixture when a test declares one; otherwise the shipping
+// createNotesService path runs unchanged, so US-1 tests without a fixture keep their production configuration.
+@Module
+@TestInstallIn(components = [SingletonComponent::class], replaces = [NotesConfigModule::class])
+object FixtureNotesConfigModule {
+    @Provides
+    @Singleton
+    fun provideNotesApiConfig(): NotesApiConfig = NotesApiConfig(host = BuildConfig.NOTES_API_HOST)
+
+    @Provides
+    @Singleton
+    fun provideNotesService(config: NotesApiConfig): NotesService {
+        val fixture = NotesFixtureRegistry.active ?: return createNotesService(config)
+        return loopbackNotesService(fixture.baseUrl, fixture.clientTrust)
+    }
+}
+
+// Same Retrofit and Moshi composition as createNotesService, pointed at the loopback TLS fixture. The shipping builder
+// trusts only the system store, which cannot anchor the generated fixture certificate, so the fixture supplies its
+// own trust anchor for this client alone.
+private fun loopbackNotesService(baseUrl: HttpUrl, trust: HandshakeCertificates): NotesService {
+    check(baseUrl.host == LOOPBACK_HOST) { "Notes fixture must stay on $LOOPBACK_HOST" }
+    val client = OkHttpClient.Builder()
+        .sslSocketFactory(trust.sslSocketFactory(), trust.trustManager)
+        .connectTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+    val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    return Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(client)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+        .create(NotesService::class.java)
+}

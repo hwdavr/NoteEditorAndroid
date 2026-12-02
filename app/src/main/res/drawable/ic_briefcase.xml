@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Work briefcase icon (design node 0:4127) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="6" android:translateY="1.5">
+        <path android:pathData="M6 13.5L6 1.5C6 0.67 5.33 0 4.5 0L1.5 0C0.67 0 0 0.67 0 1.5L0 13.5"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="1.5" android:translateY="4.5">
+        <path android:pathData="M1.5 0L13.5 0C14.33 0 15 0.67 15 1.5L15 9C15 9.83 14.33 10.5 13.5 10.5L1.5 10.5C0.67 10.5 0 9.83 0 9L0 1.5C0 0.67 0.67 0 1.5 0Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

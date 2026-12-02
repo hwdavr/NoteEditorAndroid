@@ -18,6 +18,8 @@ val auth0ClientId = configValue("AUTH0_CLIENT_ID")
 val auth0Audience = configValue("AUTH0_AUDIENCE")
 val auth0Scheme = configValue("AUTH0_SCHEME").ifBlank { "notesapp" }
 val apiBaseUrl = configValue("API_BASE_URL")
+// Bare host name (no scheme, no path) of the HTTPS Notes service, same convention as iOS NOTES_API_HOST.
+val notesApiHost = configValue("NOTES_API_HOST")
 
 val firebaseAppId = localProperties.getProperty("FIREBASE_APP_ID") ?: System.getenv("FIREBASE_APP_ID") ?: ""
 val firebaseGroups = localProperties.getProperty("FIREBASE_GROUPS") ?: System.getenv("FIREBASE_GROUPS") ?: "MyAccounts"
@@ -75,6 +77,7 @@ android {
         buildConfigField("String", "AUTH0_AUDIENCE", "\"$auth0Audience\"")
         buildConfigField("String", "AUTH0_SCHEME", "\"$auth0Scheme\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "NOTES_API_HOST", "\"$notesApiHost\"")
     }
 
     buildTypes {
@@ -203,6 +206,7 @@ dependencies {
     androidTestImplementation("com.google.dagger:hilt-android-testing:2.51")
     kspAndroidTest("com.google.dagger:hilt-android-compiler:2.51")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 

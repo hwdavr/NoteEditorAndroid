@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ideas lightbulb icon (design node 0:3690) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="4.5" android:translateY="1.5">
+        <path android:pathData="M6.75 9C6.9 8.25 7.27 7.73 7.88 7.13C8.63 6.45 9 5.48 9 4.5C9 2.01 6.99 0 4.5 0C2.01 0 0 2.01 0 4.5C0 5.25 0.15 6.15 1.13 7.13C1.65 7.65 2.1 8.25 2.25 9M2.25 12L6.75 12M3 15L6 15"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

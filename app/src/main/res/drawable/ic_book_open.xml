@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notion book-open icon (design icon Notion 0:4713) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <group android:translateX="9" android:translateY="5">
+        <path android:pathData="M0 0L0 10.5"
+            android:strokeColor="#FF000000" android:strokeWidth="1.5"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M0.75 11.67C0.34 11.67 0 11.32 0 10.89L0 0.78C0 0.35 0.34 0 0.75 0L4.5 0C6.16 0 7.5 1.39 7.5 3.11C7.5 1.39 8.84 0 10.5 0L14.25 0C14.66 0 15 0.35 15 0.78L15 10.89C15 11.32 14.66 11.67 14.25 11.67L9.75 11.67C8.51 11.67 7.5 12.71 7.5 14C7.5 12.71 6.49 11.67 5.25 11.67L0.75 11.67Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.53"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

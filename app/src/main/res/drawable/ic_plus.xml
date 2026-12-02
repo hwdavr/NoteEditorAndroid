@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Add icon (design node 0:4226) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.62dp"
+    android:height="16.62dp"
+    android:viewportWidth="16.62"
+    android:viewportHeight="16.62">
+    <group android:translateX="4" android:translateY="4">
+        <path android:pathData="M0 5L10 5M5 0L5 10"
+            android:strokeColor="#FF000000" android:strokeWidth="1.43"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

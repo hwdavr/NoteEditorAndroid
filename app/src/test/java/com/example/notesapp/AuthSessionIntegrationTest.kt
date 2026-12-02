@@ -64,7 +64,7 @@ class AuthSessionIntegrationTest {
             profile = AccountProfile.sanitized(name, email)
         )
         val store = MemorySessionStore()
-        val repository = DefaultSessionRepository(ScriptedGateway(session), store)
+        val repository = DefaultSessionRepository(ScriptedGateway(session), store, ScriptedAuth0Renewer())
 
         runBlocking {
             repository.restore()

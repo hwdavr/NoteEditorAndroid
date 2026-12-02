@@ -5,9 +5,17 @@ import com.example.notesapp.data.auth.local.AndroidSessionStore
 import com.example.notesapp.data.auth.local.SessionStore
 import com.example.notesapp.data.auth.remote.Auth0Config
 import com.example.notesapp.data.auth.remote.Auth0Gateway
+import com.example.notesapp.data.auth.remote.Auth0RefreshTokenRenewer
+import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.Auth0WebAuthGateway
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
+import com.example.notesapp.data.notes.remote.NotesApiConfig
+import com.example.notesapp.data.notes.remote.NotesService
+import com.example.notesapp.data.notes.remote.createNotesService
+import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
+import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -29,6 +37,17 @@ abstract class AuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindSessionStore(store: AndroidSessionStore): SessionStore
+
+    @Binds
+    abstract fun bindProtectedRequestSession(repository: DefaultSessionRepository): ProtectedRequestSession
+
+    @Binds
+    @Singleton
+    abstract fun bindTokenRenewer(renewer: Auth0RefreshTokenRenewer): Auth0TokenRenewer
+
+    @Binds
+    @Singleton
+    abstract fun bindNoteTitleRepository(repository: DefaultNoteTitleRepository): NoteTitleRepository
 }
 
 @Module
@@ -42,4 +61,17 @@ object AuthConfigModule {
         audience = BuildConfig.AUTH0_AUDIENCE,
         scheme = BuildConfig.AUTH0_SCHEME
     )
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object NotesConfigModule {
+    @Provides
+    @Singleton
+    fun provideNotesApiConfig(): NotesApiConfig = NotesApiConfig(host = BuildConfig.NOTES_API_HOST)
+
+    // Built on first use, so a missing NOTES_API_HOST fails the Notes request instead of app startup.
+    @Provides
+    @Singleton
+    fun provideNotesService(config: NotesApiConfig): NotesService = createNotesService(config)
 }

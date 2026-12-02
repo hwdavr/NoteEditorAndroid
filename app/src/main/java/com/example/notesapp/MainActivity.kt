@@ -8,11 +8,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
+import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.navigation.AppScreen
+import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
 import com.example.notesapp.ui.sample.screen.SampleTabsScreen
 import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,6 +36,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> Unit) {
+    // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
+    val home: HomeViewModel = hiltViewModel()
+    val homeState by home.uiState.collectAsStateWithLifecycle()
+    SampleTabsScreen(
+        account = account,
+        onSignOut = onSignOut,
+        homeState = homeState,
+        onRetryHome = home::retry,
+        model = viewModel<SampleTabsViewModel>(key = "sample_tabs_$sessionKey")
+    )
+}
+
 // Signed-in screens exist only while a session does, so back from Home can never reveal onboarding.
 @Composable
 private fun AppHost() {
@@ -38,11 +57,7 @@ private fun AppHost() {
         when (state.screen) {
             AppScreen.RESTORING -> RestoringScreen()
             AppScreen.ONBOARDING -> OnboardingScreen(state.onboarding, onSignIn)
-            AppScreen.SIGNED_IN -> SampleTabsScreen(
-                account = state.account,
-                onSignOut = onSignOut,
-                model = viewModel<SampleTabsViewModel>(key = "sample_tabs_${state.sessionKey}")
-            )
+            AppScreen.SIGNED_IN -> SignedInHome(state.account, state.sessionKey, onSignOut)
         }
     }
 }

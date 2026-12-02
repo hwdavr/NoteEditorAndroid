@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.sample.screen
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,28 +18,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.ArrowForwardIos
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.PersonOutline
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
@@ -62,18 +58,20 @@ fun SampleSettingsScreen(
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
             SampleSectionTitle(R.string.sample_settings)
             Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.background(
-                    AppColors.Primary,
-                    RoundedCornerShape(30.dp)
-                ).padding(horizontal = 14.dp, vertical = 5.dp)
+            // Pro badge: 72 x 32 with the 16 dp crown at 12 dp and the label 5 dp after it, as in the design frame.
+            Row(
+                Modifier.size(72.dp, 32.dp).background(AppColors.Accent, RoundedCornerShape(30.dp))
+                    .padding(start = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                SampleText(R.string.sample_pro, 12, AppColors.Surface, true)
+                Icon(painterResource(R.drawable.ic_pro_crown), contentDescription = null, tint = AppColors.Surface)
+                SampleText(R.string.sample_pro, 14, AppColors.Surface, true)
             }
         }
         Spacer(Modifier.height(10.dp))
         SampleCard(
-            AppColors.Primary,
+            AppColors.Accent,
             Modifier.fillMaxWidth().heightIn(min = 104.dp),
             padding = PaddingValues(16.dp)
         ) {
@@ -92,19 +90,19 @@ fun SampleSettingsScreen(
         SampleCard(
             AppColors.Surface,
             Modifier.fillMaxWidth().testTag("sample_settings_row"),
-            padding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 8.dp),
+            padding = PaddingValues(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 8.dp),
             spacing = 0.dp
         ) {
-            AccountIdentity(account)
+            AccountIdentity(account, Modifier.padding(horizontal = 8.dp))
             Spacer(Modifier.height(12.dp))
-            SettingsDivider()
+            SettingsDivider(start = 56.dp, end = 8.dp)
             Spacer(Modifier.height(3.dp))
             SignOutRow(account.signOut, onSignOut)
             if (account.signOut == SignOutUiStatus.FAILED) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(R.string.settings_sign_out_error),
-                    modifier = Modifier.padding(start = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
+                    modifier = Modifier.padding(start = 56.dp).semantics { liveRegion = LiveRegionMode.Polite }
                         .testTag("settings_sign_out_error"),
                     color = AppColors.Error,
                     fontSize = 14.sp,
@@ -122,21 +120,24 @@ fun SampleSettingsScreen(
             spacing = 12.dp
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(Icons.Outlined.Book, AppColors.Gray)
+                SettingsIcon(R.drawable.ic_book_open, AppColors.Tile, AppColors.Text)
                 Column(Modifier.weight(1f)) {
                     SampleText(R.string.sample_notion)
                     SampleText(R.string.sample_not_connected, 12, AppColors.Secondary)
                 }
                 Box(
                     Modifier.background(
-                        AppColors.Primary,
+                        AppColors.Accent,
                         RoundedCornerShape(20.dp)
                     ).padding(horizontal = 15.dp, vertical = 8.dp)
                 ) {
                     SampleText(R.string.sample_connect, 12, AppColors.Surface, true)
                 }
             }
-            Row(Modifier.padding(start = 48.dp)) { SampleText(R.string.sample_notion_info, 12, AppColors.Secondary) }
+            Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SampleIcon(R.drawable.ic_info_circle, AppColors.Secondary)
+                SampleText(R.string.sample_notion_info, 12, AppColors.Secondary)
+            }
         }
         Spacer(Modifier.height(20.dp))
         SampleText(R.string.sample_general, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
@@ -147,18 +148,18 @@ fun SampleSettingsScreen(
             padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             spacing = 12.dp
         ) {
-            SettingsRow(R.string.sample_languages, Icons.Outlined.Public, AppColors.Background)
+            SettingsRow(R.string.sample_languages, R.drawable.ic_globe, AppColors.Background, AppColors.IconGlobe)
             SettingsDivider()
-            SettingsRow(R.string.sample_restore, Icons.Outlined.ShoppingCart, AppColors.Mint)
+            SettingsRow(R.string.sample_restore, R.drawable.ic_cart, AppColors.Mint, AppColors.IconCart)
         }
     }
 }
 
 // Name above email, or the single available value, or the generic status; the icon is decorative.
 @Composable
-private fun AccountIdentity(account: AccountUi) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        SettingsIcon(Icons.Outlined.PersonOutline, AppColors.Gray)
+private fun AccountIdentity(account: AccountUi, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingsIcon(R.drawable.ic_guest_bot, AppColors.Tile, AppColors.Secondary)
         Column {
             val name = account.name
             val email = account.email
@@ -200,7 +201,7 @@ private fun SignOutRow(status: SignOutUiStatus, onSignOut: () -> Unit) {
     if (status == SignOutUiStatus.PENDING) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag("settings_sign_out_progress"),
+                .testTag("settings_sign_out_progress").padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -217,14 +218,14 @@ private fun SignOutRow(status: SignOutUiStatus, onSignOut: () -> Unit) {
     } else {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onSignOut)
-                .testTag("settings_sign_out"),
+                .testTag("settings_sign_out").padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SettingsIcon(Icons.AutoMirrored.Outlined.Logout, AppColors.Purple)
+            SettingsIcon(R.drawable.ic_sign_out, AppColors.SignOutTile, AppColors.IconSignOut)
             Text(
                 stringResource(R.string.settings_sign_out_action),
-                color = AppColors.Text,
+                color = AppColors.Error,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -234,27 +235,27 @@ private fun SignOutRow(status: SignOutUiStatus, onSignOut: () -> Unit) {
 
 // Hairline separator inset to the row text, in the iOS separator tone.
 @Composable
-private fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(start = 48.dp), thickness = 0.5.dp, color = AppColors.Separator)
+private fun SettingsDivider(start: Dp = 48.dp, end: Dp = 0.dp) {
+    HorizontalDivider(Modifier.padding(start = start, end = end), thickness = 0.5.dp, color = AppColors.Separator)
 }
 
 @Composable
-private fun SettingsIcon(icon: ImageVector, color: Color) {
+private fun SettingsIcon(@DrawableRes icon: Int, color: Color, tint: Color) {
     Box(Modifier.size(36.dp).background(color, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-        SampleIcon(icon)
+        SampleIcon(icon, tint)
     }
 }
 
 @Composable
-private fun SettingsRow(title: Int, icon: ImageVector, color: Color) {
+private fun SettingsRow(title: Int, @DrawableRes icon: Int, color: Color, tint: Color) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIcon(icon, color)
+        SettingsIcon(icon, color, tint)
         SampleText(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(Icons.Outlined.ArrowForwardIos, AppColors.Secondary)
+        SampleIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
     }
 }

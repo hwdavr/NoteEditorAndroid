@@ -79,19 +79,7 @@ class Auth0WebAuthGateway @Inject constructor(
         throw AuthGatewayException.Failed()
     }
 
-    private fun account(): Auth0 {
-        if (config.domain.isBlank() || config.clientId.isBlank()) {
-            val message = "Auth0 is not configured: set AUTH0_DOMAIN and AUTH0_CLIENT_ID in android/local.properties"
-            Log.e(TAG, message)
-            throw AuthGatewayException.NotConfigured(message)
-        }
-        if (!DOMAIN_PATTERN.matches(config.domain)) {
-            val message = "AUTH0_DOMAIN must be a bare host name without scheme or path"
-            Log.e(TAG, message)
-            throw AuthGatewayException.NotConfigured(message)
-        }
-        return Auth0(config.clientId, config.domain)
-    }
+    private fun account(): Auth0 = config.toAccount()
 
     private fun classify(error: AuthenticationException): AuthGatewayException {
         if (error.isCanceled) {
@@ -101,4 +89,19 @@ class Auth0WebAuthGateway @Inject constructor(
         Log.w(TAG, "Hosted authentication failed with code ${error.getCode()}")
         return AuthGatewayException.Failed(error)
     }
+}
+
+// Validated per use so a missing or malformed tenant fails loudly at the operation, never at startup.
+internal fun Auth0Config.toAccount(): Auth0 {
+    if (domain.isBlank() || clientId.isBlank()) {
+        val message = "Auth0 is not configured: set AUTH0_DOMAIN and AUTH0_CLIENT_ID in android/local.properties"
+        Log.e(TAG, message)
+        throw AuthGatewayException.NotConfigured(message)
+    }
+    if (!DOMAIN_PATTERN.matches(domain)) {
+        val message = "AUTH0_DOMAIN must be a bare host name without scheme or path"
+        Log.e(TAG, message)
+        throw AuthGatewayException.NotConfigured(message)
+    }
+    return Auth0(clientId, domain)
 }

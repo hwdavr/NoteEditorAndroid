@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All Notes notebook icon (design node 0:4200) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.62dp"
+    android:height="16.62dp"
+    android:viewportWidth="16.62"
+    android:viewportHeight="16.62">
+    <group android:translateX="1" android:translateY="4">
+        <path android:pathData="M0 0L3 0M0 2.67L3 2.67M0 5.33L3 5.33M0 8L3 8"
+            android:strokeColor="#FF000000" android:strokeWidth="1.42"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="3" android:translateY="1">
+        <path android:pathData="M1.38 0L9.63 0C10.39 0 11 0.63 11 1.4L11 12.6C11 13.37 10.39 14 9.63 14L1.38 14C0.61 14 0 13.37 0 12.6L0 1.4C0 0.63 0.61 0 1.38 0Z"
+            android:strokeColor="#FF000000" android:strokeWidth="1.39"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <group android:translateX="11" android:translateY="1">
+        <path android:pathData="M0 0L0 13.85"
+            android:strokeColor="#FF000000" android:strokeWidth="1.39"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

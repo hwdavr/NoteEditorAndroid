@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sign out icon, arrow pointing in (design node 0:4704) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20.78dp"
+    android:height="20.78dp"
+    android:viewportWidth="20.78"
+    android:viewportHeight="20.78">
+    <group android:translateX="2.78" android:translateY="2.78" android:rotation="-180" android:pivotX="9" android:pivotY="9">
+        <group android:translateX="2" android:translateY="2">
+            <path android:pathData="M5.44 10.89L9.33 7L5.44 3.11M9.33 7L0 7M9.33 0L12.44 0C13.31 0 14 0.69 14 1.56L14 12.44C14 13.31 13.31 14 12.44 14L9.33 14"
+                android:strokeColor="#FF000000" android:strokeWidth="1.56"
+                android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>
