@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
@@ -44,7 +44,8 @@ fun SampleTabsScreen(
 ) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
-    Column(Modifier.fillMaxSize().background(AppColors.Background).navigationBarsPadding()) {
+    val bottomPadding = maxOf(18.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+    Column(Modifier.fillMaxSize().background(AppColors.Background)) {
         Box(Modifier.weight(1f)) {
             when (selected) {
                 SampleTab.HOME -> SampleHomeScreen(
@@ -70,7 +71,7 @@ fun SampleTabsScreen(
                 start = 16.dp,
                 top = 12.dp,
                 end = 16.dp,
-                bottom = 16.dp
+                bottom = bottomPadding
             ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
