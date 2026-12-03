@@ -10,7 +10,7 @@ Implement UI layer changes: ViewModels, UiState, UI models, UI mappers, Composab
 
 Used in two ways:
 
-- **Within a workflow** (`single-lane-generator` Stage 4, `bug-fixing`, `sliced-lane-generator`): implement the
+- **Within a workflow** (`single-lane-generator` Implementation stage, `bug-fixing`, `sliced-lane-generator`): implement the
   approved plan's UI State Stages.
 - **Within `quick-change`** (`.agents/workflows/quick-change.md`): a `behavior` change that edits an
   existing screen, or an `appearance` change (spacing, color, icon, copy wording, reordering existing
