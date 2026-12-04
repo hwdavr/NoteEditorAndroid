@@ -10,11 +10,11 @@ Implement UI layer changes: ViewModels, UiState, UI models, UI mappers, Composab
 
 Used in two ways:
 
-- **Within a workflow** (`single-lane-generator` Implementation stage, `bug-fixing`, `sliced-lane-generator`): implement the
+- **Within a workflow** (`bug-fixing`, `api-contract-update`, `sliced-lane-generator`): implement the
   approved plan's UI State Stages.
 - **Within `quick-change`** (`.agents/workflows/quick-change.md`): a `behavior` change that edits an
   existing screen, or an `appearance` change (spacing, color, icon, copy wording, reordering existing
-  elements, aligning with the design system). Quick change owns the entry check, record, go-ahead,
+  elements, aligning with the design system). Quick change owns the record, go-ahead,
   `ui-verification` gate, and close; this skill supplies the Composable and resource steps.
 
 ---

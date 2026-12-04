@@ -13,7 +13,7 @@ An adversarial evaluator pass covering requirement-to-test traceability, test qu
 
 Identify the active workflow first. The test-review report is an **output**, never an input.
 
-- **Single-lane review**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, `test-plan.md`, `summary.md`, and any testing-stage evidence.
+- **Single-change review** (bug fix, API update): the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, `test-plan.md`, `summary.md`, and any testing-stage evidence.
 - **Harness evaluation**: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`, the slice's `test-plan.md` section, `$FEATURE_DIR/feature_list.json`, the slice's `## Slice <ID>` section of `$FEATURE_DIR/summary.md`, and its testing-stage evidence and stage receipts (`evidence/stage-receipts.jsonl`).
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
@@ -112,7 +112,7 @@ For bug fixes, confirm that the reproduction test was red before the fix, is gre
 
 Produce a report from `harness/templates/test-review-template.md`:
 
-- **Single lane**: `$FEATURE_DIR/test_review.md`
+- **Single-change plan**: `$FEATURE_DIR/test_review.md`
 - **Harness evaluation**: `$FEATURE_DIR/test_review_{feature_id}.md`
 
 The report must include evidence provenance, the complete traceability matrix, test-quality findings, coverage distribution, and an overall verdict. Update the active summary only after both test and code review verdicts are known.

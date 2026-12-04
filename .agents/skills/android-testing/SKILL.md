@@ -33,7 +33,7 @@ Feature and enhancement workflows implement approved behavior before invoking th
 - rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
-**Single lane** (`single-lane-generator`):
+**Single-change plan (`api-contract-update`)**:
 - `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
 
 **Sliced lane** (`sliced-lane-generator`):
@@ -45,7 +45,7 @@ Feature and enhancement workflows implement approved behavior before invoking th
 ## Execute
 
 ### 1. Analyze runtime and test scope
-Read the approved `$FEATURE_DIR/test-plan.md`. Single lane: its flat `## Acceptance Test Cases` table. Sliced lane: the selected story's `### US-n` acceptance-test rows, plus the matching `verification`, `acceptance_test_ids`, and `production_journey` entries in `$FEATURE_DIR/feature_list.json`. When a journey is required (`production_journey.required: true`, or `## Production Journey Boundary` in the single lane), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
+Read the approved `$FEATURE_DIR/test-plan.md`. Single-change plan: its flat `## Acceptance Test Cases` table. Sliced lane: the selected story's `### US-n` acceptance-test rows, plus the matching `verification`, `acceptance_test_ids`, and `production_journey` entries in `$FEATURE_DIR/feature_list.json`. When a journey is required (`production_journey.required: true`, or `## Production Journey Boundary` in a single-change plan), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
 
 First determine whether any affected behavior requires instrumented evidence: Compose interaction,
 navigation, lifecycle, Android SDK or platform behavior, permissions, device capabilities, or an

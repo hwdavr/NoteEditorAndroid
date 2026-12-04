@@ -21,7 +21,7 @@ static quality after Test Review. The canonical report structure and per-rule ch
   scope.
 - rule `SEC` only when the approved scope or diff touches a security boundary.
 - The active diff, merge base/reviewed commit, changed production files, and mapped tests.
-- Single-lane baseline: the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`,
+- Single-change baseline (bug fix, API update): the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`,
   `test-plan.md`, and `test_review.md`.
 - Sliced-lane baseline: the approved `intent.md`, `design.md`, and `specs/` deltas, optional design, `implementation-plan.md`,
   the slice's `test-plan.md` section and `tasks.md` phase, selected slice metadata/summary, and
@@ -108,7 +108,7 @@ slice that owns the final conformance review. Do not capture an unrelated screen
 
 Fill `harness/templates/code-review-template.md` completely:
 
-- Single lane: `$FEATURE_DIR/code_review.md`.
+- Single-change plan: `$FEATURE_DIR/code_review.md`.
 - Sliced lane: `$FEATURE_DIR/code_review_{feature_id}.md`.
 
 ## Done When

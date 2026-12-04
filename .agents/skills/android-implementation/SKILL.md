@@ -9,7 +9,7 @@ description: Implement an Android feature across affected data, domain, and UI l
 Implement only the layers affected by the approved change, in small verified increments.
 Do not load or execute a Data, Domain, or UI section merely because another layer is in scope.
 
-> This is the **compact implementation stage** used by the `single-lane-generator` and `sliced-lane-generator` workflows.
+> This is the **compact implementation stage** used by the `sliced-lane-generator` workflow and single-change plans (`bug-fixing`, `api-contract-update`).
 > For granular layer-by-layer control, use the individual stages `android-data-layer/SKILL.md`, `android-domain-layer/SKILL.md`, and `android-ui-layer/SKILL.md`.
 
 ---
@@ -27,7 +27,7 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 - rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
 - rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers authentication, sensitive storage, URI/IPC, exported components, networking/TLS, WebView, AI/model, SDK, or release-security scope
 
-**Single lane** (`single-lane-generator`), all in `$FEATURE_DIR`:
+**Single-change plan (`bug-fixing`, `api-contract-update`)**, all in `$FEATURE_DIR`:
 - `implementation-plan.md` — the approved plan: Rule Applicability, file list, UiState, UI State Stages and their reused registered components
 - The approved `specs/` deltas, `intent.md`, and `design.md` in `$FEATURE_DIR` — requirements, scenarios, Screen States, navigation
 - `UI_contract.md` — state behavior, controls, copy, fixtures, reused components, and Pen/reference mappings (if UI changes involved)

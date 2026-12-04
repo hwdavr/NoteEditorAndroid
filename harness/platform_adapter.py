@@ -118,9 +118,9 @@ def test_method_source(root, test_file, test_method):
 
 
 # ---------------------------------------------------------------------------------------------
-# Single-lane acceptance traceability (check-single-lane-traceability.py)
+# Single-change plan (bug fix, API update) acceptance traceability (check-single-lane-traceability.py)
 # ---------------------------------------------------------------------------------------------
-# Android single-lane rows also pass the rendered-output (span-style) contract.
+# Android single-change rows also pass the rendered-output (span-style) contract.
 SINGLE_LANE_RENDERED_OUTPUT = True
 
 
