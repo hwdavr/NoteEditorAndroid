@@ -327,20 +327,28 @@ class QUICK_CHANGE:
     STRINGS = re.compile(r"(^|/)src/main/res/values(-[\w-]+)?/strings\.xml$")
     EXTRA_ALLOWED = {
         "behavior": [STRINGS],
+        "screen": [STRINGS],
         "appearance": [STRINGS, re.compile(r"(^|/)src/main/res/(drawable[\w-]*|font)/[^/]+$")],
     }
     APPEARANCE_FORBIDDEN = re.compile(r"ViewModel|UiState|Mapper|UseCase|/data/|/domain/|/navigation/")
     CONTRACT_PATH = re.compile(r"(^|/)dto/|Dto\.kt$")
     CONTRACT_CODE = re.compile(r"@Entity\b|@Dao\b|@Database\b|\bMigration\(|retrofit2\.http|\bNavHost\(")
     SCOPE = "src/main Kotlin{extra}, src/test"
-    EXTRA_LABELS = {"behavior": ", strings.xml", "appearance": ", strings.xml, drawables, fonts"}
+    EXTRA_LABELS = {"behavior": ", strings.xml", "screen": ", strings.xml",
+                    "appearance": ", strings.xml, drawables, fonts"}
+    # screen kind (a low-risk new screen): an existing NavHost may gain one destination; the change may not
+    # add a host, change the start destination, or add a deep link (counted against the base); root/auth routing stays out.
+    SCREEN_NAV_CODE = re.compile(r"\bNavHost\(")
+    SCREEN_FORBIDDEN_ADDED = re.compile(r"\bNavHost\(|\bstartDestination\s*=\s*[^,)\n]+|\bnavDeepLink\b|\bdeepLinks\b")
+    SCREEN_ROOT_NAV = re.compile(r"(^|/)MainActivity\.kt$|/ui/navigation/AppScreen\.kt$")
+    SCREEN_NEW_FILE_FORBIDDEN = re.compile(r"/data/|/di/")
     APPEARANCE_PATH_MESSAGE = ("an appearance change edits ui/ Composables only (no ViewModel, UiState, mapper, "
                                "use case, data, domain, or navigation file)")
     NEW_APPEARANCE_FILE = "new file; an appearance change edits existing Composable files only"
     NOT_UI_FILE = "not a Composable file; an appearance change edits ui/ Composables only"
     CONTAINS_UI = "contains @Composable; only a behavior or appearance quick change may edit existing screens"
     NEW_UI_FILE = ("new @Composable file; quick change edits existing screens only "
-                   "(new screens/components use harness-planning)")
+                   "(a low-risk new screen uses the screen kind; new components use harness-planning)")
     CONTRACT_CODE_SCOPE = "schema/DAO/migration/API changes are outside quick-change scope"
     STRUCTURAL_TEST = "structural semantics test"
 
