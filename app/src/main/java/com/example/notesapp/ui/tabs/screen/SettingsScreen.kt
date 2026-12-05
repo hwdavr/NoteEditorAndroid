@@ -1,4 +1,4 @@
-package com.example.notesapp.ui.sample.screen
+package com.example.notesapp.ui.tabs.screen
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -45,7 +45,7 @@ import com.example.notesapp.ui.theme.AppColors
 // Vertical rhythm follows the Settings design frame: header 32, promo card 104, section labels 17 with 5 dp
 // to their cards and 20 dp between groups.
 @Composable
-fun SampleSettingsScreen(
+fun SettingsScreen(
     parentPadding: PaddingValues,
     account: AccountUi,
     onSignOut: () -> Unit,
@@ -56,7 +56,7 @@ fun SampleSettingsScreen(
             .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp)
     ) {
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-            SampleSectionTitle(R.string.sample_settings)
+            AppSectionTitle(R.string.sample_settings)
             Spacer(Modifier.weight(1f))
             // Pro badge: 72 x 32 with the 16 dp crown at 12 dp and the label 5 dp after it, as in the design frame.
             Row(
@@ -66,28 +66,28 @@ fun SampleSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(painterResource(R.drawable.ic_pro_crown), contentDescription = null, tint = AppColors.Surface)
-                SampleText(R.string.sample_pro, 14, AppColors.Surface, true)
+                AppText(R.string.sample_pro, 14, AppColors.Surface, true)
             }
         }
         Spacer(Modifier.height(10.dp))
-        SampleCard(
+        AppCard(
             AppColors.Accent,
             Modifier.fillMaxWidth().heightIn(min = 104.dp),
             padding = PaddingValues(16.dp)
         ) {
-            SampleText(R.string.sample_pro_title, 16, AppColors.Surface, true)
-            SampleText(R.string.sample_pro_body, 13, AppColors.Surface)
+            AppText(R.string.sample_pro_title, 16, AppColors.Surface, true)
+            AppText(R.string.sample_pro_body, 13, AppColors.Surface)
             // Translucent white pill with a white outline on the primary card, as in the design frame.
             Box(
                 Modifier.border(1.dp, AppColors.Surface.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
                     .background(AppColors.Surface.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-            ) { SampleText(R.string.sample_upgrade, 12, AppColors.Surface, true) }
+            ) { AppText(R.string.sample_upgrade, 12, AppColors.Surface, true) }
         }
         Spacer(Modifier.height(20.dp))
-        SampleText(R.string.sample_account, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
+        AppText(R.string.sample_account, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
         Spacer(Modifier.height(5.dp))
-        SampleCard(
+        AppCard(
             AppColors.Surface,
             Modifier.fillMaxWidth().testTag("sample_settings_row"),
             padding = PaddingValues(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 8.dp),
@@ -111,9 +111,9 @@ fun SampleSettingsScreen(
             }
         }
         Spacer(Modifier.height(20.dp))
-        SampleText(R.string.sample_connected, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
+        AppText(R.string.sample_connected, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
         Spacer(Modifier.height(5.dp))
-        SampleCard(
+        AppCard(
             AppColors.Surface,
             Modifier.fillMaxWidth(),
             padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -122,8 +122,8 @@ fun SampleSettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SettingsIcon(R.drawable.ic_book_open, AppColors.Tile, AppColors.Text)
                 Column(Modifier.weight(1f)) {
-                    SampleText(R.string.sample_notion)
-                    SampleText(R.string.sample_not_connected, 12, AppColors.Secondary)
+                    AppText(R.string.sample_notion)
+                    AppText(R.string.sample_not_connected, 12, AppColors.Secondary)
                 }
                 Box(
                     Modifier.background(
@@ -131,18 +131,18 @@ fun SampleSettingsScreen(
                         RoundedCornerShape(20.dp)
                     ).padding(horizontal = 15.dp, vertical = 8.dp)
                 ) {
-                    SampleText(R.string.sample_connect, 12, AppColors.Surface, true)
+                    AppText(R.string.sample_connect, 12, AppColors.Surface, true)
                 }
             }
             Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SampleIcon(R.drawable.ic_info_circle, AppColors.Secondary)
-                SampleText(R.string.sample_notion_info, 12, AppColors.Secondary)
+                AppIcon(R.drawable.ic_info_circle, AppColors.Secondary)
+                AppText(R.string.sample_notion_info, 12, AppColors.Secondary)
             }
         }
         Spacer(Modifier.height(20.dp))
-        SampleText(R.string.sample_general, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
+        AppText(R.string.sample_general, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
         Spacer(Modifier.height(5.dp))
-        SampleCard(
+        AppCard(
             AppColors.Surface,
             Modifier.fillMaxWidth(),
             padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -242,7 +242,7 @@ private fun SettingsDivider(start: Dp = 48.dp, end: Dp = 0.dp) {
 @Composable
 private fun SettingsIcon(@DrawableRes icon: Int, color: Color, tint: Color) {
     Box(Modifier.size(36.dp).background(color, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-        SampleIcon(icon, tint)
+        AppIcon(icon, tint)
     }
 }
 
@@ -254,8 +254,8 @@ private fun SettingsRow(title: Int, @DrawableRes icon: Int, color: Color, tint: 
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIcon(icon, color, tint)
-        SampleText(title)
+        AppText(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
+        AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
     }
 }

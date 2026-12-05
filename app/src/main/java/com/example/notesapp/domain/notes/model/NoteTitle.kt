@@ -1,7 +1,7 @@
 package com.example.notesapp.domain.notes.model
 
-// Read-only Home row: a stable identity and an optional display title. Bodies and timestamps never enter the app.
-data class NoteTitle(val id: String, val title: String?)
+// Read-only Home preview for a stable note identity.
+data class NoteTitle(val id: String, val title: String?, val body: String? = null)
 
 sealed interface NoteTitleResult {
     data class Loaded(val titles: List<NoteTitle>) : NoteTitleResult

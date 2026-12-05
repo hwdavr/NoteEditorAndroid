@@ -7,6 +7,9 @@ import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.AccessSnapshot
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.RenewalResult
+import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.domain.notes.model.HomePreview
+import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.domain.notes.model.NoteTitleResult
 import com.squareup.moshi.JsonDataException
@@ -50,7 +53,7 @@ class DefaultNoteTitleRepositoryTest {
         var calls = 0
         val tokens = mutableListOf<String>()
 
-        override suspend fun listNotes(authorization: String, type: String): List<NoteItemDto> {
+        override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
             tokens.add(authorization)
             val outcome = outcomes[calls++]
             if (outcome is Throwable) throw outcome
@@ -107,7 +110,7 @@ class DefaultNoteTitleRepositoryTest {
     fun testSessionChangeWhileRequestRunsDiscardsTheResult() {
         val session = FakeSession(original)
         val service = object : NotesService {
-            override suspend fun listNotes(authorization: String, type: String): List<NoteItemDto> {
+            override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
                 session.access = null
                 return listOf(NoteItemDto("note_1", "Late"))
             }
@@ -195,6 +198,105 @@ class DefaultNoteTitleRepositoryTest {
         val session = FakeSession(original).apply { renewal = RenewalResult.Unavailable }
         val service = ScriptedService(httpError(401))
         assertEquals(NoteTitleResult.Failed, runBlocking { repository(session, service).loadTitles(generation) })
+        assertEquals(1, service.calls)
+    }
+
+    @Test
+    fun testLoadPreviewMapsUniqueFoldersAndRecursiveNoteCounts() {
+        val session = FakeSession(original)
+        val service = ScriptedService(
+            listOf(
+                NoteItemDto("root", " Root ", "folder", updatedAt = "2026-01-01T00:00:00Z"),
+                NoteItemDto("child", "Child", "folder", parentId = "root", updatedAt = "2026-02-01T00:00:00Z"),
+                NoteItemDto("leaf", "Leaf", "folder", parentId = "child", updatedAt = "2026-03-01T00:00:00Z"),
+                NoteItemDto("note-1", " First ", "note", parentId = "leaf"),
+                NoteItemDto("note-2", null, "note", parentId = "root"),
+                NoteItemDto("note-1", "Duplicate ignored", "note", parentId = "root"),
+                NoteItemDto("deleted", "Deleted", "note", parentId = "root", deletedAt = "2026-04-01T00:00:00Z"),
+                NoteItemDto("bad-date", "Bad date", "folder", updatedAt = "invalid"),
+                NoteItemDto("blank-name", "  ", "folder", updatedAt = "2026-04-01T00:00:00Z"),
+                NoteItemDto("unknown", "Unknown", "tag", updatedAt = "2026-04-01T00:00:00Z"),
+                NoteItemDto("  ", "No id", "note")
+            )
+        )
+
+        val result = runBlocking { repository(session, service).loadPreview(generation) }
+
+        assertEquals(
+            HomePreviewResult.Loaded(
+                HomePreview(
+                    listOf(
+                        FolderPreview("leaf", "Leaf", 1),
+                        FolderPreview("child", "Child", 1),
+                        FolderPreview("root", "Root", 2)
+                    ),
+                    listOf(NoteTitle("note-1", "First"), NoteTitle("note-2", null))
+                )
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun testLoadPreviewWithoutMatchingSessionReturnsSessionEnded() {
+        val service = ScriptedService()
+
+        assertEquals(
+            HomePreviewResult.SessionEnded,
+            runBlocking { repository(FakeSession(null), service).loadPreview(generation) }
+        )
+        assertEquals(0, service.calls)
+    }
+
+    @Test
+    fun testLoadPreviewDiscardsResponseWhenSessionEndsDuringRequest() {
+        val session = FakeSession(original)
+        val service = object : NotesService {
+            override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
+                session.access = null
+                return listOf(NoteItemDto("note-1", "Late", "note"))
+            }
+        }
+
+        assertEquals(
+            HomePreviewResult.SessionEnded,
+            runBlocking { repository(session, service).loadPreview(generation) }
+        )
+    }
+
+    @Test
+    fun testLoadPreviewUnauthorizedWithRenewalReplaysOnce() {
+        val session = FakeSession(original).apply { renewal = RenewalResult.Renewed(renewed) }
+        val service = ScriptedService(
+            httpError(401),
+            listOf(NoteItemDto("folder-1", "Folder", "folder", updatedAt = "2026-01-01T00:00:00Z"))
+        )
+
+        assertEquals(
+            HomePreviewResult.Loaded(HomePreview(listOf(FolderPreview("folder-1", "Folder", 0)), emptyList())),
+            runBlocking { repository(session, service).loadPreview(generation) }
+        )
+        assertEquals(listOf("Bearer fixture-access-original", "Bearer fixture-access-renewed"), service.tokens)
+    }
+
+    @Test
+    fun testLoadPreviewRejectedReplayEndsSession() {
+        val session = FakeSession(original).apply { renewal = RenewalResult.Renewed(renewed) }
+        val service = ScriptedService(httpError(401), httpError(401))
+
+        assertEquals(
+            HomePreviewResult.SessionEnded,
+            runBlocking { repository(session, service).loadPreview(generation) }
+        )
+        assertEquals(listOf(renewed), session.rejections)
+    }
+
+    @Test
+    fun testLoadPreviewUnavailableRenewalFails() {
+        val session = FakeSession(original).apply { renewal = RenewalResult.Unavailable }
+        val service = ScriptedService(httpError(401))
+
+        assertEquals(HomePreviewResult.Failed, runBlocking { repository(session, service).loadPreview(generation) })
         assertEquals(1, service.calls)
     }
 }

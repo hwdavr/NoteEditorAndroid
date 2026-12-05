@@ -1,4 +1,4 @@
-package com.example.notesapp.ui.sample.screen
+package com.example.notesapp.ui.tabs.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,17 +30,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
-import com.example.notesapp.ui.sample.viewmodel.SampleTab
-import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
+import com.example.notesapp.ui.tabs.viewmodel.AppTab
+import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleTabsScreen(
+fun MainTabsScreen(
     account: AccountUi,
     onSignOut: () -> Unit,
     homeState: HomeUiState = HomeUiState.Idle,
     onRetryHome: () -> Unit = {},
-    model: SampleTabsViewModel = viewModel()
+    model: TabSelectionViewModel = viewModel()
 ) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
@@ -48,17 +48,17 @@ fun SampleTabsScreen(
     Column(Modifier.fillMaxSize().background(AppColors.Background)) {
         Box(Modifier.weight(1f)) {
             when (selected) {
-                SampleTab.HOME -> SampleHomeScreen(
+                AppTab.HOME -> HomeScreen(
                     parentPadding,
                     homeState,
                     onRetryHome,
                     Modifier.fillMaxSize().testTag("sample_home_content")
                 )
-                SampleTab.FOLDERS -> SampleFoldersScreen(
+                AppTab.FOLDERS -> FoldersScreen(
                     parentPadding,
                     Modifier.fillMaxSize().testTag("sample_folders_content")
                 )
-                SampleTab.SETTINGS -> SampleSettingsScreen(
+                AppTab.SETTINGS -> SettingsScreen(
                     parentPadding,
                     account,
                     onSignOut,
@@ -77,23 +77,23 @@ fun SampleTabsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                Triple(SampleTab.HOME, R.string.sample_home, R.drawable.ic_house),
-                Triple(SampleTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
-                Triple(SampleTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
+                Triple(AppTab.HOME, R.string.sample_home, R.drawable.ic_house),
+                Triple(AppTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
+                Triple(AppTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
             ).forEach { (tab, title, icon) ->
                 val active = selected == tab
                 val tag = when (tab) {
-                    SampleTab.HOME -> "sample_tab_home"
-                    SampleTab.FOLDERS -> "sample_tab_folders"
-                    SampleTab.SETTINGS -> "sample_tab_settings"
+                    AppTab.HOME -> "sample_tab_home"
+                    AppTab.FOLDERS -> "sample_tab_folders"
+                    AppTab.SETTINGS -> "sample_tab_settings"
                 }
                 Column(
                     Modifier.weight(
                         1f
                     ).height(
-                        if (selected == SampleTab.FOLDERS) 50.dp else 54.dp
+                        if (selected == AppTab.FOLDERS) 50.dp else 54.dp
                     ).background(
-                        if (active) AppColors.Accent else AppColors.Background,
+                        if (active && tab == AppTab.HOME) AppColors.Primary else if (active) AppColors.Accent else AppColors.Background,
                         RoundedCornerShape(30.dp)
                     ).selectable(selected = active, role = Role.Tab, onClick = {
                         model.selectTab(tab)
@@ -108,7 +108,7 @@ fun SampleTabsScreen(
                         contentDescription = stringResource(title),
                         tint = if (active) AppColors.Surface else AppColors.Secondary
                     )
-                    SampleText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+                    AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
                 }
             }
         }

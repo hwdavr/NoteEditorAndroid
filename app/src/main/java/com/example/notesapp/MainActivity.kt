@@ -18,8 +18,8 @@ import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.navigation.AppScreen
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
-import com.example.notesapp.ui.sample.screen.SampleTabsScreen
-import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
+import com.example.notesapp.ui.tabs.screen.MainTabsScreen
+import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -41,12 +41,12 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
-    SampleTabsScreen(
+    MainTabsScreen(
         account = account,
         onSignOut = onSignOut,
         homeState = homeState,
         onRetryHome = home::retry,
-        model = viewModel<SampleTabsViewModel>(key = "sample_tabs_$sessionKey")
+        model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
     )
 }
 

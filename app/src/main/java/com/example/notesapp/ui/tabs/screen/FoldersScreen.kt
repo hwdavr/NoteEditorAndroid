@@ -1,4 +1,4 @@
-package com.example.notesapp.ui.sample.screen
+package com.example.notesapp.ui.tabs.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,13 +19,13 @@ import com.example.notesapp.R
 import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleFoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modifier) {
+fun FoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modifier) {
     Column(
         modifier.padding(parentPadding).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SampleSearch()
-        SampleSectionTitle(R.string.sample_collections)
+        AppSearch()
+        AppSectionTitle(R.string.sample_collections)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 Triple(R.string.sample_all, R.string.sample_12, R.drawable.ic_notebook),
@@ -34,14 +34,14 @@ fun SampleFoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modif
             ).forEachIndexed { index, (title, count, icon) ->
                 val tint = listOf(AppColors.IconNotebook, AppColors.IconStar, AppColors.IconFolder)[index]
                 val color = listOf(AppColors.Gray, AppColors.Yellow, AppColors.Purple)[index]
-                SampleCard(color, Modifier.weight(1f)) {
-                    SampleIcon(icon, tint)
-                    SampleText(title)
-                    SampleText(count, 12, AppColors.Secondary)
+                AppCard(color, Modifier.weight(1f)) {
+                    AppIcon(icon, tint)
+                    AppText(title)
+                    AppText(count, 12, AppColors.Secondary)
                 }
             }
         }
-        SampleFolderSection(R.string.sample_my_notes)
+        FolderSection(R.string.sample_my_notes)
         listOf(
             R.string.sample_personal,
             R.string.sample_travel_plans,
@@ -50,17 +50,17 @@ fun SampleFoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modif
             R.string.sample_work,
             R.string.sample_ideas
         ).forEachIndexed { index, title ->
-            SampleFolderRow(title, index in 1..3, index == 2)
+            FolderRow(title, index in 1..3, index == 2)
         }
-        SampleFolderSection(R.string.sample_shared)
+        FolderSection(R.string.sample_shared)
         listOf(R.string.sample_alex, R.string.sample_client, R.string.sample_roadmap).forEach {
-            SampleFolderRow(it, false, true)
+            FolderRow(it, false, true)
         }
     }
 }
 
 @Composable
-private fun SampleFolderRow(title: Int, nested: Boolean, note: Boolean) {
+private fun FolderRow(title: Int, nested: Boolean, note: Boolean) {
     // Every design row is 37 dp tall with its label centred.
     Row(
         Modifier.fillMaxWidth().height(
@@ -71,23 +71,23 @@ private fun SampleFolderRow(title: Int, nested: Boolean, note: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!note) SampleIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
-        SampleIcon(
+        if (!note) AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
+        AppIcon(
             if (note) R.drawable.ic_file_text else R.drawable.ic_folder,
             if (note) AppColors.IconNote else AppColors.IconFolder
         )
-        SampleText(title)
+        AppText(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(R.drawable.ic_more_horizontal, AppColors.Secondary)
-        SampleIcon(R.drawable.ic_plus, AppColors.Accent)
+        AppIcon(R.drawable.ic_more_horizontal, AppColors.Secondary)
+        AppIcon(R.drawable.ic_plus, AppColors.Accent)
     }
 }
 
 @Composable
-private fun SampleFolderSection(title: Int) {
+private fun FolderSection(title: Int) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SampleSectionTitle(title)
+        AppSectionTitle(title)
         Spacer(Modifier.weight(1f))
-        SampleIcon(R.drawable.ic_plus, AppColors.Accent)
+        AppIcon(R.drawable.ic_plus, AppColors.Accent)
     }
 }

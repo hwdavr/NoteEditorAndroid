@@ -1,4 +1,4 @@
-package com.example.notesapp.ui.sample.screen
+package com.example.notesapp.ui.tabs.screen
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -27,7 +27,7 @@ import com.example.notesapp.R
 import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-fun SampleText(
+fun AppText(
     id: Int,
     size: Int = 14,
     color: Color = AppColors.Text,
@@ -46,7 +46,7 @@ fun SampleText(
 // Cards take the design's padding and item spacing; minimum heights come from the design frames
 // (they grow with text scale instead of clipping).
 @Composable
-fun SampleCard(
+fun AppCard(
     color: Color,
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(14.dp),
@@ -62,18 +62,18 @@ fun SampleCard(
 }
 
 @Composable
-fun SampleSectionTitle(id: Int) {
-    SampleText(id, 18, bold = true)
+fun AppSectionTitle(id: Int) {
+    AppText(id, 18, bold = true)
 }
 
 // Design icons (extracted vector drawables) keep their designed size; tint comes from the call site.
 @Composable
-fun SampleIcon(@DrawableRes icon: Int, tint: Color = AppColors.Primary, modifier: Modifier = Modifier) {
+fun AppIcon(@DrawableRes icon: Int, tint: Color = AppColors.Primary, modifier: Modifier = Modifier) {
     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = modifier)
 }
 
 @Composable
-fun SampleSearch() {
+fun AppSearch(avatarSize: Dp = 38.dp) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -84,14 +84,14 @@ fun SampleSearch() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SampleIcon(R.drawable.ic_search, AppColors.Secondary)
-            SampleText(R.string.sample_search, color = AppColors.Secondary)
+            AppIcon(R.drawable.ic_search, AppColors.Secondary)
+            AppText(R.string.sample_search, color = AppColors.Secondary)
         }
         Box(
-            Modifier.size(38.dp).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
+            Modifier.size(avatarSize).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
-            SampleIcon(R.drawable.ic_user, AppColors.Text)
+            AppIcon(R.drawable.ic_user, AppColors.Text)
         }
     }
 }
