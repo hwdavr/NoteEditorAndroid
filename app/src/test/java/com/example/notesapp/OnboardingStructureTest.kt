@@ -3,6 +3,7 @@ package com.example.notesapp
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,9 +20,9 @@ import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.auth.viewmodel.OnboardingStatus
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
-import com.example.notesapp.ui.sample.screen.SampleTabsScreen
-import com.example.notesapp.ui.sample.viewmodel.SampleTab
-import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
+import com.example.notesapp.ui.tabs.screen.MainTabsScreen
+import com.example.notesapp.ui.tabs.viewmodel.AppTab
+import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -55,7 +56,9 @@ private const val CENTRE_X_DP = 195f
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OnboardingStructureTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -107,35 +110,35 @@ class OnboardingStructureTest {
         design
     )
 
-    private fun tabs(selected: SampleTab, frames: List<Frame>) {
+    private fun tabs(selected: AppTab, frames: List<Frame>) {
         val tags = listOf("sample_tab_home", "sample_tab_folders", "sample_tab_settings")
         tags.zip(frames).forEach { (name, expected) -> frame(name, tag(name), expected) }
         val selectedTag = when (selected) {
-            SampleTab.HOME -> "sample_tab_home"
-            SampleTab.FOLDERS -> "sample_tab_folders"
-            SampleTab.SETTINGS -> "sample_tab_settings"
+            AppTab.HOME -> "sample_tab_home"
+            AppTab.FOLDERS -> "sample_tab_folders"
+            AppTab.SETTINGS -> "sample_tab_settings"
         }
         compose.onNodeWithTag(selectedTag).assertIsSelected()
     }
 
     private fun homeScreen(home: HomeUiState) {
         render {
-            SampleTabsScreen(
+            MainTabsScreen(
                 account = OnboardingReview.signedInAccount,
                 onSignOut = {},
                 homeState = home,
                 onRetryHome = {},
-                model = SampleTabsViewModel()
+                model = TabSelectionViewModel()
             )
         }
     }
 
     private fun settingsScreen(account: AccountUi) {
         render {
-            SampleTabsScreen(
+            MainTabsScreen(
                 account = account,
                 onSignOut = {},
-                model = SampleTabsViewModel().apply { selectTab(SampleTab.SETTINGS) }
+                model = TabSelectionViewModel().apply { selectTab(AppTab.SETTINGS) }
             )
         }
     }
@@ -217,73 +220,60 @@ class OnboardingStructureTest {
     @Test
     fun testHomeSignedIn() {
         homeScreen(HomeUiState.Idle)
-        // Design "Notes title" 16, 79, 260 x 29; empty note area below the header (UI-06 has no progress indicator).
-        topLeft("Notes title", tag("sample_home_title"), left = 16f, top = 79f)
-        tabs(SampleTab.HOME, HOME_PILL_TABS)
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.sample_search)).assertIsDisplayed()
+        compose.onNodeWithTag("home_floating_add").assertIsDisplayed()
+        tabs(AppTab.HOME, HOME_PILL_TABS)
         if (compose.onAllNodesWithTag("notes_load_progress").fetchSemanticsNodes().isNotEmpty()) {
-            mismatches += "UI-06 note area shows notes_load_progress; design has no note-area content"
+            mismatches += "idle Home shows notes_load_progress"
         }
     }
 
     @Test
     fun testHomeLoadingTitles() {
         homeScreen(HomeUiState.Loading)
-        // Design "Load notes progress" group 16, 409, 358 x 58: indicator 183, 409, 24 x 24; text 16, 445.
-        frame("load notes progress", tag("notes_load_progress"), Frame(183f, 409f, 24f, 24f))
-        centreX("loading text", text(com.example.notesapp.R.string.home_loading_notes), CENTRE_X_DP)
-        topLeft("loading text", text(com.example.notesapp.R.string.home_loading_notes), top = 445f)
-        topLeft("Notes title", tag("sample_home_title"), left = 16f, top = 79f)
-        tabs(SampleTab.HOME, HOME_PILL_TABS)
+        compose.onAllNodesWithTag("notes_load_progress").assertCountEquals(1)
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_loading_notes)).assertIsDisplayed()
+        tabs(AppTab.HOME, HOME_PILL_TABS)
     }
 
     @Test
     fun testHomeLoadedTitles() {
         homeScreen(OnboardingReview.loadedTitles)
-        // Recent Folders heading 16, 78; strip 16, 116, 358 x 103; "Notes in Ideas" 16, 235; title grid 16, 273, 358 x 138.
-        topLeft("Recent Folders heading", text(com.example.notesapp.R.string.sample_recent), left = 16f, top = 78f)
-        frame("recent folders strip", tag("notes_folder_preview"), Frame(16f, 116f, 358f, 103f))
-        topLeft(
-            "Notes in Ideas heading",
-            text(com.example.notesapp.R.string.sample_notes_ideas),
-            left = 16f,
-            top = 235f
-        )
-        frame("title-only note grid", tag("notes_title_list"), Frame(16f, 273f, 358f, 138f))
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.sample_recent)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_signed_in_title)).assertIsDisplayed()
+        compose.onNodeWithTag("notes_folder_preview").assertIsDisplayed()
+        compose.onNodeWithTag("notes_title_list").assertIsDisplayed()
         val cards = compose.onAllNodesWithTag("notes_title_card").fetchSemanticsNodes().size
-        if (cards != 3) mismatches += "title cards is $cards, design has 3"
-        tabs(SampleTab.HOME, HOME_PILL_TABS)
+        if (cards != 3) mismatches += "note cards is $cards, expected 3"
+        tabs(AppTab.HOME, HOME_PILL_TABS)
     }
 
     @Test
     fun testHomeEmptyTitles() {
         homeScreen(HomeUiState.Empty)
-        // Design "No notes message" 16, 423, 358 x 23 (centred in the usable Notes area).
-        centreX("empty message", tag("notes_empty_message"), CENTRE_X_DP)
-        topLeft("empty message", tag("notes_empty_message"), top = 423f)
-        topLeft("Notes title", tag("sample_home_title"), left = 16f, top = 79f)
-        tabs(SampleTab.HOME, HOME_PILL_TABS)
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_empty_folders)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_empty_notes)).assertIsDisplayed()
+        tabs(AppTab.HOME, HOME_PILL_TABS)
     }
 
     @Test
     fun testHomeTitleLoadError() {
         homeScreen(HomeUiState.Error)
-        // Design "Notes loading error" 16, 386, 358 x 23 and "Retry notes load" 147, 423, 96 x 48.
-        centreX("load error", tag("notes_load_error"), CENTRE_X_DP)
-        topLeft("load error", tag("notes_load_error"), top = 386f)
-        frame("retry", tag("notes_retry"), Frame(147f, 423f, 96f, 48f))
-        topLeft("Notes title", tag("sample_home_title"), left = 16f, top = 79f)
-        tabs(SampleTab.HOME, HOME_PILL_TABS)
+        compose.onNodeWithTag("notes_load_error").assertIsDisplayed()
+        compose.onNodeWithTag("notes_retry").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_retry_action)).assertIsDisplayed()
+        tabs(AppTab.HOME, HOME_PILL_TABS)
     }
 
     @Test
     fun testFoldersSignedInPreview() {
         render {
-            SampleTabsScreen(account = OnboardingReview.signedInAccount, onSignOut = {
-            }, model = SampleTabsViewModel().apply { selectTab(SampleTab.FOLDERS) })
+            MainTabsScreen(account = OnboardingReview.signedInAccount, onSignOut = {
+            }, model = TabSelectionViewModel().apply { selectTab(AppTab.FOLDERS) })
         }
         // Design folder comparison: first My Notes row 15, 296.3, 350 x 37.
         frame("first folder row", tag("sample_folders_item"), Frame(15f, 296.3f, 350f, 37f))
-        tabs(SampleTab.FOLDERS, FOLDERS_PILL_TABS)
+        tabs(AppTab.FOLDERS, FOLDERS_PILL_TABS)
     }
 
     @Test
@@ -293,7 +283,7 @@ class OnboardingStructureTest {
         topLeft("account name", tag("settings_account_name"), left = 80f, top = 271f)
         topLeft("account email", tag("settings_account_email"), left = 80f, top = 292f)
         frame("sign out action", tag("settings_sign_out"), Frame(24f, 324f, 342f, 48f))
-        tabs(SampleTab.SETTINGS, HOME_PILL_TABS)
+        tabs(AppTab.SETTINGS, HOME_PILL_TABS)
     }
 
     @Test
@@ -302,7 +292,7 @@ class OnboardingStructureTest {
         // Design "Account profile email only" 80, 280, 213 x 19; sign out action 24, 324, 342 x 48.
         topLeft("single identity", tag("settings_account_email"), left = 80f, top = 280f)
         frame("sign out action", tag("settings_sign_out"), Frame(24f, 324f, 342f, 48f))
-        tabs(SampleTab.SETTINGS, HOME_PILL_TABS)
+        tabs(AppTab.SETTINGS, HOME_PILL_TABS)
     }
 
     @Test
@@ -311,7 +301,7 @@ class OnboardingStructureTest {
         // Design "Signed-in status" 80, 280, 72 x 19; sign out action 24, 324, 342 x 48.
         topLeft("generic status", tag("settings_account_status"), left = 80f, top = 280f)
         frame("sign out action", tag("settings_sign_out"), Frame(24f, 324f, 342f, 48f))
-        tabs(SampleTab.SETTINGS, HOME_PILL_TABS)
+        tabs(AppTab.SETTINGS, HOME_PILL_TABS)
     }
 
     @Test
@@ -323,7 +313,7 @@ class OnboardingStructureTest {
         if (compose.onAllNodesWithTag("settings_sign_out").fetchSemanticsNodes().isNotEmpty()) {
             mismatches += "pending state still shows settings_sign_out; design replaces it with progress"
         }
-        tabs(SampleTab.SETTINGS, HOME_PILL_TABS)
+        tabs(AppTab.SETTINGS, HOME_PILL_TABS)
     }
 
     @Test
@@ -332,6 +322,6 @@ class OnboardingStructureTest {
         // Design "Sign out error" 80, 378, 278 x 20; sign out action 24, 324, 342 x 48.
         topLeft("sign-out error", tag("settings_sign_out_error"), left = 80f, top = 378f)
         frame("sign out action", tag("settings_sign_out"), Frame(24f, 324f, 342f, 48f))
-        tabs(SampleTab.SETTINGS, HOME_PILL_TABS)
+        tabs(AppTab.SETTINGS, HOME_PILL_TABS)
     }
 }

@@ -68,4 +68,18 @@ expect_failure "all coverage classes were excluded" \
 expect_failure "excluded package prefix matched no coverage classes: com/example/missing" \
   bash "$CHECKER" "$report" --exclude-package com/example/missing
 
-echo "PASS: coverage checker enforces weighted Kover thresholds, package exclusions, and per-file thresholds."
+ui_report="$fixture_root/report-with-ui.xml"
+awk '
+  /<\/report>/ {
+    print "<package name=\"com/example/notesapp/ui/tabs/screen\">"
+    print "<class name=\"com/example/notesapp/ui/tabs/screen/HomeScreen\" sourcefilename=\"HomeScreen.kt\">"
+    print "<counter type=\"LINE\" missed=\"100\" covered=\"0\"/>"
+    print "</class>"
+    print "</package>"
+  }
+  { print }
+' "$report" > "$ui_report"
+expect_failure "Compose UI packages appeared in the Kover report" \
+  bash "$CHECKER" "$ui_report" --exclude-package com/example/thirdparty --min-overall 0
+
+echo "PASS: coverage checker verifies Kover excludes Compose screens/components/theme, and enforces weighted thresholds, package exclusions, and per-file thresholds."

@@ -10,6 +10,9 @@ Options:
   --exclude-package <prefix>   Exclude a package prefix, repeatable.
   --min-overall <percent>      Minimum weighted line coverage (default: 80).
   --min-file <path>=<percent>  Minimum coverage for one source file, repeatable.
+
+Compose screens, components, and theme classes are excluded by Kover filters in
+app/build.gradle.kts. ViewModels and navigation logic remain in the denominator.
 EOF
   exit 2
 }
@@ -126,6 +129,28 @@ awk '
 ' "$REPORT" > "$coverage_rows"
 
 [ -s "$coverage_rows" ] || fail "coverage report contains no class-level executable line data"
+
+ui_rendering_packages=$(awk -F '\t' '
+  function is_ui_rendering_package(package_name, parts, part_count, ui_index, i) {
+    part_count = split(package_name, parts, "/")
+    for (i = 1; i <= part_count; i++) {
+      if (parts[i] == "ui") {
+        ui_index = i
+        break
+      }
+    }
+    if (!ui_index) return 0
+    if (ui_index < part_count && parts[ui_index + 1] == "theme") return 1
+    for (i = ui_index + 1; i <= part_count; i++) {
+      if (parts[i] == "screen" || parts[i] == "components") return 1
+    }
+    return 0
+  }
+  is_ui_rendering_package($1) && !seen[$1]++ { print $1 }
+' "$coverage_rows")
+[ -z "$ui_rendering_packages" ] \
+  || fail "Compose UI packages appeared in the Kover report; exclude screen/components/theme classes: ${ui_rendering_packages//$'\n'/, }"
+echo "UI rendering source excluded by Kover report filters: screen/components/theme; ViewModels and navigation remain included."
 
 excluded_list=""
 if [ "${#EXCLUDED_PACKAGES[@]}" -gt 0 ]; then

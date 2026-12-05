@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
@@ -28,10 +29,11 @@ import com.example.notesapp.ui.auth.viewmodel.OnboardingStatus
 import com.example.notesapp.ui.auth.viewmodel.SignOutUiStatus
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
-import com.example.notesapp.ui.sample.screen.SampleTabsScreen
-import com.example.notesapp.ui.sample.viewmodel.SampleTab
-import com.example.notesapp.ui.sample.viewmodel.SampleTabsViewModel
+import com.example.notesapp.ui.tabs.screen.MainTabsScreen
+import com.example.notesapp.ui.tabs.viewmodel.AppTab
+import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import com.example.notesapp.ui.theme.AppColors
+import com.example.notesapp.withRobolectricComposeHost
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import org.junit.Rule
@@ -60,6 +62,12 @@ internal object OnboardingReview {
             HomeNoteUi("review-0", "Weekend ideas"),
             HomeNoteUi("review-1", "Project outline"),
             HomeNoteUi("review-2", null)
+        ),
+        listOf(
+            FolderPreview("review-folder-0", "Projects", 2),
+            FolderPreview("review-folder-1", "Personal", 1),
+            FolderPreview("review-folder-2", "Ideas", 0),
+            FolderPreview("review-folder-3", "Archive", 1)
         )
     )
 
@@ -97,18 +105,20 @@ internal fun ComposeContentTestRule.captureState(state: String, content: @Compos
     onRoot().captureRoboImage(OnboardingReview.captureFile(state))
 }
 
-internal fun homeTabs(model: SampleTabsViewModel, account: AccountUi, home: HomeUiState): @Composable () -> Unit = {
-    SampleTabsScreen(account = account, onSignOut = {}, homeState = home, onRetryHome = {}, model = model)
+internal fun homeTabs(model: TabSelectionViewModel, account: AccountUi, home: HomeUiState): @Composable () -> Unit = {
+    MainTabsScreen(account = account, onSignOut = {}, homeState = home, onRetryHome = {}, model = model)
 }
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OnboardingReviewCaptureTest {
-    @get:Rule val compose = createComposeRule()
+    private val compose = createComposeRule()
 
-    private fun tabsAt(tab: SampleTab, account: AccountUi, home: HomeUiState = HomeUiState.Loading) =
-        homeTabs(SampleTabsViewModel().apply { selectTab(tab) }, account, home)
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
+
+    private fun tabsAt(tab: AppTab, account: AccountUi, home: HomeUiState = HomeUiState.Loading) =
+        homeTabs(TabSelectionViewModel().apply { selectTab(tab) }, account, home)
 
     @Test fun testLaunchRestoringSession() = compose.captureState("restoring-session") { RestoringScreen() }
 
@@ -128,46 +138,46 @@ class OnboardingReviewCaptureTest {
 
     // UI-06: the idle Home body (header and tab bar over an empty body); capture name is the UI_contract State ID.
     @Test fun testHomeSignedIn() = compose.captureState("signed-in") {
-        tabsAt(SampleTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Idle)()
+        tabsAt(AppTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Idle)()
     }
 
     @Test fun testHomeLoadingTitles() = compose.captureState("loading-titles") {
-        tabsAt(SampleTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Loading)()
+        tabsAt(AppTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Loading)()
     }
 
     @Test fun testHomeLoadedTitles() = compose.captureState("loaded-titles") {
-        tabsAt(SampleTab.HOME, OnboardingReview.signedInAccount, OnboardingReview.loadedTitles)()
+        tabsAt(AppTab.HOME, OnboardingReview.signedInAccount, OnboardingReview.loadedTitles)()
     }
 
     @Test fun testHomeEmptyTitles() = compose.captureState("empty-titles") {
-        tabsAt(SampleTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Empty)()
+        tabsAt(AppTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Empty)()
     }
 
     @Test fun testHomeTitleLoadError() = compose.captureState("title-load-error") {
-        tabsAt(SampleTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Error)()
+        tabsAt(AppTab.HOME, OnboardingReview.signedInAccount, HomeUiState.Error)()
     }
 
     @Test fun testFoldersSignedInPreview() = compose.captureState("signed-in-preview") {
-        tabsAt(SampleTab.FOLDERS, OnboardingReview.signedInAccount)()
+        tabsAt(AppTab.FOLDERS, OnboardingReview.signedInAccount)()
     }
 
     @Test fun testSettingsSignedIn() = compose.captureState("signed-in-account") {
-        tabsAt(SampleTab.SETTINGS, OnboardingReview.signedInAccount)()
+        tabsAt(AppTab.SETTINGS, OnboardingReview.signedInAccount)()
     }
 
     @Test fun testSettingsSignedInSingleIdentity() = compose.captureState("signed-in-single-identity") {
-        tabsAt(SampleTab.SETTINGS, OnboardingReview.singleEmailAccount)()
+        tabsAt(AppTab.SETTINGS, OnboardingReview.singleEmailAccount)()
     }
 
     @Test fun testSettingsSignedInProfileUnavailable() = compose.captureState("signed-in-profile-unavailable") {
-        tabsAt(SampleTab.SETTINGS, OnboardingReview.noProfileAccount)()
+        tabsAt(AppTab.SETTINGS, OnboardingReview.noProfileAccount)()
     }
 
     @Test fun testSettingsSigningOut() = compose.captureState("signing-out") {
-        tabsAt(SampleTab.SETTINGS, OnboardingReview.signingOutAccount)()
+        tabsAt(AppTab.SETTINGS, OnboardingReview.signingOutAccount)()
     }
 
     @Test fun testSettingsSignOutError() = compose.captureState("sign-out-error") {
-        tabsAt(SampleTab.SETTINGS, OnboardingReview.signOutFailedAccount)()
+        tabsAt(AppTab.SETTINGS, OnboardingReview.signOutFailedAccount)()
     }
 }

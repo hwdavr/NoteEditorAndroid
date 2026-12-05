@@ -14,6 +14,7 @@ import com.example.notesapp.domain.auth.model.AccountProfile
 import com.example.notesapp.domain.auth.model.Session
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
 import dagger.Module
@@ -70,6 +71,10 @@ abstract class FakeAuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindNoteTitleRepository(repository: DefaultNoteTitleRepository): NoteTitleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHomePreviewRepository(repository: DefaultNoteTitleRepository): HomePreviewRepository
 }
 
 // Stands in for the hosted Auth0 browser; behavior is built from the shared JSON scenarios.

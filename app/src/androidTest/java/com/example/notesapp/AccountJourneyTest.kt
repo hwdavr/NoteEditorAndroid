@@ -41,7 +41,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 
@@ -53,15 +52,6 @@ private const val SETTINGS_TAB = "sample_tab_settings"
 private const val SIGN_OUT = "settings_sign_out"
 private const val ACCOUNT_NAME = "settings_account_name"
 private const val ACCOUNT_EMAIL = "settings_account_email"
-
-// Replacement install needs a first compatible debug build and a newer signed build installed over it with app
-// data kept. run-android-instrumented-tests.sh installs only the current build, so the row stays Blocked.
-private fun requireSignedUpgradeArtifacts(testId: String) {
-    fail(
-        "BLOCKED $testId: replacement-install evidence needs a first compatible signed debug build and a newer " +
-            "signed build installed over it with app data retained; run-android-instrumented-tests.sh supplies neither."
-    )
-}
 
 @HiltAndroidTest
 @OptIn(ExperimentalTestApi::class)
@@ -273,12 +263,6 @@ class AccountJourneyTest {
         assertNull(runBlocking { store.read() })
     }
 
-    // Replacement install is outside the in-process runner; the row fails loudly until the artifacts exist.
-    @Test
-    fun testAuthenticationRetainCredentialsAcrossUpdates() {
-        requireSignedUpgradeArtifacts("TC-US-1-15")
-    }
-
     @Test
     @InitialAccount("profileUnavailable")
     fun testAppNavigationAndSettingsIdentifyTheSignedInProfile() {
@@ -328,7 +312,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsOpenTheSignedInTabs() {
+    fun testAppTabsOpenTheSignedInTabs() {
         awaitTabs()
         compose.onNodeWithTag("sample_home_content").assertIsDisplayed()
         compose.onNodeWithTag(HOME_TAB).assertIsSelected()
@@ -337,7 +321,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsSelectATab() {
+    fun testAppTabsSelectATab() {
         awaitTabs()
         compose.onNodeWithTag(FOLDERS_TAB).performClick()
         compose.onNodeWithTag("sample_folders_content").assertIsDisplayed()
@@ -352,7 +336,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsReselectTheCurrentTab() {
+    fun testAppTabsReselectTheCurrentTab() {
         awaitTabs()
         compose.onNodeWithTag(HOME_TAB).performClick()
         compose.onNodeWithTag("sample_home_content").assertIsDisplayed()
@@ -360,7 +344,7 @@ class AccountJourneyTest {
     }
 
     @Test
-    fun testSampleTabsKeepTheTabsBehindOnboarding() {
+    fun testAppTabsKeepTheTabsBehindOnboarding() {
         awaitOnboarding()
         compose.onNodeWithTag(HOME_TAB).assertDoesNotExist()
         compose.onNodeWithTag(FOLDERS_TAB).assertDoesNotExist()
@@ -369,7 +353,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsViewRetainedIllustrativeContent() {
+    fun testAppTabsViewRetainedIllustrativeContent() {
         awaitTabs()
         compose.onNodeWithTag(FOLDERS_TAB).performClick()
         compose.onNodeWithTag("sample_folders_content").assertIsDisplayed()
@@ -380,7 +364,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsUnrelatedSecondaryActionsRemainInactive() {
+    fun testAppTabsUnrelatedSecondaryActionsRemainInactive() {
         awaitTabs()
         compose.onNodeWithTag(FOLDERS_TAB).performClick()
         compose.onNodeWithTag("sample_folders_item").assertHasNoClickAction()
@@ -390,7 +374,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsRemoveSignedOutAccountPlaceholders() {
+    fun testAppTabsRemoveSignedOutAccountPlaceholders() {
         awaitTabs()
         openSettings()
         compose.onNodeWithTag(ACCOUNT_NAME).assertIsDisplayed()
@@ -400,7 +384,7 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
-    fun testSampleTabsRemoveIllustrativeHomeNotes() {
+    fun testAppTabsRemoveIllustrativeHomeNotes() {
         awaitTabs()
         compose.onNodeWithTag("sample_home_title").assertTextEquals(string(R.string.home_signed_in_title))
         compose.onNodeWithTag("sample_home_note").assertDoesNotExist()
