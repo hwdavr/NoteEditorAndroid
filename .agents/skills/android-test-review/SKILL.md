@@ -13,7 +13,7 @@ An adversarial pass covering requirement-to-test traceability, test quality, sha
 
 Identify the active workflow first. The test-review report is an **output**, never an input.
 
-- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification` or `## Tests` is the test mapping, `## Result` the runs) and its `specs/` deltas or cited `AC-###`.
+- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
 - **Single-change review** (bug fix, API update): approved `intent.md`, `design.md`, `specs/` deltas, `implementation-plan.md`, `test-plan.md`, `summary.md`, testing-stage evidence.
 - **Harness evaluation**: the same baselines for the slice (its `test-plan.md` section), plus `feature_list.json`, its `## Slice <ID>` summary section, and `evidence/stage-receipts.jsonl`.
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
@@ -116,7 +116,7 @@ When the source requirements include the category below, verify both the success
 
 From evidence with clear provenance, assess whether coverage is concentrated on trivial code rather than behavior branches. Flag new domain use cases and ViewModels below 90% and overall coverage below 80%.
 
-For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading. A fast `behavior`, `bug-fix`, or `screen` change records both runs as `RED:` and `GREEN:` under `## Tests`.
+For bug fixes, confirm that the reproduction test was red before the fix, is green afterward, and contains no uncontrolled timing or threading. A fast `behavior`, `bug-fix`, or `screen` change records both runs as `RED:` and `GREEN:` under `## Verification`.
 
 ## Output
 
