@@ -15,6 +15,7 @@ import com.example.notesapp.data.notes.remote.createNotesService
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
 import dagger.Module
@@ -44,6 +45,10 @@ abstract class AuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindTokenRenewer(renewer: Auth0RefreshTokenRenewer): Auth0TokenRenewer
+
+    @Binds
+    @Singleton
+    abstract fun bindHomePreviewRepository(repository: DefaultNoteTitleRepository): HomePreviewRepository
 
     @Binds
     @Singleton

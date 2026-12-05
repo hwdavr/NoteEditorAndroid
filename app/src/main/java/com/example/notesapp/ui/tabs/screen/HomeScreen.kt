@@ -1,0 +1,306 @@
+package com.example.notesapp.ui.tabs.screen
+
+import android.animation.ValueAnimator
+import android.icu.text.CompactDecimalFormat
+import android.icu.text.NumberFormat
+import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.notesapp.R
+import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
+import com.example.notesapp.ui.notes.viewmodel.HomeUiState
+import com.example.notesapp.ui.theme.AppColors
+
+private val NOTE_CARD_COLORS = listOf(AppColors.Purple, AppColors.Surface, AppColors.Mint, AppColors.Yellow)
+private val NOTE_CARD_MIN_HEIGHTS = listOf(187.dp, 129.dp, 131.dp, 165.dp)
+
+// Signed-in Home: loading, loaded, empty and recoverable-error states of the account's read-only note titles.
+@Composable
+fun HomeScreen(
+    parentPadding: PaddingValues,
+    state: HomeUiState = HomeUiState.Idle,
+    onRetry: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Box(modifier.padding(parentPadding)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp).height(46.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AppSearch(avatarSize = 36.dp)
+            }
+            when (state) {
+                is HomeUiState.Loaded -> HomeLoaded(state.notes, state.folders)
+                HomeUiState.Idle -> Unit
+                HomeUiState.Loading -> HomeLoading()
+                HomeUiState.Empty -> HomeLoaded(emptyList(), emptyList())
+                HomeUiState.Error -> HomeStatus {
+                    Text(
+                        stringResource(R.string.home_load_error),
+                        modifier = Modifier.testTag("notes_load_error"),
+                        color = AppColors.Text,
+                        fontSize = 14.sp
+                    )
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.width(96.dp).heightIn(min = 48.dp).testTag("notes_retry"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+                    ) {
+                        Text(stringResource(R.string.home_retry_action), color = AppColors.Surface, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 19.dp)
+                .size(56.dp).background(AppColors.Primary, RoundedCornerShape(18.dp))
+                .testTag("home_floating_add"),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeLoading() {
+    val motionEnabled = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    val transition = rememberInfiniteTransition(label = "folder shimmer")
+    val animated by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 600f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "folder shimmer position"
+    )
+    val offset = if (motionEnabled) animated else 120f
+    val brush = Brush.linearGradient(
+        colors = listOf(AppColors.Purple, AppColors.Surface, AppColors.Purple),
+        start = Offset(offset - 180f, 0f),
+        end = Offset(offset, 180f)
+    )
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
+            AppSectionTitle(R.string.sample_recent)
+            Row(
+                Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState())
+                    .clearAndSetSemantics {},
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(4) {
+                    Box(Modifier.width(96.dp).height(103.dp).background(brush, RoundedCornerShape(12.dp)))
+                }
+            }
+        }
+        Column(
+            Modifier.padding(top = 16.dp).heightIn(min = 364.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            CircularProgressIndicator(
+                Modifier.size(24.dp).testTag("notes_load_progress"),
+                color = AppColors.Primary,
+                strokeWidth = 2.dp
+            )
+            Box(Modifier.height(12.dp))
+            AppText(R.string.home_loading_notes, 14, AppColors.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun HomeStatus(content: @Composable () -> Unit) {
+    Column(
+        Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp).fillMaxWidth().heightIn(min = 522.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun HomeLoaded(notes: List<HomeNoteUi>, folders: List<FolderPreview>) {
+    Column(
+        Modifier.fillMaxSize().testTag("notes_loaded_content").verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        AppSectionTitle(R.string.sample_recent)
+        if (folders.isEmpty()) {
+            Text(
+                stringResource(R.string.home_empty_folders),
+                modifier = Modifier.heightIn(min = 103.dp).padding(start = 12.dp, top = 12.dp)
+                    .testTag("home_empty_folders"),
+                color = AppColors.Secondary,
+                fontSize = 14.sp
+            )
+        } else {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).testTag("notes_folder_preview"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                folders.forEachIndexed { index, folder -> FolderPreviewCard(folder, index) }
+            }
+        }
+        AppText(R.string.home_signed_in_title, 18)
+        if (notes.isEmpty()) {
+            Text(stringResource(R.string.home_empty_notes))
+        } else {
+            NoteTitleGrid(notes)
+        }
+    }
+}
+
+@Composable
+private fun FolderPreviewCard(folder: FolderPreview, index: Int) {
+    val colors = listOf(AppColors.Gray, AppColors.Mint, AppColors.Yellow, AppColors.Purple)
+    val icons = listOf(R.drawable.ic_notebook, R.drawable.ic_lightbulb, R.drawable.ic_star, R.drawable.ic_heart)
+    val iconColors = listOf(AppColors.IconNotebook, AppColors.IconNote, AppColors.IconStar, AppColors.IconFolder)
+    val locale = LocalConfiguration.current.locales[0]
+    val exactNumber = remember(folder.noteCount, locale) {
+        NumberFormat.getIntegerInstance(locale).format(folder.noteCount)
+    }
+    val exactCount = pluralStringResource(
+        R.plurals.home_folder_note_count_accessibility_large,
+        folder.noteCount,
+        exactNumber
+    )
+    val compactCount = if (folder.noteCount >= 1_000) {
+        remember(folder.noteCount, locale) {
+            CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT).format(folder.noteCount)
+        }
+    } else {
+        null
+    }
+    val visibleCount = if (compactCount != null) {
+        stringResource(R.string.home_folder_note_count_compact, compactCount)
+    } else {
+        exactCount
+    }
+    Column(
+        Modifier.width(96.dp).height(103.dp).background(colors[index % colors.size], RoundedCornerShape(18.dp))
+            .testTag("home_folder_card")
+            .padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier.align(Alignment.CenterHorizontally).size(36.dp)
+                .background(AppColors.Surface, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIcon(icons[index % icons.size], iconColors[index % iconColors.size])
+        }
+        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                folder.name,
+                modifier = Modifier.fillMaxWidth(),
+                color = AppColors.Text,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                visibleCount,
+                modifier = Modifier.fillMaxWidth().testTag("home_folder_note_count").semantics {
+                    contentDescription = exactCount
+                },
+                color = AppColors.Text,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// Two columns, filled alternately, matching the approved note grid.
+@Composable
+private fun NoteTitleGrid(notes: List<HomeNoteUi>) {
+    Row(
+        Modifier.fillMaxWidth().testTag("notes_title_list"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        listOf(0, 1).forEach { column ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                notes.withIndex().filter { it.index % 2 == column }.forEach { (index, note) ->
+                    NoteTitleCard(
+                        note,
+                        NOTE_CARD_COLORS[index % NOTE_CARD_COLORS.size],
+                        NOTE_CARD_MIN_HEIGHTS[index % NOTE_CARD_MIN_HEIGHTS.size]
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteTitleCard(note: HomeNoteUi, color: Color, minHeight: androidx.compose.ui.unit.Dp) {
+    AppCard(color, Modifier.fillMaxWidth().heightIn(min = minHeight).testTag("notes_title_card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                note.title ?: stringResource(R.string.home_untitled_note),
+                color = AppColors.Text,
+                fontSize = 15.sp,
+                lineHeight = 20.sp
+            )
+            if (!note.body.isNullOrBlank()) {
+                Text(
+                    note.body,
+                    modifier = Modifier.testTag("notes_body_excerpt"),
+                    color = AppColors.Secondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3
+                )
+            }
+        }
+    }
+}

@@ -1,17 +1,23 @@
 package com.example.notesapp.data.notes.repository
 
 import android.util.Log
+import com.example.notesapp.data.notes.mapper.HomePreviewContentMapper
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.domain.auth.repository.AccessSnapshot
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.RenewalResult
+import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.domain.notes.model.HomePreview
+import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.domain.notes.model.NoteTitleResult
+import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import com.squareup.moshi.JsonDataException
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -25,7 +31,7 @@ private const val HTTP_UNAUTHORIZED = 401
 class DefaultNoteTitleRepository @Inject constructor(
     private val service: Provider<NotesService>,
     private val session: ProtectedRequestSession
-) : NoteTitleRepository {
+) : NoteTitleRepository, HomePreviewRepository {
     override suspend fun loadTitles(generation: Long): NoteTitleResult {
         val first = session.currentAccess()?.takeIf { it.generation == generation }
             ?: return NoteTitleResult.SessionEnded
@@ -34,6 +40,66 @@ class DefaultNoteTitleRepository @Inject constructor(
             Outcome.Failed -> NoteTitleResult.Failed
             is Outcome.Rejected -> replay(generation, outcome.sent)
         }
+    }
+
+    override suspend fun loadPreview(generation: Long): HomePreviewResult {
+        val first = session.currentAccess()?.takeIf { it.generation == generation }
+            ?: return HomePreviewResult.SessionEnded
+        return when (val initial = request(first)) {
+            is Outcome.Rejected -> replayPreview(generation, initial.sent)
+            else -> finishPreview(generation, initial)
+        }
+    }
+
+    private suspend fun replayPreview(generation: Long, rejected: AccessSnapshot): HomePreviewResult {
+        return when (val renewal = session.renew(rejected)) {
+            is RenewalResult.Renewed -> when (val replay = request(renewal.snapshot)) {
+                is Outcome.Rejected -> {
+                    session.reject(replay.sent)
+                    HomePreviewResult.SessionEnded
+                }
+                else -> finishPreview(generation, replay)
+            }
+            RenewalResult.SignInRequired, RenewalResult.SessionEnded -> HomePreviewResult.SessionEnded
+            RenewalResult.Unavailable -> HomePreviewResult.Failed
+        }
+    }
+
+    private fun finishPreview(generation: Long, outcome: Outcome): HomePreviewResult {
+        if (session.currentAccess()?.generation != generation) return HomePreviewResult.SessionEnded
+        return when (outcome) {
+            is Outcome.Titles -> HomePreviewResult.Loaded(mapPreview(outcome.items))
+            Outcome.Failed -> HomePreviewResult.Failed
+            is Outcome.Rejected -> HomePreviewResult.SessionEnded
+        }
+    }
+
+    private fun mapPreview(items: List<NoteItemDto>): HomePreview {
+        val unique = linkedMapOf<String, NoteItemDto>()
+        items.forEach { item ->
+            val id = item.id?.trim().orEmpty()
+            if (id.isNotEmpty() && item.deletedAt == null && item.type in setOf("folder", "note")) {
+                unique.putIfAbsent(id, item)
+            }
+        }
+        val folders = unique.mapNotNull { (id, item) ->
+            val timestamp = item.updatedAt?.let { value -> runCatching { Instant.parse(value) }.getOrNull() }
+            val name = item.name?.trim().orEmpty()
+            if (item.type == "folder" && timestamp != null && name.isNotEmpty()) Triple(id, name, timestamp) else null
+        }.sortedWith(compareByDescending<Triple<String, String, Instant>> { it.third }.thenBy { it.first })
+        val counts = folders.associate { it.first to 0 }.toMutableMap()
+        unique.values.filter { it.type == "note" }.forEach { note ->
+            val visited = mutableSetOf<String>()
+            var parent = note.parentId
+            while (parent != null && visited.add(parent)) {
+                if (parent in counts) counts[parent] = counts.getValue(parent) + 1
+                parent = unique[parent]?.takeIf { it.type == "folder" }?.parentId
+            }
+        }
+        return HomePreview(
+            folders.map { (id, name) -> FolderPreview(id, name, counts.getValue(id)) },
+            unique.values.filter { it.type == "note" }.mapNotNull(::toNoteTitle)
+        )
     }
 
     private suspend fun replay(generation: Long, rejected: AccessSnapshot): NoteTitleResult =
@@ -60,7 +126,7 @@ class DefaultNoteTitleRepository @Inject constructor(
     private fun toNoteTitle(item: NoteItemDto): NoteTitle? {
         val id = item.id?.trim().orEmpty()
         if (id.isEmpty()) return null
-        return NoteTitle(id, item.name?.trim()?.takeIf { it.isNotEmpty() })
+        return NoteTitle(id, item.name?.trim()?.takeIf { it.isNotEmpty() }, HomePreviewContentMapper.toPreviewText(item.content))
     }
 
     private suspend fun request(access: AccessSnapshot): Outcome = try {

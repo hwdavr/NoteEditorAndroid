@@ -52,7 +52,7 @@ private const val RECEIVE_TIMEOUT_SECONDS = 10L
 private const val HOLD_TIMEOUT_SECONDS = 20L
 private const val CALL_TIMEOUT_SECONDS = 20L
 private const val NOTES_PATH = "/v1/items"
-private const val NOTES_QUERY = "type=note"
+private val NOTES_QUERY: String? = null
 
 // Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
 @Retention(AnnotationRetention.RUNTIME)
@@ -163,8 +163,20 @@ class NotesFixture private constructor(
     companion object {
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
         fun start(caseName: String, root: JSONObject): NotesFixture {
-            val case = root.getJSONObject("cases").optJSONObject(caseName)
-                ?: throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
+            val case = root.getJSONObject("cases").optJSONObject(caseName) ?: if (caseName == "home-preview-items") {
+                val fixture = Auth0Scenarios.load("home-preview-items.json")
+                val api = fixture.getJSONArray("apiMocks").getJSONObject(0)
+                val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                    .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+                JSONObject().put("notes", JSONArray().put(
+                    JSONObject()
+                        .put("authorization", authorization)
+                        .put("status", api.getInt("status"))
+                        .put("body", api.getJSONArray("response"))
+                )).put("renewal", JSONObject.NULL)
+            } else {
+                throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
+            }
             // On-device TLS with a generated loopback certificate; cleartext is blocked by the app's network policy.
             val certificate = HeldCertificate.Builder()
                 .commonName(LOOPBACK_HOST)

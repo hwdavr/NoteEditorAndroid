@@ -4,8 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.repository.SessionRepository
-import com.example.notesapp.domain.notes.model.NoteTitleResult
-import com.example.notesapp.domain.notes.repository.NoteTitleRepository
+import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.domain.notes.model.HomePreviewResult
+import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // A null title renders the localized "Untitled note" label.
-data class HomeNoteUi(val id: String, val title: String?)
+data class HomeNoteUi(val id: String, val title: String?, val body: String? = null)
 
 sealed interface HomeUiState {
     // Signed-in Home body before any note request is shown: the header and tab bar over an empty body.
@@ -25,7 +26,7 @@ sealed interface HomeUiState {
 
     data object Loading : HomeUiState
 
-    data class Loaded(val notes: List<HomeNoteUi>) : HomeUiState
+    data class Loaded(val notes: List<HomeNoteUi>, val folders: List<FolderPreview> = emptyList()) : HomeUiState
 
     data object Empty : HomeUiState
 
@@ -37,7 +38,7 @@ sealed interface HomeUiState {
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     sessions: SessionRepository,
-    private val titles: NoteTitleRepository
+    private val previews: HomePreviewRepository
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = mutableState.asStateFlow()
@@ -70,19 +71,18 @@ class HomeViewModel @Inject constructor(
         loadJob?.cancel()
         mutableState.value = HomeUiState.Loading
         loadJob = viewModelScope.launch {
-            val result = titles.loadTitles(forGeneration)
+            val result = previews.loadPreview(forGeneration)
             if (generation != forGeneration) return@launch
             when (result) {
-                is NoteTitleResult.Loaded -> mutableState.value = loaded(result)
-                NoteTitleResult.Failed -> mutableState.value = HomeUiState.Error
-                NoteTitleResult.SessionEnded -> Unit
+                is HomePreviewResult.Loaded -> mutableState.value = loaded(result)
+                HomePreviewResult.Failed -> mutableState.value = HomeUiState.Error
+                HomePreviewResult.SessionEnded -> Unit
             }
         }
     }
 
-    private fun loaded(result: NoteTitleResult.Loaded): HomeUiState = if (result.titles.isEmpty()) {
-        HomeUiState.Empty
-    } else {
-        HomeUiState.Loaded(result.titles.map { HomeNoteUi(it.id, it.title) })
-    }
+    private fun loaded(result: HomePreviewResult.Loaded): HomeUiState = HomeUiState.Loaded(
+        result.preview.notes.map { HomeNoteUi(it.id, it.title, it.body) },
+        result.preview.folders
+    )
 }

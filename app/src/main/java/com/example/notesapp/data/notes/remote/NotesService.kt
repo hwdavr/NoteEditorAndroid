@@ -21,15 +21,23 @@ data class NotesApiConfig(val host: String)
 
 class NotesConfigurationException(message: String) : IllegalStateException(message)
 
-// Only the fields Home needs; unknown fields (body, timestamps, owner) are ignored and absent ones are tolerated.
-data class NoteItemDto(val id: String?, val name: String?)
+// The wire shape stays in the data layer; malformed individual items can be discarded by the mapper.
+data class NoteItemDto(
+    val id: String?,
+    val name: String?,
+    val type: String? = null,
+    val parentId: String? = null,
+    val content: String? = null,
+    val updatedAt: String? = null,
+    val deletedAt: String? = null
+)
 
-// GET /v1/items?type=note from sharedContracts/openapi.yaml, authorized with the caller's bearer token.
+// GET /v1/items from sharedContracts/openapi.yaml, authorized with the caller's bearer token.
 interface NotesService {
     @GET("v1/items")
     suspend fun listNotes(
         @Header("Authorization") authorization: String,
-        @Query("type") type: String = "note"
+        @Query("type") type: String? = null
     ): List<NoteItemDto>
 }
 

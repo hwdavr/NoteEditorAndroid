@@ -11,6 +11,10 @@ import com.example.notesapp.domain.auth.model.Session
 import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.model.SignInResult
 import com.example.notesapp.domain.auth.model.SignOutResult
+import com.example.notesapp.domain.auth.repository.AccessSnapshot
+import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
+import com.example.notesapp.domain.auth.repository.RenewalResult
+import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.model.NoteTitleResult
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -126,7 +130,7 @@ class NotesSessionIntegrationTest {
             val path = url?.encodedPath.orEmpty()
             val query = url?.encodedQuery
             val step = steps.firstOrNull { it.authorization == token && it.consumed.compareAndSet(false, true) }
-            val wellFormed = request.method == "GET" && path == "/v1/items" && query == "type=note"
+            val wellFormed = request.method == "GET" && path == "/v1/items" && query == null
             if (!wellFormed || step == null) {
                 receipts.add(Receipt(request.method.orEmpty(), path, query, credential, 599))
                 onArrival()
@@ -199,6 +203,133 @@ class NotesSessionIntegrationTest {
         withTimeout(WAIT_MILLIS) {
             while (!condition()) delay(10)
         }
+    }
+
+    private class PreviewSession(private val access: AccessSnapshot) : ProtectedRequestSession {
+        override fun currentAccess(): AccessSnapshot = access
+
+        override suspend fun renew(rejected: AccessSnapshot): RenewalResult = RenewalResult.SignInRequired
+
+        override suspend fun reject(rejected: AccessSnapshot) = Unit
+    }
+
+    @Test
+    fun testHomePreviewMapsSharedMixedItemsFromOneUnfilteredRequest() {
+        val scenario = sharedScenario("home-preview-items.json")
+        val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
+        val expected = scenario.getJSONObject("expected").getJSONObject("domain").getJSONArray("folders")
+        val authorization = "fixture-home-preview-access"
+        val case = JSONObject().put(
+            "notes",
+            JSONArray().put(
+                JSONObject()
+                    .put("authorization", authorization)
+                    .put("status", apiMock.getInt("status"))
+                    .put("body", apiMock.getJSONArray("response"))
+            )
+        )
+        val loopback = NotesLoopback(case) {}
+        servers.add(loopback)
+        val access = AccessSnapshot(7L, authorization)
+        val repository = DefaultNoteTitleRepository(Provider { loopback.service }, PreviewSession(access))
+
+        val result = runBlocking { repository.loadPreview(access.generation) }
+
+        assertTrue(result is HomePreviewResult.Loaded)
+        val actual = (result as HomePreviewResult.Loaded).preview.folders
+        assertEquals(expected.length(), actual.size)
+        assertEquals(
+            (0 until expected.length()).map { expected.getJSONObject(it).getString("id") },
+            actual.map { it.id }
+        )
+        assertEquals(
+            (0 until expected.length()).map { expected.getJSONObject(it).getString("name") },
+            actual.map { it.name }
+        )
+        assertEquals(
+            (0 until expected.length()).map { expected.getJSONObject(it).getInt("noteCount") },
+            actual.map { it.noteCount }
+        )
+        val previewNotes = (result as HomePreviewResult.Loaded).preview.notes
+        assertEquals(listOf("note-1", "note-2"), previewNotes.map { it.id })
+        assertEquals(listOf("Direct", "Nested"), previewNotes.map { it.title })
+        assertEquals(listOf("Direct body", "Nested body"), previewNotes.map { it.body })
+        assertEquals(1, loopback.receipts.size)
+        assertEquals("GET", loopback.receipts.single().method)
+        assertEquals("/v1/items", loopback.receipts.single().path)
+        assertEquals(null, loopback.receipts.single().query)
+        assertEquals(200, loopback.receipts.single().status)
+    }
+
+    @Test
+    fun testHomePreviewCountsDeepDescendantsOnceAndTerminatesFolderCycles() {
+        val scenario = sharedScenario("home-preview-items.json")
+        val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
+        val items = JSONArray(apiMock.getJSONArray("response").toString())
+        val folderTemplate = (0 until items.length()).map(items::getJSONObject).first { it.getString("type") == "folder" }
+        val noteTemplate = (0 until items.length()).map(items::getJSONObject).first { it.getString("type") == "note" }
+        items.put(JSONObject(folderTemplate.toString()).put("id", "deep").put("parentId", "nested").put("name", "Deep"))
+        items.put(JSONObject(noteTemplate.toString()).put("id", "note-deep").put("parentId", "deep").put("name", "Deep note"))
+        items.put(JSONObject(folderTemplate.toString()).put("id", "cycle-a").put("parentId", "cycle-b").put("name", "Cycle A"))
+        items.put(JSONObject(folderTemplate.toString()).put("id", "cycle-b").put("parentId", "cycle-a").put("name", "Cycle B"))
+        items.put(JSONObject(noteTemplate.toString()).put("id", "cycle-note").put("parentId", "cycle-a").put("name", "Cycle note"))
+        val authorization = "fixture-home-preview-recursion-access"
+        val case = JSONObject().put("notes", JSONArray().put(
+            JSONObject().put("authorization", authorization).put("status", apiMock.getInt("status")).put("body", items)
+        ))
+        val loopback = NotesLoopback(case) {}
+        servers.add(loopback)
+        val access = AccessSnapshot(9L, authorization)
+        val repository = DefaultNoteTitleRepository(Provider { loopback.service }, PreviewSession(access))
+
+        val result = runBlocking { repository.loadPreview(access.generation) }
+
+        assertTrue(result is HomePreviewResult.Loaded)
+        val preview = (result as HomePreviewResult.Loaded).preview
+        assertEquals(mapOf("root" to 3, "nested" to 2, "deep" to 1, "cycle-a" to 1, "cycle-b" to 1, "empty" to 0),
+            preview.folders.associate { it.id to it.noteCount })
+        assertEquals(listOf("note-1", "note-2", "note-deep", "cycle-note"), preview.notes.map { it.id })
+        assertEquals(1, loopback.receipts.size)
+        assertEquals("/v1/items", loopback.receipts.single().path)
+    }
+
+    @Test
+    fun homePreviewExtractsReadableBody() {
+        val scenario = sharedScenario("home-preview-rich-content.json")
+        val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
+        val expectedNotes = scenario.getJSONObject("expected").getJSONObject("domain").getJSONArray("notes")
+        val authorization = "fixture-home-preview-rich-content-access"
+        val case = JSONObject().put(
+            "notes",
+            JSONArray().put(
+                JSONObject()
+                    .put("authorization", authorization)
+                    .put("status", apiMock.getInt("status"))
+                    .put("body", apiMock.getJSONArray("response"))
+            )
+        )
+        val loopback = NotesLoopback(case) {}
+        servers.add(loopback)
+        val access = AccessSnapshot(8L, authorization)
+        val repository = DefaultNoteTitleRepository(Provider { loopback.service }, PreviewSession(access))
+
+        val result = runBlocking { repository.loadPreview(access.generation) }
+
+        assertTrue(result is HomePreviewResult.Loaded)
+        val actual = (result as HomePreviewResult.Loaded).preview.notes
+        val expected = (0 until expectedNotes.length()).map { index ->
+            val note = expectedNotes.getJSONObject(index)
+            Triple(
+                note.getString("id"),
+                note.getString("title"),
+                if (note.isNull("body")) null else note.getString("body")
+            )
+        }
+        assertEquals(expected, actual.map { Triple(it.id, it.title, it.body) })
+        assertEquals(1, loopback.receipts.size)
+        assertEquals("GET", loopback.receipts.single().method)
+        assertEquals("/v1/items", loopback.receipts.single().path)
+        assertEquals(200, loopback.receipts.single().status)
     }
 
     @Test

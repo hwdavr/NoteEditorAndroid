@@ -66,9 +66,9 @@
     <string name="onboarding_pending_status">Opening sign-in…</string>
     <string name="onboarding_error_message">Couldn\'t sign in. Try again.</string>
     <string name="home_signed_in_title">Notes</string>
-    <string name="home_loading_notes">Loading notes&#8230;</string>
+    <string name="home_loading_notes">Loading your previews&#8230;</string>
     <string name="home_empty_notes">No notes yet</string>
-    <string name="home_load_error">Couldn\'t load notes.</string>
+    <string name="home_load_error">Couldn\'t load your previews.</string>
     <string name="home_retry_action">Retry</string>
     <string name="home_untitled_note">Untitled note</string>
     <string name="home_folder_work_count">15 notes</string>
@@ -680,4 +680,14 @@
     <string name="sample_general">General</string>
     <string name="sample_languages">App Languages</string>
     <string name="sample_restore">Restore Purchase</string>
+    <string name="home_empty_folders">No folders yet.</string>
+    <plurals name="home_folder_note_count">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="home_folder_note_count_accessibility_large">
+        <item quantity="one">%1$s note</item>
+        <item quantity="other">%1$s notes</item>
+    </plurals>
+    <string name="home_folder_note_count_compact">%1$s notes</string>
 </resources>
