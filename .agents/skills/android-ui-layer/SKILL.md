@@ -31,7 +31,7 @@ Used in two ways:
   permissions, WebView, exported entry points, AI/model output, or sensitive UI data
 - Within a workflow: `$FEATURE_DIR/implementation-plan.md` (UiState design, UI State Stages and their
   reused registered components) and `$FEATURE_DIR/UI_contract.md`.
-- Quick change: its `intent.md` (`## Approach` or `**Design source**:` and `## Differences`).
+- Quick change: its `intent.md` (`## Decisions` or `**Design source**:` and `## Differences`).
 
 ---
 
