@@ -16,16 +16,18 @@ static quality after Test Review. The canonical report structure and per-rule ch
 - L1 rules already loaded for the session; do not reload them.
 - `skills/code-review-and-quality/SKILL.md` and `skills/android-code-quality-checks/SKILL.md`.
 - `harness/templates/code-review-template.md` and `gates/review-checklist.md`.
-- The approved Rule Applicability matrix and exact conditional rule paths selected from it.
+- The approved Rule Applicability matrix — in `intent.md` (fast, standard) or `implementation-plan.md`
+  (rigorous) — and exact conditional rule paths selected from it.
 - rule `TEST-PRACTICES`; add rule `RUNTIME-EVIDENCE` when a runtime claim is in
   scope.
 - rule `SEC` only when the approved scope or diff touches a security boundary.
 - The active diff, merge base/reviewed commit, changed production files, and mapped tests.
-- Single-change baseline (bug fix, API update): the approved `intent.md`, `design.md`, and `specs/` deltas, `$FEATURE_DIR/implementation-plan.md`,
-  `test-plan.md`, and `test_review.md`.
-- Sliced-lane baseline: the approved `intent.md`, `design.md`, and `specs/` deltas, optional design, `implementation-plan.md`,
-  the slice's `test-plan.md` section and `tasks.md` phase, selected slice metadata/summary, and
-  `test_review_{feature_id}.md`.
+- Fast or standard baseline: `$CHANGE_DIR/intent.md`, its `specs/` deltas or cited `AC-###`, any
+  `UI_contract.md`, and the test review.
+- Single-change baseline (bug fix, API update): approved `intent.md`, `design.md`, `specs/` deltas,
+  `implementation-plan.md`, `test-plan.md`, `test_review.md`.
+- Sliced-lane baseline: the same for the slice (its `test-plan.md` section and `tasks.md` phase), slice
+  metadata/summary, and `test_review_{feature_id}.md`.
 
 ## Execute
 
@@ -55,6 +57,8 @@ bash harness/scripts/check-full-source-rules.sh
 ./gradlew :app:koverXmlReportDebug
 bash harness/scripts/check-coverage.sh app/build/reports/kover/reportDebug.xml
 ```
+
+Fast/standard: also `bash harness/scripts/check-quick-change.sh --platform android "$CHANGE_DIR"` (common root).
 
 The full-source bundle is mandatory and scans all production and test sources. Record command,
 exit code, commit, evidence path, and actionable failure details. Reuse a previous successful
@@ -87,9 +91,7 @@ trigger:
 - Security/release: audit secrets, sensitive/user-generated logging, untrusted inputs, exported or
   IPC boundaries, compatibility, and required runtime proof when triggered.
 
-Every loaded rule receives a report result. Human approval and rule exceptions are
-recorded through the review/merge workflow; do not invent a duplicate per-rule
-approval checklist.
+Every loaded rule receives a report result; do not invent a per-rule approval checklist.
 
 ### 6. Verify UI/runtime claims conditionally
 
@@ -106,10 +108,12 @@ slice that owns the final conformance review. Do not capture an unrelated screen
 
 ## Output
 
-Fill `harness/templates/code-review-template.md` completely:
+Fill `harness/templates/code-review-template.md` completely, except where noted:
 
-- Single-change plan: `$FEATURE_DIR/code_review.md`.
-- Sliced lane: `$FEATURE_DIR/code_review_{feature_id}.md`.
+- Standard: where the review goes and how it is labelled follow `standard-change` (Completion
+  checklist, Review); a review by the implementing agent is always self-review.
+- Independent review of a standard change or single-change plan: `$CHANGE_DIR/code_review.md`;
+  sliced lane: `$FEATURE_DIR/code_review_{feature_id}.md`.
 
 ## Done When
 
@@ -119,7 +123,8 @@ Fill `harness/templates/code-review-template.md` completely:
   has reachable production evidence.
 - Required UI, visual, platform, and security evidence is source-fed and passes its validator.
 - No non-zero, skipped, unavailable, fake-only, or stale result is labelled passing.
-- The report contains an evidence-based verdict and all human-owned rows remain explicit.
+- The verdict is evidence-based and unscored (no open blocking finding; non-blocking ones listed);
+  human-owned rows remain explicit.
 
-Return to the active workflow only when required rows and gates pass. Route implementation defects
-to Implementation and evidence gaps to Testing.
+Return to the active workflow only when required rows and gates pass. Rigorous: route
+implementation defects to Implementation, evidence gaps to Testing. Fast/standard: fix and re-run.
