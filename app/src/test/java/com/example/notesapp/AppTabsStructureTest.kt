@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
@@ -225,7 +226,8 @@ class AppTabsStructureTest {
         checkHomeState(HomeUiState.Loaded(emptyList(), folders), "notes_folder_preview")
 
         val titleHeights = names.map { name ->
-            compose.onNodeWithText(name).fetchSemanticsNode().boundsInWindow.height
+            // The approved All Notes card now leads the strip, so later folder cards start off-screen until scrolled.
+            compose.onNodeWithText(name).performScrollTo().fetchSemanticsNode().boundsInWindow.height
         }
         assertTrue(
             "Folder titles should fit one line so their fixed-layout cards stay the same height: $titleHeights",

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,11 +62,13 @@ private val NOTE_CARD_COLORS = listOf(AppColors.Purple, AppColors.Surface, AppCo
 private val NOTE_CARD_MIN_HEIGHTS = listOf(187.dp, 129.dp, 131.dp, 165.dp)
 
 // Signed-in Home: loading, loaded, empty and recoverable-error states of the account's read-only note titles.
+// onSelectFolder receives null for All Notes and a folder id otherwise.
 @Composable
 fun HomeScreen(
     parentPadding: PaddingValues,
     state: HomeUiState = HomeUiState.Idle,
     onRetry: () -> Unit = {},
+    onSelectFolder: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier.padding(parentPadding)) {
@@ -76,10 +80,16 @@ fun HomeScreen(
                 AppSearch(avatarSize = 36.dp)
             }
             when (state) {
-                is HomeUiState.Loaded -> HomeLoaded(state.notes, state.folders)
+                is HomeUiState.Loaded -> HomeLoaded(
+                    state.notes,
+                    state.folders,
+                    state.allNotesCount,
+                    state.selectedFolderId,
+                    onSelectFolder
+                )
                 HomeUiState.Idle -> Unit
                 HomeUiState.Loading -> HomeLoading()
-                HomeUiState.Empty -> HomeLoaded(emptyList(), emptyList())
+                HomeUiState.Empty -> HomeLoaded(emptyList(), emptyList(), 0, null, onSelectFolder)
                 HomeUiState.Error -> HomeStatus {
                     Text(
                         stringResource(R.string.home_load_error),
@@ -166,7 +176,13 @@ private fun HomeStatus(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun HomeLoaded(notes: List<HomeNoteUi>, folders: List<FolderPreview>) {
+private fun HomeLoaded(
+    notes: List<HomeNoteUi>,
+    folders: List<FolderPreview>,
+    allNotesCount: Int,
+    selectedFolderId: String?,
+    onSelectFolder: (String?) -> Unit
+) {
     Column(
         Modifier.fillMaxSize().testTag("notes_loaded_content").verticalScroll(rememberScrollState())
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -186,7 +202,24 @@ private fun HomeLoaded(notes: List<HomeNoteUi>, folders: List<FolderPreview>) {
                 Modifier.horizontalScroll(rememberScrollState()).testTag("notes_folder_preview"),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                folders.forEachIndexed { index, folder -> FolderPreviewCard(folder, index) }
+                FolderPreviewCard(
+                    name = stringResource(R.string.sample_all),
+                    noteCount = allNotesCount,
+                    slot = 0,
+                    selected = selectedFolderId == null,
+                    testTag = "home_all_notes_card",
+                    onClick = { onSelectFolder(null) }
+                )
+                folders.forEachIndexed { index, folder ->
+                    FolderPreviewCard(
+                        name = folder.name,
+                        noteCount = folder.noteCount,
+                        slot = index + 1,
+                        selected = folder.id == selectedFolderId,
+                        testTag = "home_folder_card",
+                        onClick = { onSelectFolder(folder.id) }
+                    )
+                }
             }
         }
         AppText(R.string.home_signed_in_title, 18)
@@ -198,23 +231,30 @@ private fun HomeLoaded(notes: List<HomeNoteUi>, folders: List<FolderPreview>) {
     }
 }
 
+// slot is the card's position in the strip (All Notes is 0), which picks its icon, so every card keeps its icon.
 @Composable
-private fun FolderPreviewCard(folder: FolderPreview, index: Int) {
-    val colors = listOf(AppColors.Gray, AppColors.Mint, AppColors.Yellow, AppColors.Purple)
+private fun FolderPreviewCard(
+    name: String,
+    noteCount: Int,
+    slot: Int,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
     val icons = listOf(R.drawable.ic_notebook, R.drawable.ic_lightbulb, R.drawable.ic_star, R.drawable.ic_heart)
     val iconColors = listOf(AppColors.IconNotebook, AppColors.IconNote, AppColors.IconStar, AppColors.IconFolder)
     val locale = LocalConfiguration.current.locales[0]
-    val exactNumber = remember(folder.noteCount, locale) {
-        NumberFormat.getIntegerInstance(locale).format(folder.noteCount)
+    val exactNumber = remember(noteCount, locale) {
+        NumberFormat.getIntegerInstance(locale).format(noteCount)
     }
     val exactCount = pluralStringResource(
         R.plurals.home_folder_note_count_accessibility_large,
-        folder.noteCount,
+        noteCount,
         exactNumber
     )
-    val compactCount = if (folder.noteCount >= 1_000) {
-        remember(folder.noteCount, locale) {
-            CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT).format(folder.noteCount)
+    val compactCount = if (noteCount >= 1_000) {
+        remember(noteCount, locale) {
+            CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT).format(noteCount)
         }
     } else {
         null
@@ -225,8 +265,10 @@ private fun FolderPreviewCard(folder: FolderPreview, index: Int) {
         exactCount
     }
     Column(
-        Modifier.width(96.dp).height(103.dp).background(colors[index % colors.size], RoundedCornerShape(18.dp))
-            .testTag("home_folder_card")
+        Modifier.width(96.dp).height(103.dp)
+            .background(if (selected) AppColors.Mint else AppColors.Gray, RoundedCornerShape(18.dp))
+            .testTag(testTag)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
             .padding(top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -235,11 +277,11 @@ private fun FolderPreviewCard(folder: FolderPreview, index: Int) {
                 .background(AppColors.Surface, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
-            AppIcon(icons[index % icons.size], iconColors[index % iconColors.size])
+            AppIcon(icons[slot % icons.size], iconColors[slot % iconColors.size])
         }
         Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                folder.name,
+                name,
                 modifier = Modifier.fillMaxWidth(),
                 color = AppColors.Text,
                 fontSize = 15.sp,

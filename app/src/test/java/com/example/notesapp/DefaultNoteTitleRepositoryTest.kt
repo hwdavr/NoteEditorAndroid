@@ -230,7 +230,10 @@ class DefaultNoteTitleRepositoryTest {
                         FolderPreview("child", "Child", 1),
                         FolderPreview("root", "Root", 2)
                     ),
-                    listOf(NoteTitle("note-1", "First"), NoteTitle("note-2", null))
+                    listOf(
+                        NoteTitle("note-1", "First", folderIds = setOf("leaf", "child", "root")),
+                        NoteTitle("note-2", null, folderIds = setOf("root"))
+                    )
                 )
             ),
             result

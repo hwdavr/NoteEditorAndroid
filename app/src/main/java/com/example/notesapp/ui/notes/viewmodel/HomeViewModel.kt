@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.domain.notes.model.HomePreview
 import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,15 +27,21 @@ sealed interface HomeUiState {
 
     data object Loading : HomeUiState
 
-    data class Loaded(val notes: List<HomeNoteUi>, val folders: List<FolderPreview> = emptyList()) : HomeUiState
+    // notes are the visible notes for selectedFolderId (null = All Notes); allNotesCount is the All Notes card count.
+    data class Loaded(
+        val notes: List<HomeNoteUi>,
+        val folders: List<FolderPreview> = emptyList(),
+        val selectedFolderId: String? = null,
+        val allNotesCount: Int = notes.size
+    ) : HomeUiState
 
     data object Empty : HomeUiState
 
     data object Error : HomeUiState
 }
 
-// Holds the signed-in session's titles for as long as that session lasts, so leaving and returning to the Home tab
-// keeps them. A session change discards them and cancels the pending load.
+// Holds the signed-in session's titles and the selected folder for as long as that session lasts, so leaving and
+// returning to the Home tab keeps them. A session change discards them and cancels the pending load.
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     sessions: SessionRepository,
@@ -45,6 +52,8 @@ class HomeViewModel @Inject constructor(
 
     private var generation: Long? = null
     private var loadJob: Job? = null
+    private var preview: HomePreview? = null
+    private var selectedFolderId: String? = null
 
     init {
         viewModelScope.launch {
@@ -60,29 +69,51 @@ class HomeViewModel @Inject constructor(
         generation?.let(::load)
     }
 
+    // null selects All Notes. Selecting a folder keeps it selected; a folder that is not on Home is ignored.
+    fun selectFolder(folderId: String?) {
+        val current = preview ?: return
+        if (folderId != null && current.folders.none { it.id == folderId }) return
+        selectedFolderId = folderId
+        mutableState.value = loaded(current)
+    }
+
     private fun onSessionChanged(current: Long?) {
         loadJob?.cancel()
         generation = current
         mutableState.value = HomeUiState.Loading
+        preview = null
+        selectedFolderId = null
         current?.let(::load)
     }
 
     private fun load(forGeneration: Long) {
         loadJob?.cancel()
         mutableState.value = HomeUiState.Loading
+        preview = null
+        selectedFolderId = null
         loadJob = viewModelScope.launch {
             val result = previews.loadPreview(forGeneration)
             if (generation != forGeneration) return@launch
             when (result) {
-                is HomePreviewResult.Loaded -> mutableState.value = loaded(result)
+                is HomePreviewResult.Loaded -> {
+                    preview = result.preview
+                    mutableState.value = loaded(result.preview)
+                }
                 HomePreviewResult.Failed -> mutableState.value = HomeUiState.Error
                 HomePreviewResult.SessionEnded -> Unit
             }
         }
     }
 
-    private fun loaded(result: HomePreviewResult.Loaded): HomeUiState = HomeUiState.Loaded(
-        result.preview.notes.map { HomeNoteUi(it.id, it.title, it.body) },
-        result.preview.folders
-    )
+    private fun loaded(current: HomePreview): HomeUiState.Loaded {
+        val selected = selectedFolderId
+        return HomeUiState.Loaded(
+            notes = current.notes
+                .filter { selected == null || selected in it.folderIds }
+                .map { HomeNoteUi(it.id, it.title, it.body) },
+            folders = current.folders,
+            selectedFolderId = selected,
+            allNotesCount = current.notes.size
+        )
+    }
 }

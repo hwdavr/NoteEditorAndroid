@@ -88,18 +88,26 @@ class DefaultNoteTitleRepository @Inject constructor(
             if (item.type == "folder" && timestamp != null && name.isNotEmpty()) Triple(id, name, timestamp) else null
         }.sortedWith(compareByDescending<Triple<String, String, Instant>> { it.third }.thenBy { it.first })
         val counts = folders.associate { it.first to 0 }.toMutableMap()
-        unique.values.filter { it.type == "note" }.forEach { note ->
-            val visited = mutableSetOf<String>()
-            var parent = note.parentId
-            while (parent != null && visited.add(parent)) {
-                if (parent in counts) counts[parent] = counts.getValue(parent) + 1
-                parent = unique[parent]?.takeIf { it.type == "folder" }?.parentId
-            }
+        val notes = unique.values.filter { it.type == "note" }.map { note ->
+            note to folderAncestors(note.parentId, unique).filter { it in counts }
         }
+        notes.forEach { (_, ancestors) -> ancestors.forEach { counts[it] = counts.getValue(it) + 1 } }
         return HomePreview(
             folders.map { (id, name) -> FolderPreview(id, name, counts.getValue(id)) },
-            unique.values.filter { it.type == "note" }.mapNotNull(::toNoteTitle)
+            notes.mapNotNull { (note, ancestors) -> toNoteTitle(note, ancestors.toSet()) }
         )
+    }
+
+    // A note's folder ancestors, nearest first. Counts and folder filters both use this walk, so they always agree.
+    private fun folderAncestors(parentId: String?, folders: Map<String, NoteItemDto>): List<String> {
+        val ancestors = mutableListOf<String>()
+        val visited = mutableSetOf<String>()
+        var parent = parentId
+        while (parent != null && visited.add(parent)) {
+            ancestors += parent
+            parent = folders[parent]?.takeIf { it.type == "folder" }?.parentId
+        }
+        return ancestors
     }
 
     private suspend fun replay(generation: Long, rejected: AccessSnapshot): NoteTitleResult =
@@ -123,10 +131,15 @@ class DefaultNoteTitleRepository @Inject constructor(
         return NoteTitleResult.Loaded(items.mapNotNull(::toNoteTitle))
     }
 
-    private fun toNoteTitle(item: NoteItemDto): NoteTitle? {
+    private fun toNoteTitle(item: NoteItemDto, folderIds: Set<String> = emptySet()): NoteTitle? {
         val id = item.id?.trim().orEmpty()
         if (id.isEmpty()) return null
-        return NoteTitle(id, item.name?.trim()?.takeIf { it.isNotEmpty() }, HomePreviewContentMapper.toPreviewText(item.content))
+        return NoteTitle(
+            id,
+            item.name?.trim()?.takeIf { it.isNotEmpty() },
+            HomePreviewContentMapper.toPreviewText(item.content),
+            folderIds
+        )
     }
 
     private suspend fun request(access: AccessSnapshot): Outcome = try {

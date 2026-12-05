@@ -40,6 +40,7 @@ fun MainTabsScreen(
     onSignOut: () -> Unit,
     homeState: HomeUiState = HomeUiState.Idle,
     onRetryHome: () -> Unit = {},
+    onSelectHomeFolder: (String?) -> Unit = {},
     model: TabSelectionViewModel = viewModel()
 ) {
     val selected by model.selectedTab.collectAsState()
@@ -52,7 +53,8 @@ fun MainTabsScreen(
                     parentPadding,
                     homeState,
                     onRetryHome,
-                    Modifier.fillMaxSize().testTag("sample_home_content")
+                    onSelectFolder = onSelectHomeFolder,
+                    modifier = Modifier.fillMaxSize().testTag("sample_home_content")
                 )
                 AppTab.FOLDERS -> FoldersScreen(
                     parentPadding,

@@ -62,4 +62,37 @@ class HomeFolderFilterJourneyTest {
         compose.onNodeWithText("Nested").assertIsDisplayed()
         compose.onNodeWithText("Direct").assertDoesNotExist()
     }
+
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("home-preview-items")
+    fun selectingAParentFolderIncludesSubfolderNotes() {
+        compose.waitUntilAtLeastOneExists(hasTestTag(NOTE_CARD), WAIT_MILLIS)
+        compose.onNodeWithText("Projects").performClick()
+        compose.onNodeWithText("Direct").assertIsDisplayed()
+        compose.onNodeWithText("Nested").assertIsDisplayed()
+    }
+
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("home-preview-items")
+    fun reselectingAllNotesRestoresEveryNote() {
+        compose.waitUntilAtLeastOneExists(hasTestTag(NOTE_CARD), WAIT_MILLIS)
+        compose.onNodeWithText("Plans").performClick()
+        compose.onNodeWithText("Nested").assertIsDisplayed()
+        compose.onNodeWithTag(ALL_NOTES_CARD).performClick()
+        compose.onNodeWithText("Direct").assertIsDisplayed()
+        compose.onNodeWithText("Nested").assertIsDisplayed()
+    }
+
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("home-preview-items")
+    fun emptyFolderShowsNoNotes() {
+        compose.waitUntilAtLeastOneExists(hasTestTag(NOTE_CARD), WAIT_MILLIS)
+        compose.onNodeWithText("Empty").performClick()
+        compose.onNodeWithText("No notes yet").assertIsDisplayed()
+        compose.onNodeWithText("Direct").assertDoesNotExist()
+        compose.onNodeWithText("Nested").assertDoesNotExist()
+    }
 }

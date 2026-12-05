@@ -46,6 +46,7 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
         onSignOut = onSignOut,
         homeState = homeState,
         onRetryHome = home::retry,
+        onSelectHomeFolder = home::selectFolder,
         model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
     )
 }

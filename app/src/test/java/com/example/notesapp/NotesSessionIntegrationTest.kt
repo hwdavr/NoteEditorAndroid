@@ -261,6 +261,35 @@ class NotesSessionIntegrationTest {
         assertEquals(200, loopback.receipts.single().status)
     }
 
+    // fix-home-folder-filter TC-06 (ARCH; home-tab FR-002 / AC-002): each note keeps its folder ancestors, so a folder
+    // filter lists exactly the notes its count reports.
+    @Test
+    fun testHomePreviewAssignsNotesToTheirFolderAncestors() {
+        val scenario = sharedScenario("home-preview-items.json")
+        val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
+        val authorization = "fixture-home-preview-access"
+        val case = JSONObject().put(
+            "notes",
+            JSONArray().put(
+                JSONObject()
+                    .put("authorization", authorization)
+                    .put("status", apiMock.getInt("status"))
+                    .put("body", apiMock.getJSONArray("response"))
+            )
+        )
+        val loopback = NotesLoopback(case) {}
+        servers.add(loopback)
+        val access = AccessSnapshot(7L, authorization)
+        val repository = DefaultNoteTitleRepository(Provider { loopback.service }, PreviewSession(access))
+
+        val preview = (runBlocking { repository.loadPreview(access.generation) } as HomePreviewResult.Loaded).preview
+
+        val membership = preview.notes.associate { it.title to it.folderIds }
+        assertEquals(setOf("root"), membership["Direct"])
+        assertEquals(setOf("nested", "root"), membership["Nested"])
+        assertEquals(mapOf("root" to 2, "nested" to 1, "empty" to 0), preview.folders.associate { it.id to it.noteCount })
+    }
+
     @Test
     fun testHomePreviewCountsDeepDescendantsOnceAndTerminatesFolderCycles() {
         val scenario = sharedScenario("home-preview-items.json")

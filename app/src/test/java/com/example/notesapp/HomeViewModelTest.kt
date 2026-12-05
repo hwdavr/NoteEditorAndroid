@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import com.example.notesapp.domain.auth.model.AccountProfile
@@ -284,7 +285,8 @@ class HomeViewModelTest {
         assertEquals(expectedFolders.getJSONObject(1).getInt("noteCount"), state.folders[1].noteCount)
         assertEquals(expectedFolders.getJSONObject(2).getInt("noteCount"), state.folders[2].noteCount)
         compose.setContent { HomeScreen(PaddingValues(), state) }
-        compose.onNodeWithText("0 notes").assertIsDisplayed()
+        // All Notes shows this model's note count (0 here), so the zero label appears on it and on Empty.
+        compose.onAllNodesWithText("0 notes").assertCountEquals(2)
         compose.onNodeWithText("2 notes").assertIsDisplayed()
         compose.onNodeWithText("1 note").assertIsDisplayed()
     }
@@ -299,7 +301,8 @@ class HomeViewModelTest {
 
         assertEquals(0, (model.uiState.value as HomeUiState.Loaded).folders.first().noteCount)
         assertEquals("Empty", folders.first().name)
-        compose.onNodeWithText("0 notes").assertIsDisplayed()
+        // All Notes shows this model's note count (0 here), so the zero label appears on it and on Empty.
+        compose.onAllNodesWithText("0 notes").assertCountEquals(2)
     }
 
     @Test
