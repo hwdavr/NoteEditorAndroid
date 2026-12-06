@@ -11,6 +11,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,11 +86,12 @@ fun HomeScreen(
                     state.folders,
                     state.allNotesCount,
                     state.selectedFolderId,
+                    state.selectedFolderName,
                     onSelectFolder
                 )
                 HomeUiState.Idle -> Unit
                 HomeUiState.Loading -> HomeLoading()
-                HomeUiState.Empty -> HomeLoaded(emptyList(), emptyList(), 0, null, onSelectFolder)
+                HomeUiState.Empty -> HomeLoaded(emptyList(), emptyList(), 0, null, null, onSelectFolder)
                 HomeUiState.Error -> HomeStatus {
                     Text(
                         stringResource(R.string.home_load_error),
@@ -181,6 +183,7 @@ private fun HomeLoaded(
     folders: List<FolderPreview>,
     allNotesCount: Int,
     selectedFolderId: String?,
+    selectedFolderName: String?,
     onSelectFolder: (String?) -> Unit
 ) {
     Column(
@@ -222,13 +225,31 @@ private fun HomeLoaded(
                 }
             }
         }
-        AppText(R.string.home_signed_in_title, 18)
+        NotesHeading(selectedFolderName)
         if (notes.isEmpty()) {
-            Text(stringResource(R.string.home_empty_notes))
+            Text(stringResource(R.string.home_empty_notes), modifier = Modifier.testTag("notes_empty_message"))
         } else {
             NoteTitleGrid(notes)
         }
     }
+}
+
+// Names the selected folder; All Notes (null) keeps the plain heading. A long name is cut to one line.
+@Composable
+private fun NotesHeading(folderName: String?) {
+    val heading = if (folderName == null) {
+        stringResource(R.string.home_signed_in_title)
+    } else {
+        stringResource(R.string.home_notes_in_folder_heading, folderName)
+    }
+    Text(
+        heading,
+        modifier = Modifier.testTag("home_notes_heading"),
+        color = AppColors.Text,
+        fontSize = 18.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 // slot is the card's position in the strip (All Notes is 0), which picks its icon, so every card keeps its icon.
@@ -267,6 +288,13 @@ private fun FolderPreviewCard(
     Column(
         Modifier.width(96.dp).height(103.dp)
             .background(if (selected) AppColors.Mint else AppColors.Gray, RoundedCornerShape(18.dp))
+            .then(
+                if (selected) {
+                    Modifier.border(2.dp, AppColors.FolderHighlight, RoundedCornerShape(18.dp))
+                } else {
+                    Modifier
+                }
+            )
             .testTag(testTag)
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
             .padding(top = 12.dp),

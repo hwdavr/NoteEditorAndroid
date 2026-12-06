@@ -353,6 +353,28 @@ class HomeViewModelTest {
         assertEquals(listOf(1L), previews.calls.toList())
     }
 
+    // home-tab AC-027
+    @Test
+    fun selectingAFolderExposesItsName() {
+        val model = loadedModel(listOf(FolderPreview("folder-1", "Work", 0)))
+
+        model.selectFolder("folder-1")
+
+        assertEquals("Work", (model.uiState.value as HomeUiState.Loaded).selectedFolderName)
+    }
+
+    // home-tab AC-028
+    @Test
+    fun allNotesExposesNoFolderName() {
+        val model = loadedModel(listOf(FolderPreview("folder-1", "Work", 0)))
+        assertEquals(null, (model.uiState.value as HomeUiState.Loaded).selectedFolderName)
+
+        model.selectFolder("folder-1")
+        model.selectFolder(null)
+
+        assertEquals(null, (model.uiState.value as HomeUiState.Loaded).selectedFolderName)
+    }
+
     private fun loadedModel(folders: List<FolderPreview>, notes: List<NoteTitle> = emptyList()): HomeViewModel {
         previews.next = {
             HomePreviewResult.Loaded(HomePreview(folders, notes))

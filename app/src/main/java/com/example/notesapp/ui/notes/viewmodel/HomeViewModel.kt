@@ -33,7 +33,11 @@ sealed interface HomeUiState {
         val folders: List<FolderPreview> = emptyList(),
         val selectedFolderId: String? = null,
         val allNotesCount: Int = notes.size
-    ) : HomeUiState
+    ) : HomeUiState {
+        // null while All Notes is selected.
+        val selectedFolderName: String?
+            get() = folders.firstOrNull { it.id == selectedFolderId }?.name
+    }
 
     data object Empty : HomeUiState
 

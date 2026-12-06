@@ -66,6 +66,7 @@
     <string name="onboarding_pending_status">Opening sign-in…</string>
     <string name="onboarding_error_message">Couldn\'t sign in. Try again.</string>
     <string name="home_signed_in_title">Notes</string>
+    <string name="home_notes_in_folder_heading">Notes in %1$s</string>
     <string name="home_loading_notes">Loading your previews&#8230;</string>
     <string name="home_empty_notes">No notes yet</string>
     <string name="home_load_error">Couldn\'t load your previews.</string>

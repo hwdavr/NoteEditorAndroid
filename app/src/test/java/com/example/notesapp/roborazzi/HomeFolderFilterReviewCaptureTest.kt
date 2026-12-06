@@ -39,6 +39,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
+private const val BORDER_EVIDENCE = "../../.scratch/2026-12-06-home-selected-folder-border-title/evidence/android/ui"
 private val REVIEW_ACCOUNT = AccountUi("Alex Morgan", "alex.morgan@example.com", SignOutUiStatus.IDLE)
 private const val FEATURE_EVIDENCE = "../../.scratch/2026-12-05-fix-home-folder-filter/evidence/android/ui"
 
@@ -60,9 +61,9 @@ class HomeFolderFilterReviewCaptureTest {
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
-    private fun capture(state: HomeUiState, name: String) {
+    private fun capture(state: HomeUiState, name: String, evidence: String = FEATURE_EVIDENCE) {
         val model = TabSelectionViewModel().apply { selectTab(AppTab.HOME) }
-        val directory = File(FEATURE_EVIDENCE).canonicalFile.apply { mkdirs() }
+        val directory = File(evidence).canonicalFile.apply { mkdirs() }
         val path = File(directory, "$name.png").absolutePath
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -125,5 +126,41 @@ class HomeFolderFilterReviewCaptureTest {
             allNotesCount = 2
         ),
         "folder-filter-empty-selected"
+    )
+
+    @Test
+    fun folderBorderPopulated() = capture(
+        HomeUiState.Loaded(
+            notes = listOf(DIRECT_NOTE, NESTED_NOTE),
+            folders = FOLDERS,
+            selectedFolderId = null,
+            allNotesCount = 2
+        ),
+        "folder-border-populated",
+        BORDER_EVIDENCE
+    )
+
+    @Test
+    fun folderBorderPlansSelected() = capture(
+        HomeUiState.Loaded(
+            notes = listOf(NESTED_NOTE),
+            folders = FOLDERS,
+            selectedFolderId = "nested",
+            allNotesCount = 2
+        ),
+        "folder-border-plans-selected",
+        BORDER_EVIDENCE
+    )
+
+    @Test
+    fun folderBorderEmptySelected() = capture(
+        HomeUiState.Loaded(
+            notes = emptyList(),
+            folders = FOLDERS,
+            selectedFolderId = "empty",
+            allNotesCount = 2
+        ),
+        "folder-border-empty-selected",
+        BORDER_EVIDENCE
     )
 }

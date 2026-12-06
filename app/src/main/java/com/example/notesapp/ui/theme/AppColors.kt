@@ -31,8 +31,8 @@ object AppColors {
     val IllustrationTip = Color(0xFFF2D3A6)
     val Error = Color(0xFFB23A3A)
 
-    // Home: the highlighted illustrative folder's outline, sampled from the approved Home frames.
-    val FolderHighlight = Color(0xFF1E8A63)
+    // Home: the selected folder card's outline, as in the approved Home frames.
+    val FolderHighlight = Color(0xFF14906A)
 
     // Row separator, matching the iOS system separator tone in the Settings sample.
     val Separator = Color(0xFFC6C6C8)
