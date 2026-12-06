@@ -387,6 +387,90 @@ class HomeViewModelTest {
         assertEquals(null, (model.uiState.value as HomeUiState.Loaded).selectedFolderName)
     }
 
+    // Fix Plan Decision 5: tapping the selected folder keeps it selected.
+    @Test
+    fun selectingTheSelectedFolderKeepsItSelected() {
+        val model = loadedModel(listOf(FolderPreview("work", "Work", 1)), notes = twoNotes())
+
+        model.selectFolder("work")
+        model.selectFolder("work")
+
+        val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals("work", state.selectedFolderId)
+        assertEquals(listOf("Filed"), state.notes.map { it.title })
+    }
+
+    // Fix Plan Decision 1: the All Notes card keeps the total while a folder is selected.
+    @Test
+    fun allNotesCountStaysTheTotalWhileAFolderIsSelected() {
+        val model = loadedModel(listOf(FolderPreview("work", "Work", 1)), notes = twoNotes())
+
+        model.selectFolder("work")
+
+        val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals(1, state.notes.size)
+        assertEquals(2, state.allNotesCount)
+    }
+
+    // Fix Plan Decision 5: a new load resets the selection to All Notes.
+    @Test
+    fun retryAfterAFailedLoadSelectsAllNotes() {
+        var attempt = 0
+        previews.next = {
+            attempt += 1
+            if (attempt == 1) HomePreviewResult.Failed else HomePreviewResult.Loaded(workPreview())
+        }
+        val model = HomeViewModel(sessions, previews)
+        sessions.signedIn(1L)
+        model.retry()
+        model.selectFolder("work")
+        assertEquals("work", (model.uiState.value as HomeUiState.Loaded).selectedFolderId)
+
+        sessions.signedIn(2L)
+
+        val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals(null, state.selectedFolderId)
+        assertEquals(2, state.notes.size)
+    }
+
+    @Test
+    fun aNewSessionSelectsAllNotes() {
+        val model = loadedModel(listOf(FolderPreview("work", "Work", 1)), notes = twoNotes())
+        model.selectFolder("work")
+
+        sessions.signedOut()
+        sessions.signedIn(2L)
+
+        val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals(null, state.selectedFolderId)
+        assertEquals(2, state.notes.size)
+    }
+
+    // A selection before the load finishes, or of a folder that is not on Home, changes nothing.
+    @Test
+    fun selectingBeforeTheLoadOrAnUnknownFolderIsIgnored() {
+        val gate = CompletableDeferred<HomePreviewResult>()
+        previews.next = { gate.await() }
+        val model = HomeViewModel(sessions, previews)
+        sessions.signedIn(1L)
+
+        model.selectFolder("work")
+        assertEquals(HomeUiState.Loading, model.uiState.value)
+        gate.complete(HomePreviewResult.Loaded(workPreview()))
+        model.selectFolder("not-on-home")
+
+        val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals(null, state.selectedFolderId)
+        assertEquals(2, state.notes.size)
+    }
+
+    private fun twoNotes() = listOf(
+        NoteTitle("filed", "Filed", "in work", setOf("work")),
+        NoteTitle("loose", "Loose", "nowhere")
+    )
+
+    private fun workPreview() = HomePreview(listOf(FolderPreview("work", "Work", 1)), twoNotes())
+
     private fun loadedModel(folders: List<FolderPreview>, notes: List<NoteTitle> = emptyList()): HomeViewModel {
         previews.next = {
             HomePreviewResult.Loaded(HomePreview(folders, notes))

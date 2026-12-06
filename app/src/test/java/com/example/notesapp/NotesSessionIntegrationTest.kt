@@ -264,7 +264,7 @@ class NotesSessionIntegrationTest {
     // fix-home-folder-filter TC-06 (ARCH; home-tab FR-002 / AC-002): each note keeps its folder ancestors, so a folder
     // filter lists exactly the notes its count reports.
     @Test
-    fun testHomePreviewAssignsNotesToTheirFolderAncestors() {
+    fun homePreviewAssignsNotesToTheirFolderAncestors() {
         val scenario = sharedScenario("home-preview-items.json")
         val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
         val authorization = "fixture-home-preview-access"
