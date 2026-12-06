@@ -412,7 +412,7 @@ class HomeViewModelTest {
         assertEquals(2, state.allNotesCount)
     }
 
-    // Fix Plan Decision 5: a new load resets the selection to All Notes.
+    // Fix Plan Decision 5: a retry after a failed load is a new load, so Home starts on All Notes with every note.
     @Test
     fun retryAfterAFailedLoadSelectsAllNotes() {
         var attempt = 0
@@ -422,15 +422,15 @@ class HomeViewModelTest {
         }
         val model = HomeViewModel(sessions, previews)
         sessions.signedIn(1L)
-        model.retry()
-        model.selectFolder("work")
-        assertEquals("work", (model.uiState.value as HomeUiState.Loaded).selectedFolderId)
+        assertEquals(HomeUiState.Error, model.uiState.value)
 
-        sessions.signedIn(2L)
+        model.retry()
 
         val state = model.uiState.value as HomeUiState.Loaded
+        assertEquals(2, previews.calls.size)
         assertEquals(null, state.selectedFolderId)
-        assertEquals(2, state.notes.size)
+        assertEquals(listOf("Filed", "Loose"), state.notes.map { it.title })
+        assertEquals(2, state.allNotesCount)
     }
 
     @Test
