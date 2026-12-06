@@ -31,13 +31,13 @@ import com.example.notesapp.ui.tabs.viewmodel.AppTab
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import com.example.notesapp.withRobolectricComposeHost
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 private const val BORDER_EVIDENCE = "../../.scratch/2026-12-06-home-selected-folder-border-title/evidence/android/ui"
 private val REVIEW_ACCOUNT = AccountUi("Alex Morgan", "alex.morgan@example.com", SignOutUiStatus.IDLE)

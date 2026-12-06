@@ -137,7 +137,9 @@ class HomeViewModelTest {
             .filter { it.getString("type") == "note" && it.isNull("deletedAt") }
             .distinctBy { it.getString("id") }
             .map { item -> NoteTitle(item.getString("id"), item.getString("name"), item.getString("content")) }
-        val folders = scenario.getJSONObject("expected").getJSONObject("domain").getJSONArray("folders").toFolderPreviews()
+        val folders = scenario.getJSONObject(
+            "expected"
+        ).getJSONObject("domain").getJSONArray("folders").toFolderPreviews()
         val model = loadedModel(folders, notes)
         val state = model.uiState.value as HomeUiState.Loaded
         compose.setContent { HomeScreen(PaddingValues(), state) }
@@ -165,13 +167,16 @@ class HomeViewModelTest {
         var attempt = 0
         previews.next = {
             attempt += 1
-            if (attempt == 1) HomePreviewResult.Failed
-            else HomePreviewResult.Loaded(
-                HomePreview(
-                    listOf(FolderPreview("folder-1", "Work", 1)),
-                    listOf(NoteTitle("note-1", "Groceries", "Milk, eggs, bread"))
+            if (attempt == 1) {
+                HomePreviewResult.Failed
+            } else {
+                HomePreviewResult.Loaded(
+                    HomePreview(
+                        listOf(FolderPreview("folder-1", "Work", 1)),
+                        listOf(NoteTitle("note-1", "Groceries", "Milk, eggs, bread"))
+                    )
                 )
-            )
+            }
         }
         val model = HomeViewModel(sessions, previews)
         sessions.signedIn(1L)
@@ -193,16 +198,23 @@ class HomeViewModelTest {
         val oldResult = CompletableDeferred<HomePreviewResult>()
         val newResult = CompletableDeferred<HomePreviewResult>()
         previews.next = { generation ->
-            if (generation == 1L) kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { oldResult.await() }
-            else newResult.await()
+            if (generation == 1L) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { oldResult.await() }
+            } else {
+                newResult.await()
+            }
         }
         val model = HomeViewModel(sessions, previews)
         sessions.signedIn(1L)
         sessions.signedIn(2L)
         assertEquals(HomeUiState.Loading, model.uiState.value)
-        oldResult.complete(HomePreviewResult.Loaded(HomePreview(emptyList(), listOf(NoteTitle("old", "Old account", "old body")))))
+        oldResult.complete(
+            HomePreviewResult.Loaded(HomePreview(emptyList(), listOf(NoteTitle("old", "Old account", "old body"))))
+        )
         assertEquals(HomeUiState.Loading, model.uiState.value)
-        newResult.complete(HomePreviewResult.Loaded(HomePreview(emptyList(), listOf(NoteTitle("new", "Second account", "new body")))))
+        newResult.complete(
+            HomePreviewResult.Loaded(HomePreview(emptyList(), listOf(NoteTitle("new", "Second account", "new body"))))
+        )
 
         val loaded = model.uiState.value as HomeUiState.Loaded
 

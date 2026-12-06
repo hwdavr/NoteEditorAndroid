@@ -36,6 +36,7 @@ import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.rules.ExternalResource
+import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import retrofit2.Retrofit
@@ -168,12 +169,15 @@ class NotesFixture private constructor(
                 val api = fixture.getJSONArray("apiMocks").getJSONObject(0)
                 val authorization = Auth0Scenarios.load("auth0-token-grants.json")
                     .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
-                JSONObject().put("notes", JSONArray().put(
-                    JSONObject()
-                        .put("authorization", authorization)
-                        .put("status", api.getInt("status"))
-                        .put("body", api.getJSONArray("response"))
-                )).put("renewal", JSONObject.NULL)
+                JSONObject().put(
+                    "notes",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("authorization", authorization)
+                            .put("status", api.getInt("status"))
+                            .put("body", api.getJSONArray("response"))
+                    )
+                ).put("renewal", JSONObject.NULL)
             } else {
                 throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
             }
@@ -262,6 +266,16 @@ class NotesFixtureRule : ExternalResource() {
     fun servedCount(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.servedCount()
 }
 
+// For classes that mix tests with and without Notes data: only a test annotated with @NotesScenario gets a fixture.
+class OptionalNotesFixtureRule : TestRule {
+    override fun apply(base: Statement, description: Description): Statement =
+        if (description.getAnnotation(NotesScenario::class.java) == null) {
+            base
+        } else {
+            NotesFixtureRule().apply(base, description)
+        }
+}
+
 // Scripted refresh grant for the instrumented session: the response comes from the active case's renewal key.
 @Singleton
 class FixtureAuth0TokenRenewer @Inject constructor() : Auth0TokenRenewer {
@@ -272,14 +286,15 @@ class FixtureAuth0TokenRenewer @Inject constructor() : Auth0TokenRenewer {
     }
 }
 
-// Routes the shipping NotesService to the loopback fixture when a test declares one; otherwise the shipping
-// createNotesService path runs unchanged, so US-1 tests without a fixture keep their production configuration.
+// Routes the shipping NotesService to the loopback fixture when a test declares one. Without a fixture the host is
+// blank on every machine, so the shipping createNotesService path fails the request loudly and no test reaches the
+// Notes service named in local configuration.
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [NotesConfigModule::class])
 object FixtureNotesConfigModule {
     @Provides
     @Singleton
-    fun provideNotesApiConfig(): NotesApiConfig = NotesApiConfig(host = BuildConfig.NOTES_API_HOST)
+    fun provideNotesApiConfig(): NotesApiConfig = NotesApiConfig(host = "")
 
     @Provides
     @Singleton

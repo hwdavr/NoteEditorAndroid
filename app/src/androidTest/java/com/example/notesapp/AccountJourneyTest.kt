@@ -63,6 +63,9 @@ class AccountJourneyTest {
     val initialAccount = InitialAccountRule(hiltRule)
 
     @get:Rule(order = 2)
+    val notes = OptionalNotesFixtureRule()
+
+    @get:Rule(order = 3)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Inject
@@ -251,7 +254,7 @@ class AccountJourneyTest {
         awaitTabs()
         compose.onNodeWithTag(ONBOARDING).assertDoesNotExist()
         compose.onNodeWithTag(HOME_TAB).assertIsSelected()
-        compose.onNodeWithTag("sample_home_title").assertIsDisplayed()
+        compose.onNodeWithTag("sample_home_content").assertIsDisplayed()
     }
 
     @Test
@@ -384,9 +387,11 @@ class AccountJourneyTest {
 
     @Test
     @InitialAccount("authorizationCodeGrant")
+    @NotesScenario("home-preview-items")
     fun testAppTabsRemoveIllustrativeHomeNotes() {
-        awaitTabs()
-        compose.onNodeWithTag("sample_home_title").assertTextEquals(string(R.string.home_signed_in_title))
+        compose.waitUntilAtLeastOneExists(hasTestTag("home_notes_heading"), WAIT_MILLIS)
+        compose.onNodeWithTag("home_notes_heading").assertTextEquals(string(R.string.home_signed_in_title))
+        compose.onNodeWithText("Direct").assertIsDisplayed()
         compose.onNodeWithTag("sample_home_note").assertDoesNotExist()
     }
 

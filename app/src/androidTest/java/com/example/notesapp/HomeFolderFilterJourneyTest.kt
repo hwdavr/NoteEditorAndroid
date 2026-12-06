@@ -51,7 +51,10 @@ class HomeFolderFilterJourneyTest {
         compose.onNodeWithTag(ALL_NOTES_CARD).assertExists()
         val allNotesLeft = compose.onNodeWithTag(ALL_NOTES_CARD).fetchSemanticsNode().boundsInRoot.left
         val firstFolderLeft = compose.onAllNodesWithTag(FOLDER_CARD).fetchSemanticsNodes().first().boundsInRoot.left
-        assertTrue("All Notes must be the first folder card: all=$allNotesLeft first=$firstFolderLeft", allNotesLeft < firstFolderLeft)
+        assertTrue(
+            "All Notes must be the first folder card: all=$allNotesLeft first=$firstFolderLeft",
+            allNotesLeft < firstFolderLeft
+        )
     }
 
     @Test

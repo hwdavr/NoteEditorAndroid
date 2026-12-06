@@ -95,8 +95,12 @@ fun MainTabsScreen(
                     ).height(
                         if (selected == AppTab.FOLDERS) 50.dp else 54.dp
                     ).background(
-                        if (active && tab == AppTab.HOME) AppColors.Primary else if (active) AppColors.Accent else AppColors.Background,
-                        RoundedCornerShape(30.dp)
+                        color = when {
+                            !active -> AppColors.Background
+                            tab == AppTab.HOME -> AppColors.Primary
+                            else -> AppColors.Accent
+                        },
+                        shape = RoundedCornerShape(30.dp)
                     ).selectable(selected = active, role = Role.Tab, onClick = {
                         model.selectTab(tab)
                     }).testTag(
