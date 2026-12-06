@@ -335,7 +335,22 @@ class QUICK_CHANGE:
     CONTRACT_CODE = re.compile(r"@Entity\b|@Dao\b|@Database\b|\bMigration\(|retrofit2\.http|\bNavHost\(")
     SCOPE = "src/main Kotlin{extra}, src/test"
     EXTRA_LABELS = {"behavior": ", strings.xml", "screen": ", strings.xml",
-                    "appearance": ", strings.xml, drawables, fonts"}
+                    "appearance": ", strings.xml, drawables, fonts",
+                    "config": ", build.gradle.kts versions, gradle.properties, gradle-wrapper.properties"}
+    # config kind: dependency/plugin version bumps and changes to existing values only. Each changed line must
+    # match one pattern of its file; the gate requires the same `key`s (coordinates, plugin ids, property
+    # names) before and after, so a new dependency, plugin, or property is out of scope.
+    _DEPENDENCY_LINE = re.compile(
+        r'^\s*(?:implementation|api|ksp|kapt|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|'
+        r'debugImplementation|kspTest|kspAndroidTest|coreLibraryDesugaring)\(\s*(?:platform\()?'
+        r'"(?P<key>[^":]+:[^":]+):[^"]+"\)?\s*\)\s*$')
+    _PLUGIN_LINE = re.compile(r'^\s*id\("(?P<key>[^"]+)"\)\s+version\s+"[^"]+"(?:\s+apply\s+false)?\s*$')
+    _APP_VERSION_LINE = re.compile(r'^\s*(?P<key>versionCode|versionName)\s*=\s*\S+\s*$')
+    _PROPERTY_LINE = re.compile(r'^(?P<key>[\w.\-]+)\s*=.*$')
+    CONFIG_FILES = [
+        (re.compile(r"^(?:app/)?build\.gradle\.kts$"), [_DEPENDENCY_LINE, _PLUGIN_LINE, _APP_VERSION_LINE]),
+        (re.compile(r"^gradle\.properties$|^gradle/wrapper/gradle-wrapper\.properties$"), [_PROPERTY_LINE]),
+    ]
     # screen kind (a low-risk new screen): an existing NavHost may gain one destination; the change may not
     # add a host, change the start destination, or add a deep link (counted against the base); root/auth routing stays out.
     SCREEN_NAV_CODE = re.compile(r"\bNavHost\(")
