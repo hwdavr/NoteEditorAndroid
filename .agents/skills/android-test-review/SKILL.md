@@ -13,8 +13,8 @@ An adversarial pass covering requirement-to-test traceability, test quality, sha
 
 Identify the active workflow first. The test-review report is an **output**, never an input.
 
-- **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
-- **Single-change review** (bug fix, API update): approved `intent.md`, `specs/` deltas, `implementation-plan.md`, `test-plan.md`, `summary.md`, testing-stage evidence.
+- **Fast or standard change**: `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
+- **Bug-fix review**: approved `implementation-plan.md` (Root Cause & Reproduction, `## Verification`), `summary.md` (`## Tests`, `## UI State Verification`, `## Test Evidence`; a legacy workspace: `test-plan.md`), testing-stage evidence.
 - **Harness evaluation**: approved `intent.md`, `specs/` deltas, `implementation-plan.md` (the slice's Acceptance Coverage rows), the slice's `## Slice <ID>` summary section (Tests, Test Evidence), and `evidence/stage-receipts.jsonl` (legacy: `test-plan.md` and `feature_list.json`).
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
@@ -62,7 +62,7 @@ Fast/standard: `check-quick-change.sh --platform android` proves every delta `AC
 
 ### B2. Build complete requirement-to-test traceability
 
-List every functional requirement, acceptance criterion, and documented edge case from the approved `intent.md` and `specs/` deltas and the plan's Acceptance Coverage or `test-plan.md` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
+List every functional requirement, acceptance criterion, and documented edge case from the approved `intent.md` and `specs/` deltas and the plan's Acceptance Coverage or a bug fix's `## Verification` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
 
 | Source ID | Required behavior | Test file + method | Production trigger exercised | Observable assertion | Evidence status | Result |
 |---|---|---|---|---|---|---|
@@ -85,7 +85,7 @@ From each FR/AC text (`WHEN`, `THEN`, `SHALL`, conditions, limits, failures), de
 success, each error, each boundary or limit, empty input, and each state branch the text implies.
 Add a row tagged `derived` per outcome; one without an exercising test is `REVISION REQUIRED`. Do not
 invent requirements: report a missing one as a specification gap. This is the edge-case review for
-fast and standard changes, which have no `test-plan.md`.
+fast and standard changes and bug fixes, whose plans name no test cases.
 
 ### B3. Review test quality and boundaries
 

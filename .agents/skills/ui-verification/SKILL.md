@@ -28,7 +28,7 @@ Never record, commit, or compare a screenshot golden (`recordRoborazziDebug`,
 ## Load
 
 - `docs/product/design_system.md` (tokens, components, Component Registry).
-- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the visual slice's `summary.md` `### UI State Verification` (single-change plan: `test-plan.md`),
+- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the visual slice's `summary.md` `### UI State Verification` (bug fix: `summary.md` `## UI State Verification`; fast and standard: `intent.md` `### UI State Verification`),
   and `implementation-plan.md` → UI State Stages.
 - rule `RUNTIME-EVIDENCE`; Compose, localization, navigation, and security
   rules only when Required, excepted, or diff-triggered.

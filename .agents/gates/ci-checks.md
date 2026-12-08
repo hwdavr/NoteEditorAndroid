@@ -137,7 +137,7 @@ when an earlier checker fails, and fails on an untouched source violation.
 bash harness/scripts/tests/rule-applicability-contract-test.sh
 ```
 **Must pass.** Ensures `implementation-plan.md` carries all ten rule decisions, every Required row
-has a planned verification (`### Rule Verification` or `test-plan.md`), and the stage gate rejects incomplete matrices.
+has a planned verification (`### Rule Verification`, or a bug fix's "Planned work and evidence" cell), and the stage gate rejects incomplete matrices.
 
 ### 9a. Separate UX Design Stage Contract
 ```bash
@@ -154,7 +154,7 @@ bash harness/scripts/tests/spec-plan-consistency-contract-test.sh
 ```
 **Must pass.** Every lane works in one `.scratch/<YYYY-MM-DD>-<feature-id>/` workspace; the analyze
 gate keeps the approved `intent.md` and `specs/` deltas, `implementation-plan.md` (Slices, Verification
-Strategy), and `tasks.md` consistent (single-change plan: `test-plan.md`).
+Strategy), and `tasks.md` consistent (bug fix: Root Cause & Reproduction and `## Verification`).
 
 ### 10. Acceptance-Test Traceability Contract
 bash harness/scripts/check-acceptance-test-traceability.sh --platform android "$FEATURE_DIR" --evaluate

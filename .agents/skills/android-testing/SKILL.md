@@ -33,8 +33,8 @@ Feature and enhancement workflows implement approved behavior before invoking th
 - rule `SEC` when the test covers a security boundary; use its
   required real-runtime boundary evidence and fail loudly when the runtime is unavailable
 
-**Single-change plan (`api-contract-update`)**:
-- Sliced lane: the plan's Verification Strategy (approved layers per AC) and the slice's `### Tests` in `summary.md`, which this stage writes; single-change plan: `$FEATURE_DIR/test-plan.md` — test cases, layers, and coverage targets approved by the user
+**Plan**:
+- Sliced lane: the plan's Verification Strategy (approved layers per AC) and the slice's `### Tests` in `summary.md`, which this stage writes; bug fix: the Fix Plan's `## Verification` in `$FEATURE_DIR/implementation-plan.md` (what to prove, approved), with the tests written in `summary.md` `## Tests`, which this stage writes
 
 **Sliced lane** (`sliced-lane-generator`):
 - From the common harness root, run `bash harness/scripts/print-context-index.sh --platform android --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"`.
@@ -45,7 +45,7 @@ Feature and enhancement workflows implement approved behavior before invoking th
 ## Execute
 
 ### 1. Analyze runtime and test scope
-Single-change plan: the approved `$FEATURE_DIR/test-plan.md` flat `## Acceptance Test Cases` table. Sliced lane: write the slice's `### Tests` table in its `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)) — one primary test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with the real test file, method, and exact command — then implement it; a legacy workspace uses its `test-plan.md` rows and `feature_list.json` entry. When a journey is required (Journey required Yes in the plan's `## Slices`, written as the slice's `### Production Journey`; or `## Production Journey Boundary` in a single-change plan), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
+Bug fix: write `summary.md` `## Tests` (reproduction test first) for what the plan's `## Verification` names, then implement it. Sliced lane: write the slice's `### Tests` table in its `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)) — one primary test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with the real test file, method, and exact command — then implement it; a legacy workspace uses its `test-plan.md` rows and `feature_list.json` entry. When a journey is required (Journey required Yes in the plan's `## Slices`, written as the slice's `### Production Journey`; or a bug fix's `summary.md` `## Production Journey Boundary`), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
 
 First determine whether any affected behavior requires instrumented evidence: Compose interaction,
 navigation, lifecycle, Android SDK or platform behavior, permissions, device capabilities, or an
