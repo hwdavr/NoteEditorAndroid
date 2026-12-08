@@ -25,6 +25,7 @@ import retrofit2.HttpException
 
 private const val TAG = "NotesApp/NoteTitles"
 private const val HTTP_UNAUTHORIZED = 401
+private const val FULL_ACCESS_ROLE = "full_access"
 
 // Each load sends at most two requests: the original and one replay after a successful renewal of the same session.
 @Singleton
@@ -135,10 +136,12 @@ class DefaultNoteTitleRepository @Inject constructor(
         val id = item.id?.trim().orEmpty()
         if (id.isEmpty()) return null
         return NoteTitle(
-            id,
-            item.name?.trim()?.takeIf { it.isNotEmpty() },
-            HomePreviewContentMapper.toPreviewText(item.content),
-            folderIds
+            id = id,
+            title = item.name?.trim()?.takeIf { it.isNotEmpty() },
+            body = HomePreviewContentMapper.toPreviewText(item.content),
+            folderIds = folderIds,
+            version = item.version,
+            editable = item.accessRole == FULL_ACCESS_ROLE
         )
     }
 

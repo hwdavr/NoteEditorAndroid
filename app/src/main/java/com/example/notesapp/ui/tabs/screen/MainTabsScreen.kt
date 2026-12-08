@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.notes.viewmodel.HomeNoteActionUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.tabs.viewmodel.AppTab
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
@@ -41,6 +42,11 @@ fun MainTabsScreen(
     homeState: HomeUiState = HomeUiState.Idle,
     onRetryHome: () -> Unit = {},
     onSelectHomeFolder: (String?) -> Unit = {},
+    homeNoteAction: HomeNoteActionUi = HomeNoteActionUi.None,
+    onOpenHomeNoteOptions: (String) -> Unit = {},
+    onDismissHomeNoteOptions: () -> Unit = {},
+    onArchiveHomeNote: () -> Unit = {},
+    onDismissHomeArchiveFailed: () -> Unit = {},
     model: TabSelectionViewModel = viewModel()
 ) {
     val selected by model.selectedTab.collectAsState()
@@ -54,6 +60,11 @@ fun MainTabsScreen(
                     homeState,
                     onRetryHome,
                     onSelectFolder = onSelectHomeFolder,
+                    noteAction = homeNoteAction,
+                    onOpenNoteOptions = onOpenHomeNoteOptions,
+                    onDismissNoteOptions = onDismissHomeNoteOptions,
+                    onArchiveNote = onArchiveHomeNote,
+                    onDismissArchiveFailed = onDismissHomeArchiveFailed,
                     modifier = Modifier.fillMaxSize().testTag("sample_home_content")
                 )
                 AppTab.FOLDERS -> FoldersScreen(

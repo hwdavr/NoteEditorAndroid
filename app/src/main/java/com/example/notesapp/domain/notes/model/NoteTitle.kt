@@ -5,7 +5,11 @@ data class NoteTitle(
     val id: String,
     val title: String?,
     val body: String? = null,
-    val folderIds: Set<String> = emptySet()
+    val folderIds: Set<String> = emptySet(),
+    // Item version this device last synced; Archive sends it. Null when the server did not return one.
+    val version: Long? = null,
+    // Only full-access notes are editable; any other or missing role is read-only (fail closed).
+    val editable: Boolean = false
 )
 
 sealed interface NoteTitleResult {

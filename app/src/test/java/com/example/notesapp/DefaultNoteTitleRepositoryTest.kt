@@ -1,5 +1,7 @@
 package com.example.notesapp
 
+import com.example.notesapp.data.notes.remote.DeleteItemRequestDto
+import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
@@ -52,6 +54,12 @@ class DefaultNoteTitleRepositoryTest {
     private class ScriptedService(private vararg val outcomes: Any) : NotesService {
         var calls = 0
         val tokens = mutableListOf<String>()
+
+        override suspend fun archiveItem(
+            authorization: String,
+            itemId: String,
+            request: DeleteItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
 
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
             tokens.add(authorization)
@@ -110,6 +118,12 @@ class DefaultNoteTitleRepositoryTest {
     fun testSessionChangeWhileRequestRunsDiscardsTheResult() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun archiveItem(
+                authorization: String,
+                itemId: String,
+                request: DeleteItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
+
             override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
                 session.access = null
                 return listOf(NoteItemDto("note_1", "Late"))
@@ -255,6 +269,12 @@ class DefaultNoteTitleRepositoryTest {
     fun testLoadPreviewDiscardsResponseWhenSessionEndsDuringRequest() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun archiveItem(
+                authorization: String,
+                itemId: String,
+                request: DeleteItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
+
             override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
                 session.access = null
                 return listOf(NoteItemDto("note-1", "Late", "note"))
