@@ -31,13 +31,13 @@ import com.example.notesapp.ui.tabs.viewmodel.AppTab
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import com.example.notesapp.withRobolectricComposeHost
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 private val REVIEW_ACCOUNT = AccountUi("Alex Morgan", "alex.morgan@example.com", SignOutUiStatus.IDLE)
 private const val FEATURE_EVIDENCE = "../../.scratch/2026-12-04-home-recent-previews/evidence/ui"
@@ -92,7 +92,11 @@ class AppTabsReviewCaptureTest {
             FolderPreview("personal", "Personal", 0)
         )
         val notes = listOf(
-            HomeNoteUi("project-synthesis", "Project synthesis", "Review the project plan and identify the next steps."),
+            HomeNoteUi(
+                "project-synthesis",
+                "Project synthesis",
+                "Review the project plan and identify the next steps."
+            ),
             HomeNoteUi("reading-list", "Reading list", "Form follows function, but thoughtful details make it useful."),
             HomeNoteUi("shopping-list", "Shopping list", "Milk, bread and fresh fruit."),
             HomeNoteUi("untitled-note", "Untitled note", "Kyoto architecture and museums to visit.")
@@ -125,7 +129,11 @@ class AppTabsReviewCaptureTest {
         HomeUiState.Loaded(
             listOf(
                 HomeNoteUi("project-synthesis", "Empty body", ""),
-                HomeNoteUi("reading-list", "Reading list", "Form follows function, but thoughtful details make it useful."),
+                HomeNoteUi(
+                    "reading-list",
+                    "Reading list",
+                    "Form follows function, but thoughtful details make it useful."
+                ),
                 HomeNoteUi("shopping-list", "Shopping list", "Milk, bread and fresh fruit."),
                 HomeNoteUi("untitled-note", "Untitled note", "Kyoto architecture and museums to visit.")
             ),

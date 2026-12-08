@@ -7,8 +7,11 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Header
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 private const val TAG = "NotesApp/NotesService"
@@ -29,8 +32,16 @@ data class NoteItemDto(
     val parentId: String? = null,
     val content: String? = null,
     val updatedAt: String? = null,
-    val deletedAt: String? = null
+    val deletedAt: String? = null,
+    val accessRole: String? = null,
+    val version: Long? = null
 )
+
+// Body of DELETE /v1/items/{itemID}: the device and the item version this device last synced.
+data class DeleteItemRequestDto(val deviceId: String, val lastSyncedVersion: Long)
+
+// Answer to the item removal. Archive is applied only when status is "merged"; "conflict" leaves the item unchanged.
+data class MutationResultDto(val status: String?, val item: NoteItemDto?)
 
 // GET /v1/items from sharedContracts/openapi.yaml, authorized with the caller's bearer token.
 interface NotesService {
@@ -39,6 +50,14 @@ interface NotesService {
         @Header("Authorization") authorization: String,
         @Query("type") type: String? = null
     ): List<NoteItemDto>
+
+    // Archive is the server's item removal: it sets deletedAt on the item and its descendants.
+    @HTTP(method = "DELETE", path = "v1/items/{itemID}", hasBody = true)
+    suspend fun archiveItem(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: DeleteItemRequestDto
+    ): MutationResultDto
 }
 
 // Validated when the service is first needed, so a missing or malformed host fails loudly at the request.

@@ -3,6 +3,7 @@ package com.example.notesapp
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -10,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
@@ -57,7 +57,10 @@ class HomePreviewBoundaryTest {
 
         // All Notes leads the strip and shares the count tag, so folder card i pairs with count node i + 1.
         val counts = compose.onAllNodesWithTag("home_folder_note_count", useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue("Expected All Notes plus four rendered note counts, found ${counts.size}", counts.size == cardCount + 1)
+        assertTrue(
+            "Expected All Notes plus four rendered note counts, found ${counts.size}",
+            counts.size == cardCount + 1
+        )
         (0 until cardCount).forEach { index ->
             val cardBounds = compose.onAllNodesWithTag("home_folder_card").get(index).performScrollTo()
                 .fetchSemanticsNode().boundsInRoot

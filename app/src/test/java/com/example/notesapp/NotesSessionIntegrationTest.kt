@@ -264,7 +264,7 @@ class NotesSessionIntegrationTest {
     // fix-home-folder-filter TC-06 (ARCH; home-tab FR-002 / AC-002): each note keeps its folder ancestors, so a folder
     // filter lists exactly the notes its count reports.
     @Test
-    fun testHomePreviewAssignsNotesToTheirFolderAncestors() {
+    fun homePreviewAssignsNotesToTheirFolderAncestors() {
         val scenario = sharedScenario("home-preview-items.json")
         val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
         val authorization = "fixture-home-preview-access"
@@ -287,7 +287,10 @@ class NotesSessionIntegrationTest {
         val membership = preview.notes.associate { it.title to it.folderIds }
         assertEquals(setOf("root"), membership["Direct"])
         assertEquals(setOf("nested", "root"), membership["Nested"])
-        assertEquals(mapOf("root" to 2, "nested" to 1, "empty" to 0), preview.folders.associate { it.id to it.noteCount })
+        assertEquals(
+            mapOf("root" to 2, "nested" to 1, "empty" to 0),
+            preview.folders.associate { it.id to it.noteCount }
+        )
     }
 
     @Test
@@ -295,17 +298,35 @@ class NotesSessionIntegrationTest {
         val scenario = sharedScenario("home-preview-items.json")
         val apiMock = scenario.getJSONArray("apiMocks").getJSONObject(0)
         val items = JSONArray(apiMock.getJSONArray("response").toString())
-        val folderTemplate = (0 until items.length()).map(items::getJSONObject).first { it.getString("type") == "folder" }
+        val folderTemplate = (0 until items.length()).map(
+            items::getJSONObject
+        ).first { it.getString("type") == "folder" }
         val noteTemplate = (0 until items.length()).map(items::getJSONObject).first { it.getString("type") == "note" }
         items.put(JSONObject(folderTemplate.toString()).put("id", "deep").put("parentId", "nested").put("name", "Deep"))
-        items.put(JSONObject(noteTemplate.toString()).put("id", "note-deep").put("parentId", "deep").put("name", "Deep note"))
-        items.put(JSONObject(folderTemplate.toString()).put("id", "cycle-a").put("parentId", "cycle-b").put("name", "Cycle A"))
-        items.put(JSONObject(folderTemplate.toString()).put("id", "cycle-b").put("parentId", "cycle-a").put("name", "Cycle B"))
-        items.put(JSONObject(noteTemplate.toString()).put("id", "cycle-note").put("parentId", "cycle-a").put("name", "Cycle note"))
+        items.put(
+            JSONObject(noteTemplate.toString()).put("id", "note-deep").put("parentId", "deep").put("name", "Deep note")
+        )
+        items.put(
+            JSONObject(folderTemplate.toString()).put("id", "cycle-a").put("parentId", "cycle-b").put("name", "Cycle A")
+        )
+        items.put(
+            JSONObject(folderTemplate.toString()).put("id", "cycle-b").put("parentId", "cycle-a").put("name", "Cycle B")
+        )
+        items.put(
+            JSONObject(
+                noteTemplate.toString()
+            ).put("id", "cycle-note").put("parentId", "cycle-a").put("name", "Cycle note")
+        )
         val authorization = "fixture-home-preview-recursion-access"
-        val case = JSONObject().put("notes", JSONArray().put(
-            JSONObject().put("authorization", authorization).put("status", apiMock.getInt("status")).put("body", items)
-        ))
+        val case = JSONObject().put(
+            "notes",
+            JSONArray().put(
+                JSONObject().put(
+                    "authorization",
+                    authorization
+                ).put("status", apiMock.getInt("status")).put("body", items)
+            )
+        )
         val loopback = NotesLoopback(case) {}
         servers.add(loopback)
         val access = AccessSnapshot(9L, authorization)
@@ -315,8 +336,10 @@ class NotesSessionIntegrationTest {
 
         assertTrue(result is HomePreviewResult.Loaded)
         val preview = (result as HomePreviewResult.Loaded).preview
-        assertEquals(mapOf("root" to 3, "nested" to 2, "deep" to 1, "cycle-a" to 1, "cycle-b" to 1, "empty" to 0),
-            preview.folders.associate { it.id to it.noteCount })
+        assertEquals(
+            mapOf("root" to 3, "nested" to 2, "deep" to 1, "cycle-a" to 1, "cycle-b" to 1, "empty" to 0),
+            preview.folders.associate { it.id to it.noteCount }
+        )
         assertEquals(listOf("note-1", "note-2", "note-deep", "cycle-note"), preview.notes.map { it.id })
         assertEquals(1, loopback.receipts.size)
         assertEquals("/v1/items", loopback.receipts.single().path)

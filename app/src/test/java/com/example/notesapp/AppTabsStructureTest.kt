@@ -7,18 +7,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.auth.viewmodel.SignOutUiStatus
-import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
@@ -90,7 +91,12 @@ class AppTabsStructureTest {
         )
     }
 
-    private fun checkHomeState(state: HomeUiState, requiredTag: String, visibleText: String? = null, bodies: Int? = null) {
+    private fun checkHomeState(
+        state: HomeUiState,
+        requiredTag: String,
+        visibleText: String? = null,
+        bodies: Int? = null
+    ) {
         val model = TabSelectionViewModel().apply { selectTab(AppTab.HOME) }
         compose.setContent {
             Scaffold(contentWindowInsets = WindowInsets(top = 62.dp)) { inset ->
@@ -106,7 +112,10 @@ class AppTabsStructureTest {
         }
         val content = compose.onNodeWithTag(requiredTag).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
         assertTrue("Required Home state content has empty bounds: $content", content.width > 0f && content.height > 0f)
-        assertTrue("Home state content is outside the 390×844 viewport: $content", content.left >= 0f && content.right <= 390f && content.top >= 0f && content.bottom <= 844f)
+        assertTrue(
+            "Home state content is outside the 390×844 viewport: $content",
+            content.left >= 0f && content.right <= 390f && content.top >= 0f && content.bottom <= 844f
+        )
         if (visibleText != null) compose.onNodeWithText(visibleText).assertIsDisplayed()
         if (bodies != null) compose.onAllNodesWithTag("notes_body_excerpt").assertCountEquals(bodies)
         if (requiredTag == "notes_title_list") assertNoteCardBounds()
@@ -125,10 +134,22 @@ class AppTabsStructureTest {
         )
         assertTrue("Expected four rendered note cards; found ${actual.size}", actual.size == expected.size)
         actual.zip(expected).forEachIndexed { index, (bounds, design) ->
-            assertTrue("Card $index left ${bounds.left} differs from ${design.left}", kotlin.math.abs(bounds.left - design.left) <= 4f)
-            assertTrue("Card $index top ${bounds.top} differs from ${design.top}", kotlin.math.abs(bounds.top - design.top) <= 4f)
-            assertTrue("Card $index width ${bounds.width} differs from ${design.width}", kotlin.math.abs(bounds.width - design.width) <= design.width * 0.05f)
-            assertTrue("Card $index height ${bounds.height} differs from ${design.height}", kotlin.math.abs(bounds.height - design.height) <= design.height * 0.05f)
+            assertTrue(
+                "Card $index left ${bounds.left} differs from ${design.left}",
+                kotlin.math.abs(bounds.left - design.left) <= 4f
+            )
+            assertTrue(
+                "Card $index top ${bounds.top} differs from ${design.top}",
+                kotlin.math.abs(bounds.top - design.top) <= 4f
+            )
+            assertTrue(
+                "Card $index width ${bounds.width} differs from ${design.width}",
+                kotlin.math.abs(bounds.width - design.width) <= design.width * 0.05f
+            )
+            assertTrue(
+                "Card $index height ${bounds.height} differs from ${design.height}",
+                kotlin.math.abs(bounds.height - design.height) <= design.height * 0.05f
+            )
         }
     }
 
@@ -148,28 +169,31 @@ class AppTabsStructureTest {
     }
 
     private fun assertApprovedHomeVisuals() {
-        val failures = mutableListOf<String>()
-        try {
-            compose.onNodeWithText("Notes").assertIsDisplayed()
-        } catch (failure: AssertionError) {
-            failures += "required Home section label 'Notes' is missing"
-        }
-        try {
-            compose.onNodeWithText("Search your notes...").assertIsDisplayed()
-        } catch (failure: AssertionError) {
-            failures += "required static Home search row is missing"
-        }
-        try {
-            compose.onNodeWithTag("home_floating_add").assertIsDisplayed()
-        } catch (failure: AssertionError) {
-            failures += "required static Home floating plus is missing"
-        }
+        val failures = listOfNotNull(
+            displayFailure(compose.onNodeWithText("Notes"), "required Home section label 'Notes' is missing"),
+            displayFailure(
+                compose.onNodeWithText("Search your notes..."),
+                "required static Home search row is missing"
+            ),
+            displayFailure(compose.onNodeWithTag("home_floating_add"), "required static Home floating plus is missing")
+        )
         assertTrue(failures.joinToString("; "), failures.isEmpty())
+    }
+
+    private fun displayFailure(node: SemanticsNodeInteraction, requirement: String): String? = try {
+        node.assertIsDisplayed()
+        null
+    } catch (failure: AssertionError) {
+        "$requirement (${failure.message})"
     }
 
     private fun populatedForContract(emptyBody: Boolean = false): HomeUiState.Loaded = HomeUiState.Loaded(
         notes = listOf(
-            HomeNoteUi("project-synthesis", if (emptyBody) "Empty body" else "Project synthesis", if (emptyBody) "" else "Review the project plan and identify the next steps."),
+            HomeNoteUi(
+                "project-synthesis",
+                if (emptyBody) "Empty body" else "Project synthesis",
+                if (emptyBody) "" else "Review the project plan and identify the next steps."
+            ),
             HomeNoteUi("reading-list", "Reading list", "Form follows function, but thoughtful details make it useful."),
             HomeNoteUi("shopping-list", "Shopping list", "Milk, bread and fresh fruit."),
             HomeNoteUi("untitled-note", "Untitled note", "Kyoto architecture and museums to visit.")
@@ -185,7 +209,12 @@ class AppTabsStructureTest {
     @Test fun loading() = checkHomeState(HomeUiState.Loading, "notes_load_progress", bodies = 0)
 
     @Test fun populated() {
-        checkHomeState(populatedForContract(), "notes_title_list", "Review the project plan and identify the next steps.", bodies = 4)
+        checkHomeState(
+            populatedForContract(),
+            "notes_title_list",
+            "Review the project plan and identify the next steps.",
+            bodies = 4
+        )
         assertApprovedHomeVisuals()
     }
 
@@ -245,7 +274,10 @@ class AppTabsStructureTest {
         compose.onNodeWithText("1.2K notes", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("1,234 notes", useUnmergedTree = true).assertExists()
         val cardHeight = compose.onNodeWithTag("home_folder_card").fetchSemanticsNode().boundsInWindow.height
-        assertTrue("Folder cards should match the approved 103 dp height: $cardHeight", kotlin.math.abs(cardHeight - 103f) <= 1f)
+        assertTrue(
+            "Folder cards should match the approved 103 dp height: $cardHeight",
+            kotlin.math.abs(cardHeight - 103f) <= 1f
+        )
     }
 
     @Test fun home() = check(

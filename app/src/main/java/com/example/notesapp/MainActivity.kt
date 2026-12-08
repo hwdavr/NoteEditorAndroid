@@ -41,12 +41,18 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
+    val homeNoteAction by home.noteAction.collectAsStateWithLifecycle()
     MainTabsScreen(
         account = account,
         onSignOut = onSignOut,
         homeState = homeState,
         onRetryHome = home::retry,
         onSelectHomeFolder = home::selectFolder,
+        homeNoteAction = homeNoteAction,
+        onOpenHomeNoteOptions = home::openNoteOptions,
+        onDismissHomeNoteOptions = home::dismissNoteOptions,
+        onArchiveHomeNote = home::archiveNote,
+        onDismissHomeArchiveFailed = home::dismissArchiveFailed,
         model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
     )
 }

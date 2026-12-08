@@ -240,7 +240,9 @@ class OnboardingStructureTest {
     fun testHomeLoadedTitles() {
         homeScreen(OnboardingReview.loadedTitles)
         compose.onNodeWithText(context.getString(com.example.notesapp.R.string.sample_recent)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.home_signed_in_title)).assertIsDisplayed()
+        compose.onNodeWithText(
+            context.getString(com.example.notesapp.R.string.home_signed_in_title)
+        ).assertIsDisplayed()
         compose.onNodeWithTag("notes_folder_preview").assertIsDisplayed()
         compose.onNodeWithTag("notes_title_list").assertIsDisplayed()
         val cards = compose.onAllNodesWithTag("notes_title_card").fetchSemanticsNodes().size

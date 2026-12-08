@@ -66,6 +66,7 @@
     <string name="onboarding_pending_status">Opening sign-in…</string>
     <string name="onboarding_error_message">Couldn\'t sign in. Try again.</string>
     <string name="home_signed_in_title">Notes</string>
+    <string name="home_notes_in_folder_heading">Notes in %1$s</string>
     <string name="home_loading_notes">Loading your previews&#8230;</string>
     <string name="home_empty_notes">No notes yet</string>
     <string name="home_load_error">Couldn\'t load your previews.</string>
@@ -73,6 +74,12 @@
     <string name="home_untitled_note">Untitled note</string>
     <string name="home_folder_work_count">15 notes</string>
     <string name="home_folder_travel_count">7 notes</string>
+    <string name="home_note_archive_label">Archive</string>
+    <string name="home_note_archive_in_progress">Archiving…</string>
+    <string name="home_note_options_subtitle">Note options</string>
+    <string name="home_note_archive_failed_title">Couldn\'t archive note</string>
+    <string name="home_note_archive_failed_message">Your note wasn\'t changed. Try again.</string>
+    <string name="home_note_archive_failed_ok">OK</string>
     <string name="settings_account_signed_in_status">Signed in</string>
     <string name="settings_sign_out_action">Sign out</string>
     <string name="settings_sign_out_progress">Signing out…</string>

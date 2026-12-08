@@ -4,7 +4,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -39,13 +41,15 @@ private const val FOLDERS_TAB = "sample_tab_folders"
 private const val SETTINGS_TAB = "sample_tab_settings"
 private const val SIGN_OUT = "settings_sign_out"
 private const val NOTE_CARD = "notes_title_card"
+private const val ALL_NOTES_CARD = "home_all_notes_card"
+private const val FOLDER_CARD = "home_folder_card"
 private const val LOAD_PROGRESS = "notes_load_progress"
 private const val LOAD_ERROR = "notes_load_error"
 private const val RETRY = "notes_retry"
 private const val EMPTY_MESSAGE = "notes_empty_message"
 private const val TITLE_LIST = "notes_title_list"
 private const val EXPIRED_TEXT = "Your session has expired. Please log in again."
-private const val LOAD_ERROR_TEXT = "Couldn't load notes."
+private const val LOAD_ERROR_TEXT = "Couldn't load your previews."
 private const val EMPTY_TEXT = "No notes yet"
 private const val UNTITLED_TEXT = "Untitled note"
 
@@ -298,7 +302,8 @@ class AuthenticatedHomeJourneyTest {
         compose.onNodeWithText("Direct body").assertIsDisplayed()
         compose.onNodeWithText("Nested body").assertIsDisplayed()
         compose.onNodeWithText("Projects").assertIsDisplayed()
-        compose.onNodeWithText("2 notes").assertIsDisplayed()
+        compose.onNodeWithTag(ALL_NOTES_CARD).assertTextContains("2 notes")
+        compose.onNode(hasTestTag(FOLDER_CARD) and hasText("Projects")).assertTextContains("2 notes")
         compose.onAllNodesWithTag(NOTE_CARD).assertCountEquals(2)
         assertEquals(1, notes.receivedRequests().size)
         val request = notes.receivedRequests().single()

@@ -30,6 +30,9 @@ class AppTabsJourneyTest {
     val initialAccount = InitialAccountRule(hiltRule)
 
     @get:Rule(order = 2)
+    val notes = OptionalNotesFixtureRule()
+
+    @get:Rule(order = 3)
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Inject
@@ -64,9 +67,10 @@ class AppTabsJourneyTest {
     }
 
     @Test
+    @NotesScenario("home-preview-items")
     fun sampleContentIsVisible() {
-        compose.waitUntilAtLeastOneExists(hasTestTag("sample_home_content"), 5_000L)
-        compose.onNodeWithTag("sample_home_title").assertIsDisplayed()
+        compose.waitUntilAtLeastOneExists(hasTestTag("home_notes_heading"), 5_000L)
+        compose.onNodeWithTag("home_notes_heading").assertIsDisplayed()
         compose.onNodeWithTag("sample_tab_folders").performClick()
         compose.onNodeWithTag("sample_folders_item").assertIsDisplayed()
         compose.onNodeWithTag("sample_tab_settings").performClick()
@@ -74,9 +78,10 @@ class AppTabsJourneyTest {
     }
 
     @Test
+    @NotesScenario("home-preview-items")
     fun secondaryContentIsNotInteractive() {
-        compose.waitUntilAtLeastOneExists(hasTestTag("sample_home_content"), 5_000L)
-        compose.onNodeWithTag("sample_home_title").assertHasNoClickAction()
+        compose.waitUntilAtLeastOneExists(hasTestTag("home_notes_heading"), 5_000L)
+        compose.onNodeWithTag("home_notes_heading").assertHasNoClickAction()
         compose.onNodeWithTag("sample_tab_folders").performClick()
         compose.onNodeWithTag("sample_folders_item").assertHasNoClickAction()
         compose.onNodeWithTag("sample_tab_settings").performClick()
