@@ -29,14 +29,14 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 
 **Single-change plan (`bug-fixing`, `api-contract-update`)**, all in `$FEATURE_DIR`:
 - `implementation-plan.md` — the approved plan: Rule Applicability, file list, UiState, UI State Stages and their reused registered components
-- The approved `specs/` deltas, `intent.md`, and `design.md` in `$FEATURE_DIR` — requirements, scenarios, Screen States, navigation
+- The approved `specs/` deltas and `intent.md` in `$FEATURE_DIR` — requirements, scenarios, stories, navigation
 - `UI_contract.md` — state behavior, controls, copy, fixtures, reused components, and Pen/reference mappings (if UI changes involved)
 - `design/` — `*.layout.json` (extracted from the design source: the sizes, gaps, paddings, text sizes, line heights and copy to implement) and the PNG exports (review aid only; view them, never measure them)
 
 **Sliced lane** (`sliced-lane-generator`):
 - From the common harness root, run `bash harness/scripts/print-context-index.sh --platform android --feature-dir "$FEATURE_DIR" --slice "$FEATURE_ID"` and use its hashes and source pointers.
-- Read only the selected story's `tasks.md` section, its mapped requirements in the `specs/` deltas, and its `### US-n` acceptance rows in `test-plan.md`. Read the selected `feature_list.json` entry for execution flags and verification IDs.
-- Work the slice's tasks in order (Prerequisites, Implementation, Tests, Final checks). When a task is finished, set `done: true` in the slice's `tasks` in `feature_list.json` and tick its checkbox in `tasks.md`; a slice cannot be `passing` while any of its tasks is not done.
+- Read only the selected story's `tasks.md` section, its mapped requirements in the `specs/` deltas, its row in the plan's `## Slices` table (UI, visual-verification, and journey flags), and its Acceptance Coverage rows in `implementation-plan.md`. A legacy workspace reads its `test-plan.md` rows and `feature_list.json` entry instead.
+- Work the slice's tasks in order. When a task is finished and its gates are green, tick its checkbox in `tasks.md` with the commit hash; a slice cannot be `passing` while any of its tasks is unchecked.
 - Read the summary only for execution-stage evidence, blockers, and decisions made after approval; never treat it as a second requirement source.
 
 ---
@@ -64,7 +64,7 @@ unaffected sections and their checklist rows; a skipped layer must be recorded a
 ### Layer 3 — UI Layer
 1. **ViewModel**: `StateFlow<UiState>` — one per screen. Handle all states: loading, success, empty, error, retry. Call use cases only (**never call repositories or data sources directly**). Emit one-off events via `Channel<Event>`. Add structured logs only when OBS is `Required`.
 2. **UI Models & Mappers**: Create UI models and Domain → UI mappers in Presentation layer when formatting is needed.
-3. **Composable Screen**: Split into stateless `Content` + stateful `Screen` wrapper. Read the state's `*.layout.json` and view its mockup before writing UI; take dimensions, gaps, paddings and text metrics from the layout, never from the PNG. All text via `stringResource()` (**no hardcoded strings**). Add `Modifier.testTag("stable_name")` to all interactive elements. Follow `docs/product/design_system.md` semantic tokens. If owning `requires_visual_verification: true`, implement capture per contract.
+3. **Composable Screen**: Split into stateless `Content` + stateful `Screen` wrapper. Read the state's `*.layout.json` and view its mockup before writing UI; take dimensions, gaps, paddings and text metrics from the layout, never from the PNG. All text via `stringResource()` (**no hardcoded strings**). Add `Modifier.testTag("stable_name")` to all interactive elements. Follow `docs/product/design_system.md` semantic tokens. If the slice owns visual verification (Visual verification Yes in the plan's `## Slices`), implement capture per contract.
 4. **Navigation, Analytics & Strings**: Update nav graph with serializable args when NAV is `Required`. Fire analytics from ViewModel (not Composables) when ANL is `Required`; otherwise keep `analytics: none`. Add strings to `res/values/strings.xml`.
 
 ---

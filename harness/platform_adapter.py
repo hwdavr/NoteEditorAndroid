@@ -195,7 +195,8 @@ def reproduction_file_error(reproduction_file):
 # Platform evidence (check-platform-evidence.sh) and journey planning
 # ---------------------------------------------------------------------------------------------
 REAL_BOUNDARY_TEST_FILE_PATTERN = r"app/src/androidTest/[A-Za-z0-9_./-]+\.kt"
-# (grep flags, pattern, failure message with {test_id}) applied to the test's test-plan row.
+# (grep flags, pattern, failure message with {test_id}) applied to the test's acceptance row
+# (test-plan.md, or the summary.md slice Tests table of a sliced plan).
 REAL_BOUNDARY_ROW_RULES = [
     ("-Eiq", r"instrumented|androidTest|android test", "real platform test {test_id} must be instrumented"),
     ("-Fq", RUNNER, "real platform test {test_id} must use the direct AndroidJUnitRunner wrapper"),

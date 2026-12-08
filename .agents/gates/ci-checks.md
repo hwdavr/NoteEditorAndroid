@@ -136,14 +136,14 @@ when an earlier checker fails, and fails on an untouched source violation.
 ```bash
 bash harness/scripts/tests/rule-applicability-contract-test.sh
 ```
-**Must pass.** Ensures `implementation-plan.md` carries all ten rule decisions, `test-plan.md`
-maps every Required row, and the stage gate rejects incomplete matrices.
+**Must pass.** Ensures `implementation-plan.md` carries all ten rule decisions, every Required row
+has a planned verification (`### Rule Verification` or `test-plan.md`), and the stage gate rejects incomplete matrices.
 
 ### 9a. Separate UX Design Stage Contract
 ```bash
 python3 harness/scripts/tests/platform/android/ux-design-stage-contract-test.py
 ```
-**Must pass.** The `design.md` Screen States lead to a complete UI_contract inventory before Pen
+**Must pass.** An `intent.md` with `**UI scope**: Yes` leads to a complete UI_contract inventory before Pen
 generation. Inventory gates allow only design-reference fields and Reused components to be Pending;
 full UX/planning gates require completed references and registered components. No visual feature-design document is required.
 
@@ -153,8 +153,8 @@ bash harness/scripts/tests/platform/android/stage-artifacts-lanes-contract-test.
 bash harness/scripts/tests/spec-plan-consistency-contract-test.sh
 ```
 **Must pass.** Every lane works in one `.scratch/<YYYY-MM-DD>-<feature-id>/` workspace; the analyze
-gate keeps the approved `intent.md`, `design.md`, and `specs/` deltas, `implementation-plan.md`, `test-plan.md`, and (sliced lane)
-`tasks.md` and `feature_list.json` consistent.
+gate keeps the approved `intent.md` and `specs/` deltas, `implementation-plan.md` (Slices, Verification
+Strategy), and `tasks.md` consistent (single-change plan: `test-plan.md`).
 
 ### 10. Acceptance-Test Traceability Contract
 bash harness/scripts/check-acceptance-test-traceability.sh --platform android "$FEATURE_DIR" --evaluate
@@ -188,8 +188,8 @@ bash harness/scripts/check-journey-planning-contract.sh --platform android "$FEA
 bash harness/scripts/tests/platform/android/journey-planning-contract-test.sh
 ```
 **Must pass during harness planning.** It requires every slice to classify whether
-it crosses a production navigation/lifecycle boundary, mirrors that decision in
-`feature_list.json`, and assigns navigation/lifecycle acceptance rows to a named
+it crosses a production navigation/lifecycle boundary (the plan's `## Slices`), and once the slice's
+tests are written assigns navigation/lifecycle acceptance rows to a named
 production-entry instrumented journey with real actions, a return boundary, and a
 visible post-return assertion.
 
@@ -265,7 +265,7 @@ the shared UI checker. Before Pen, pass `--inventory`: closed/open/dismissed sta
 explicit `screen-no-toolbar`, `screen-toolbar-dismissed`, `screen-toolbar-stays-visible` (only with a
 documented `- Toolbar stays visible (<input tag>): <reason>` line), or `sheet-stays-open` behavior are required.
 After Pen, run without that flag to require distinct, full-window reference exports. The contract
-also checks the focused input/required tags and the IME visible region. No design.md is read.
+also checks the focused input/required tags and the IME visible region. No separate design document is read.
 
 ### 13a. IME State and Production Boundary Contract
 

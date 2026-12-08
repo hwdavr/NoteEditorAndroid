@@ -14,18 +14,18 @@ An adversarial pass covering requirement-to-test traceability, test quality, sha
 Identify the active workflow first. The test-review report is an **output**, never an input.
 
 - **Fast or standard change** (no `test-plan.md`): `$CHANGE_DIR/intent.md` (`## Verification`, or legacy `## Tests`, maps the tests; `## Result` has the runs) and its `specs/` deltas or cited `AC-###`.
-- **Single-change review** (bug fix, API update): approved `intent.md`, `design.md`, `specs/` deltas, `implementation-plan.md`, `test-plan.md`, `summary.md`, testing-stage evidence.
-- **Harness evaluation**: the same baselines for the slice (its `test-plan.md` section), plus `feature_list.json`, its `## Slice <ID>` summary section, and `evidence/stage-receipts.jsonl`.
+- **Single-change review** (bug fix, API update): approved `intent.md`, `specs/` deltas, `implementation-plan.md`, `test-plan.md`, `summary.md`, testing-stage evidence.
+- **Harness evaluation**: approved `intent.md`, `specs/` deltas, `implementation-plan.md` (the slice's Acceptance Coverage rows), the slice's `## Slice <ID>` summary section (Tests, Test Evidence), and `evidence/stage-receipts.jsonl` (legacy: `test-plan.md` and `feature_list.json`).
 - All test files mapped by the active test plan, plus the production files that implement the mapped behavior.
 - rule `TEST` is auto-loaded as a system rule — do not re-read. Also load rule `TEST-PRACTICES`,
-  `harness/templates/test-review-template.md`, and
+  the `# Test Review` part of `harness/templates/review-template.md`, and
   `harness/templates/rule-applicability-template.md`.
 - Load rule `RUNTIME-EVIDENCE` only when the plan or diff makes a
   platform, instrumented runtime, end-to-end journey, or visual claim.
 - Load rule `SEC` when the approved `SEC` row is `Required` or
   excepted, or when the changed behavior newly triggers a security boundary.
 
-If a required baseline or test-evidence artifact is missing, record it as a blocking finding. Do not substitute a prior `test_review_*.md` for the missing source evidence.
+If a required baseline or test-evidence artifact is missing, record it as a blocking finding. Do not substitute a prior review (`review.md` or a legacy `test_review_*.md`) for the missing source evidence.
 
 ## Execute
 
@@ -62,7 +62,7 @@ Fast/standard: `check-quick-change.sh --platform android` proves every delta `AC
 
 ### B2. Build complete requirement-to-test traceability
 
-List every functional requirement, acceptance criterion, and documented edge case from the approved `intent.md`, `design.md`, and `specs/` deltas and `test-plan.md` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
+List every functional requirement, acceptance criterion, and documented edge case from the approved `intent.md` and `specs/` deltas and the plan's Acceptance Coverage or `test-plan.md` (fast and standard: the `specs/` deltas or cited `AC-###` and the test mapping in `intent.md`). Add one row per requirement to the review report with:
 
 | Source ID | Required behavior | Test file + method | Production trigger exercised | Observable assertion | Evidence status | Result |
 |---|---|---|---|---|---|---|
@@ -120,9 +120,9 @@ For bug fixes, confirm that the reproduction test was red before the fix, is gre
 
 ## Output
 
-Produce a report from `harness/templates/test-review-template.md`:
+Produce the `# Test Review` part of `harness/templates/review-template.md`:
 
-- **Standard**: placement and labelling follow `standard-change` (Completion checklist, Review); untested derived outcomes block. Independent review: `$CHANGE_DIR/test_review.md` (also single-change plan); sliced: `$FEATURE_DIR/test_review_{feature_id}.md`.
+- **Standard**: placement and labelling follow `standard-change` (Completion checklist, Review); untested derived outcomes block. Independent review: the `# Test Review` part of `review.md` in the workspace ([`review-template.md`](../../../../harness/templates/review-template.md)), every mode.
 
 The report must include evidence provenance, the complete traceability matrix, test-quality findings, coverage distribution, and an overall verdict. Update the active summary only after both test and code review verdicts are known.
 
