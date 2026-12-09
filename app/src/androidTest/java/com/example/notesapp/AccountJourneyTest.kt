@@ -360,7 +360,7 @@ class AccountJourneyTest {
         awaitTabs()
         compose.onNodeWithTag(FOLDERS_TAB).performClick()
         compose.onNodeWithTag("sample_folders_content").assertIsDisplayed()
-        compose.onNodeWithText(string(R.string.sample_personal)).assertIsDisplayed()
+        compose.onNodeWithTag("folders_shared_add").assertIsDisplayed()
         compose.onNodeWithTag(SETTINGS_TAB).performClick()
         compose.onNodeWithText(string(R.string.sample_languages)).assertIsDisplayed()
     }
@@ -370,7 +370,7 @@ class AccountJourneyTest {
     fun testAppTabsUnrelatedSecondaryActionsRemainInactive() {
         awaitTabs()
         compose.onNodeWithTag(FOLDERS_TAB).performClick()
-        compose.onNodeWithTag("sample_folders_item").assertHasNoClickAction()
+        compose.onNodeWithTag("folders_shared_add").assertHasNoClickAction()
         compose.onNodeWithTag(SETTINGS_TAB).performClick()
         compose.onNodeWithText(string(R.string.sample_languages)).assertHasNoClickAction()
     }

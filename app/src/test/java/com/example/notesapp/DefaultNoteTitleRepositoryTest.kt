@@ -1,5 +1,7 @@
 package com.example.notesapp
 
+import com.example.notesapp.data.notes.remote.CreateFolderRequestDto
+import com.example.notesapp.data.notes.remote.CreateNoteRequestDto
 import com.example.notesapp.data.notes.remote.DeleteItemRequestDto
 import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
@@ -54,6 +56,12 @@ class DefaultNoteTitleRepositoryTest {
     private class ScriptedService(private vararg val outcomes: Any) : NotesService {
         var calls = 0
         val tokens = mutableListOf<String>()
+
+        override suspend fun createFolder(authorization: String, request: CreateFolderRequestDto): NoteItemDto =
+            throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
+            throw UnsupportedOperationException("not used by this test")
 
         override suspend fun archiveItem(
             authorization: String,
@@ -122,6 +130,12 @@ class DefaultNoteTitleRepositoryTest {
         val session = FakeSession(original)
         val service = object : NotesService {
             override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+                throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun createFolder(authorization: String, request: CreateFolderRequestDto): NoteItemDto =
+                throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
                 throw UnsupportedOperationException("not used by this test")
 
             override suspend fun archiveItem(
@@ -276,6 +290,12 @@ class DefaultNoteTitleRepositoryTest {
         val session = FakeSession(original)
         val service = object : NotesService {
             override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+                throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun createFolder(authorization: String, request: CreateFolderRequestDto): NoteItemDto =
+                throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
                 throw UnsupportedOperationException("not used by this test")
 
             override suspend fun archiveItem(

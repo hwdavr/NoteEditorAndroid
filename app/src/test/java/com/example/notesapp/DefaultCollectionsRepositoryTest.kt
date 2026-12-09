@@ -1,5 +1,8 @@
 package com.example.notesapp
 
+import com.example.notesapp.data.notes.local.DeviceIdStore
+import com.example.notesapp.data.notes.remote.CreateFolderRequestDto
+import com.example.notesapp.data.notes.remote.CreateNoteRequestDto
 import com.example.notesapp.data.notes.remote.DeleteItemRequestDto
 import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
@@ -13,6 +16,9 @@ import com.example.notesapp.domain.notes.model.CollectionItem
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.Collections
 import com.example.notesapp.domain.notes.model.CollectionsResult
+import com.example.notesapp.domain.notes.model.CreateItemResult
+import com.example.notesapp.domain.notes.model.SortKeys
+import com.example.notesapp.domain.notes.model.TreeItem
 import com.squareup.moshi.JsonDataException
 import java.io.IOException
 import javax.inject.Provider
@@ -23,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import retrofit2.HttpException
 import retrofit2.Response
@@ -46,6 +53,26 @@ class DefaultCollectionsRepositoryTest {
     // Each call pops the next scripted outcome; a Throwable outcome is thrown from the service.
     private class ScriptedService(private vararg val outcomes: Any) : NotesService {
         var calls = 0
+        val createdFolders = mutableListOf<CreateFolderRequestDto>()
+        val createdNotes = mutableListOf<CreateNoteRequestDto>()
+
+        override suspend fun createFolder(authorization: String, request: CreateFolderRequestDto): NoteItemDto {
+            assertEquals("Bearer token", authorization)
+            createdFolders.add(request)
+            return answer()
+        }
+
+        override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto {
+            assertEquals("Bearer token", authorization)
+            createdNotes.add(request)
+            return answer()
+        }
+
+        private fun answer(): NoteItemDto {
+            val outcome = outcomes[calls++]
+            if (outcome is Throwable) throw outcome
+            return outcome as NoteItemDto
+        }
 
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> =
             throw UnsupportedOperationException("not used by collections")
@@ -66,9 +93,18 @@ class DefaultCollectionsRepositoryTest {
 
     private val access = AccessSnapshot(1, "token")
 
+    private fun repository(service: NotesService, session: FakeSession) =
+        DefaultCollectionsRepository(Provider { service }, session, DeviceIdStore(RuntimeEnvironment.getApplication()))
+
     private fun load(service: NotesService, session: FakeSession = FakeSession(access)) = runBlocking {
-        DefaultCollectionsRepository(Provider { service }, session).loadCollections(1)
+        repository(service, session).loadCollections(1)
     }
+
+    private fun create(
+        service: NotesService,
+        type: CollectionItemType = CollectionItemType.FOLDER,
+        session: FakeSession = FakeSession(access)
+    ) = runBlocking { repository(service, session).createItem(1, type, "parent", "Projects", "a10") }
 
     private fun httpError(code: Int) =
         HttpException(Response.error<Any>(code, "".toResponseBody("text/plain".toMediaType())))
@@ -106,7 +142,12 @@ class DefaultCollectionsRepositoryTest {
                 Collections(
                     allNotes = listOf(new, CollectionItem("old", CollectionItemType.NOTE, null, "Body")),
                     favorites = listOf(new, CollectionItem("folder", CollectionItemType.FOLDER, null)),
-                    archive = listOf(CollectionItem("gone", CollectionItemType.NOTE, null, "Body"))
+                    archive = listOf(CollectionItem("gone", CollectionItemType.NOTE, null, "Body")),
+                    tree = listOf(
+                        TreeItem("folder", CollectionItemType.FOLDER, null, null, ""),
+                        TreeItem("new", CollectionItemType.NOTE, null, null, ""),
+                        TreeItem("old", CollectionItemType.NOTE, null, null, "")
+                    )
                 )
             ),
             result
@@ -146,5 +187,97 @@ class DefaultCollectionsRepositoryTest {
         val service = ScriptedService()
         assertEquals(CollectionsResult.SessionEnded, load(service, FakeSession(AccessSnapshot(2, "token"))))
         assertEquals(0, service.calls)
+    }
+
+    @Test
+    fun buildsOwnedActiveTree() {
+        fun dto(
+            id: String,
+            type: String,
+            parent: String?,
+            key: String?,
+            shared: Boolean = false,
+            deleted: Boolean = false
+        ) = NoteItemDto(
+            id = id,
+            name = id,
+            type = type,
+            parentId = parent,
+            sortKey = key,
+            isShared = shared,
+            deletedAt = if (deleted) "2026-01-01T00:00:00Z" else null
+        )
+        val loaded = load(
+            ScriptedService(
+                listOf(
+                    dto("b", "folder", null, "a1"),
+                    dto("a", "folder", null, "a0"),
+                    dto("child", "note", "a", "a0"),
+                    dto("orphan", "note", "missing", "a2"),
+                    dto("shared", "note", null, "a3", shared = true),
+                    dto("archived", "folder", null, "a4", deleted = true),
+                    dto("in-archived", "note", "archived", "a0", deleted = true)
+                )
+            )
+        ) as CollectionsResult.Loaded
+        // Stored key first, then identity; the orphan's missing parent leaves it at the top level.
+        assertEquals(
+            listOf("a" to null, "child" to "a", "b" to null, "orphan" to null),
+            loaded.collections.tree.map { it.id to it.parentId }
+        )
+    }
+
+    @Test
+    fun createBodies() {
+        val folderService = ScriptedService(NoteItemDto("f", "Projects"))
+        assertEquals(CreateItemResult.Created, create(folderService))
+        val folder = folderService.createdFolders.single()
+        assertEquals("parent", folder.parentId)
+        assertEquals("Projects", folder.name)
+        assertEquals("a10", folder.sortKey)
+        assertEquals(true, folder.deviceId.isNotBlank())
+
+        val noteService = ScriptedService(NoteItemDto("n", "Projects"))
+        assertEquals(CreateItemResult.Created, create(noteService, CollectionItemType.NOTE))
+        val note = noteService.createdNotes.single()
+        assertEquals("", note.content)
+        assertEquals("parent", note.parentId)
+        assertEquals(0, noteService.createdFolders.size)
+    }
+
+    @Test
+    fun createFailuresKeepTheSession() {
+        listOf(httpError(409), httpError(500), IOException(), JsonDataException(), NotesConfigurationException("none"))
+            .forEach { assertEquals(CreateItemResult.Failed, create(ScriptedService(it))) }
+    }
+
+    @Test
+    fun createRenewsAndReplaysOnce() {
+        val session = FakeSession(access)
+        session.renewal = RenewalResult.Renewed(access)
+        val service = ScriptedService(httpError(401), NoteItemDto("f", "Projects"))
+        assertEquals(CreateItemResult.Created, create(service, session = session))
+        assertEquals(2, service.createdFolders.size)
+        assertEquals(
+            CreateItemResult.SessionEnded,
+            create(ScriptedService(httpError(401), httpError(401)), session = session)
+        )
+    }
+
+    @Test
+    fun createFromAnotherSessionSendsNothing() {
+        val service = ScriptedService()
+        assertEquals(
+            CreateItemResult.SessionEnded,
+            create(service, session = FakeSession(AccessSnapshot(2, "token")))
+        )
+        assertEquals(0, service.createdFolders.size)
+    }
+
+    @Test
+    fun sortKeysAppendAfterSiblings() {
+        assertEquals("a0", SortKeys.after(emptyList()))
+        assertEquals("a10", SortKeys.after(listOf("a0", "a1")))
+        assertEquals("a00", SortKeys.after(listOf("a0")))
     }
 }

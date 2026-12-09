@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.CollectionKind
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.folders.viewmodel.FoldersUiState
@@ -80,9 +81,7 @@ fun MainTabsScreen(
                         parentPadding,
                         Modifier.fillMaxSize().testTag("sample_folders_content"),
                         state = foldersState,
-                        onOpenCollection = foldersActions.onOpenCollection,
-                        onCloseCollection = foldersActions.onCloseCollection,
-                        onRetry = foldersActions.onRetry
+                        actions = foldersActions
                     )
                 }
                 AppTab.SETTINGS -> SettingsScreen(
@@ -151,7 +150,14 @@ class FoldersActions(
     val onHidden: () -> Unit = {},
     val onOpenCollection: (CollectionKind) -> Unit = {},
     val onCloseCollection: () -> Unit = {},
-    val onRetry: () -> Unit = {}
+    val onRetry: () -> Unit = {},
+    val onToggle: (String) -> Unit = {},
+    val onAdd: (String?) -> Unit = {},
+    val onOptions: (String) -> Unit = {},
+    val onChooseKind: (CollectionItemType) -> Unit = {},
+    val onNameChange: (String) -> Unit = {},
+    val onCreate: () -> Unit = {},
+    val onDismissSheet: () -> Unit = {}
 )
 
 // Reports the Folders tab entering and leaving. A configuration change recreates the screen but is not leaving it.

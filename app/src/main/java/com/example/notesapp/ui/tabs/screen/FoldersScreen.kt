@@ -13,26 +13,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.R
-import com.example.notesapp.domain.notes.model.CollectionKind
+import com.example.notesapp.ui.folders.screen.AddChip
 import com.example.notesapp.ui.folders.screen.CollectionListScreen
 import com.example.notesapp.ui.folders.screen.CollectionTiles
 import com.example.notesapp.ui.folders.screen.CollectionsError
+import com.example.notesapp.ui.folders.screen.FoldersSheet
+import com.example.notesapp.ui.folders.screen.MyNotesTree
+import com.example.notesapp.ui.folders.screen.SheetActions
+import com.example.notesapp.ui.folders.screen.TreeActions
 import com.example.notesapp.ui.folders.viewmodel.CollectionsUiState
 import com.example.notesapp.ui.folders.viewmodel.FoldersUiState
 import com.example.notesapp.ui.theme.AppColors
 
-// The Collections tiles are the account's own; search, the folder tree and Shared are still sample content.
+// The Collections tiles and the My Notes tree are the account's own; search and Shared are still sample content.
 @Composable
 fun FoldersScreen(
     parentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     state: FoldersUiState = FoldersUiState(),
-    onOpenCollection: (CollectionKind) -> Unit = {},
-    onCloseCollection: () -> Unit = {},
-    onRetry: () -> Unit = {}
+    actions: FoldersActions = FoldersActions()
 ) {
     val loaded = state.collections as? CollectionsUiState.Loaded
     if (loaded != null && state.open != null) {
@@ -40,7 +42,7 @@ fun FoldersScreen(
             parentPadding,
             state.open,
             loaded.items(state.open),
-            onCloseCollection,
+            actions.onCloseCollection,
             modifier
         )
         return
@@ -53,23 +55,19 @@ fun FoldersScreen(
     ) {
         AppSearch()
         AppSectionTitle(R.string.sample_collections)
-        CollectionTiles(state.collections, onOpenCollection)
-        if (state.collections == CollectionsUiState.Error) CollectionsError(onRetry)
-        FolderSection(R.string.sample_my_notes)
-        listOf(
-            R.string.sample_personal,
-            R.string.sample_travel_plans,
-            R.string.sample_hong_kong,
-            R.string.sample_health,
-            R.string.sample_work,
-            R.string.sample_ideas
-        ).forEachIndexed { index, title ->
-            FolderRow(title, index in 1..3, index == 2)
-        }
+        CollectionTiles(state.collections, actions.onOpenCollection)
+        if (state.collections == CollectionsUiState.Error) CollectionsError(actions.onRetry)
+        MyNotesTree(state, TreeActions(actions.onToggle, actions.onAdd, actions.onOptions))
         FolderSection(R.string.sample_shared)
         listOf(R.string.sample_alex, R.string.sample_client, R.string.sample_roadmap).forEach {
             FolderRow(it, false, true)
         }
+    }
+    state.sheet?.let {
+        FoldersSheet(
+            it,
+            SheetActions(actions.onChooseKind, actions.onNameChange, actions.onCreate, actions.onDismissSheet)
+        )
     }
 }
 
@@ -80,7 +78,7 @@ private fun FolderRow(title: Int, nested: Boolean, note: Boolean) {
         Modifier.fillMaxWidth().height(
             37.dp
         ).then(
-            if (title == R.string.sample_personal) Modifier.testTag("sample_folders_item") else Modifier
+            Modifier
         ).padding(start = if (nested) 24.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -102,6 +100,6 @@ private fun FolderSection(title: Int) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppSectionTitle(title)
         Spacer(Modifier.weight(1f))
-        AppIcon(R.drawable.ic_plus, AppColors.Accent)
+        AddChip(stringResource(R.string.folders_add_subfolder_description), "folders_shared_add")
     }
 }

@@ -48,7 +48,20 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     val folders: FoldersViewModel = hiltViewModel()
     val foldersState by folders.uiState.collectAsStateWithLifecycle()
     val foldersActions = remember(folders) {
-        FoldersActions(folders::onShown, folders::onHidden, folders::open, folders::close, folders::retry)
+        FoldersActions(
+            onShown = folders::onShown,
+            onHidden = folders::onHidden,
+            onOpenCollection = folders::open,
+            onCloseCollection = folders::close,
+            onRetry = folders::retry,
+            onToggle = folders::toggle,
+            onAdd = folders::openAdd,
+            onOptions = folders::openActions,
+            onChooseKind = folders::chooseKind,
+            onNameChange = folders::changeName,
+            onCreate = folders::create,
+            onDismissSheet = folders::dismissSheet
+        )
     }
     MainTabsScreen(
         account = account,

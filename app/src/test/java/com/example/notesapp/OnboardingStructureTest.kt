@@ -270,8 +270,12 @@ class OnboardingStructureTest {
     @Test
     fun testFoldersSignedInPreview() {
         render {
-            MainTabsScreen(account = OnboardingReview.signedInAccount, onSignOut = {
-            }, model = TabSelectionViewModel().apply { selectTab(AppTab.FOLDERS) })
+            MainTabsScreen(
+                account = OnboardingReview.signedInAccount,
+                onSignOut = {},
+                foldersState = TREE_REVIEW_STATES.getValue("folders-tree-ready"),
+                model = TabSelectionViewModel().apply { selectTab(AppTab.FOLDERS) }
+            )
         }
         // Design folder comparison: first My Notes row 15, 296.3, 350 x 37.
         frame("first folder row", tag("sample_folders_item"), Frame(15f, 296.3f, 350f, 37f))

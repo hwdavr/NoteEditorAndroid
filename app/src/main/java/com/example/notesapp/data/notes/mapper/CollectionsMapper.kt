@@ -4,6 +4,7 @@ import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.domain.notes.model.CollectionItem
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.Collections
+import com.example.notesapp.domain.notes.model.TreeItem
 import java.time.Instant
 
 // Builds the three collections from one item list that includes deleted items, so counts and lists always agree.
@@ -18,8 +19,20 @@ internal object CollectionsMapper {
         return Collections(
             allNotes = active.filter { it.item.type == CollectionItemType.NOTE }.map { it.item },
             favorites = active.filter { it.dto.isFavorite == true }.map { it.item },
-            archive = archived.map { it.item }
+            archive = archived.map { it.item },
+            tree = toTree(active)
         )
+    }
+
+    // Owned (not shared with the account), active items in the stored sibling order. An item whose parent is not in
+    // the list stays reachable at the top level.
+    private fun toTree(active: List<Entry>): List<TreeItem> {
+        val owned = active.filter { it.dto.isShared != true }
+        val ids = owned.map { it.item.id }.toSet()
+        return owned.map {
+            val parent = it.dto.parentId?.trim()?.takeIf { id -> id.isNotEmpty() && id in ids && id != it.item.id }
+            TreeItem(it.item.id, it.item.type, it.item.name, parent, it.dto.sortKey.orEmpty())
+        }.sortedWith(compareBy<TreeItem> { it.sortKey }.thenBy { it.id })
     }
 
     // An item without a stable identifier or a known type is dropped.

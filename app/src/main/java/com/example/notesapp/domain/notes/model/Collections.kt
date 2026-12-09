@@ -12,11 +12,21 @@ data class CollectionItem(
     val preview: String? = null
 )
 
-// The three collections of one account, each most recently updated first.
+// One owned, active entry of the My Notes tree. A null parentId is a top-level item; sortKey orders siblings.
+data class TreeItem(
+    val id: String,
+    val type: CollectionItemType,
+    val name: String?,
+    val parentId: String?,
+    val sortKey: String
+)
+
+// The three collections of one account, each most recently updated first, and its owned notes tree.
 data class Collections(
     val allNotes: List<CollectionItem> = emptyList(),
     val favorites: List<CollectionItem> = emptyList(),
-    val archive: List<CollectionItem> = emptyList()
+    val archive: List<CollectionItem> = emptyList(),
+    val tree: List<TreeItem> = emptyList()
 ) {
     fun items(kind: CollectionKind): List<CollectionItem> = when (kind) {
         CollectionKind.ALL_NOTES -> allNotes
@@ -33,4 +43,22 @@ sealed interface CollectionsResult {
 
     // The requesting session ended or was replaced; the caller discards the result.
     data object SessionEnded : CollectionsResult
+}
+
+sealed interface CreateItemResult {
+    // The server created the item; the caller reloads the account's items.
+    data object Created : CreateItemResult
+
+    // The request was not applied (HTTP error, no response, bad configuration). Nothing changed on this device.
+    data object Failed : CreateItemResult
+
+    // The requesting session ended or was replaced; the caller discards the result.
+    data object SessionEnded : CreateItemResult
+}
+
+// Sort key that places a new item after its siblings: the largest existing key with a "0" appended.
+object SortKeys {
+    const val FIRST = "a0"
+
+    fun after(siblingKeys: List<String>): String = siblingKeys.maxOrNull()?.let { it + "0" } ?: FIRST
 }

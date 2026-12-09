@@ -50,7 +50,12 @@ class AppTabsStructureTest {
                 contentWindowInsets = WindowInsets(top = 62.dp)
             ) { inset ->
                 Box(Modifier.fillMaxSize().padding(inset)) {
-                    MainTabsScreen(account = SIGNED_IN_ACCOUNT, onSignOut = {}, model = model)
+                    MainTabsScreen(
+                        account = SIGNED_IN_ACCOUNT,
+                        onSignOut = {},
+                        foldersState = TREE_REVIEW_STATES.getValue("folders-tree-ready"),
+                        model = model
+                    )
                 }
             }
         }

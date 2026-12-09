@@ -11,6 +11,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.Header
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -35,11 +36,25 @@ data class NoteItemDto(
     val deletedAt: String? = null,
     val accessRole: String? = null,
     val version: Long? = null,
-    val isFavorite: Boolean? = null
+    val isFavorite: Boolean? = null,
+    val sortKey: String? = null,
+    val isShared: Boolean? = null
 )
 
 // Body of DELETE /v1/items/{itemID}: the device and the item version this device last synced.
 data class DeleteItemRequestDto(val deviceId: String, val lastSyncedVersion: Long)
+
+// Body of POST /v1/folders. A null parentId is omitted, which creates the folder at the top level.
+data class CreateFolderRequestDto(val parentId: String?, val name: String, val sortKey: String, val deviceId: String)
+
+// Body of POST /v1/notes. The Folders tab creates empty notes only.
+data class CreateNoteRequestDto(
+    val parentId: String?,
+    val name: String,
+    val content: String,
+    val sortKey: String,
+    val deviceId: String
+)
 
 // Answer to the item removal. Archive is applied only when status is "merged"; "conflict" leaves the item unchanged.
 data class MutationResultDto(val status: String?, val item: NoteItemDto?)
@@ -58,6 +73,18 @@ interface NotesService {
         @Header("Authorization") authorization: String,
         @Query("includeDeleted") includeDeleted: Boolean = true
     ): List<NoteItemDto>
+
+    @POST("v1/folders")
+    suspend fun createFolder(
+        @Header("Authorization") authorization: String,
+        @Body request: CreateFolderRequestDto
+    ): NoteItemDto
+
+    @POST("v1/notes")
+    suspend fun createNote(
+        @Header("Authorization") authorization: String,
+        @Body request: CreateNoteRequestDto
+    ): NoteItemDto
 
     // Archive is the server's item removal: it sets deletedAt on the item and its descendants.
     @HTTP(method = "DELETE", path = "v1/items/{itemID}", hasBody = true)

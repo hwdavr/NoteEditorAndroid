@@ -1,6 +1,8 @@
 package com.example.notesapp
 
 import com.example.notesapp.data.notes.local.DeviceIdStore
+import com.example.notesapp.data.notes.remote.CreateFolderRequestDto
+import com.example.notesapp.data.notes.remote.CreateNoteRequestDto
 import com.example.notesapp.data.notes.remote.DeleteItemRequestDto
 import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
@@ -62,6 +64,12 @@ class DefaultArchiveRepositoryTest {
 
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> =
             throw UnsupportedOperationException("not used by Archive")
+
+        override suspend fun createFolder(authorization: String, request: CreateFolderRequestDto): NoteItemDto =
+            throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
+            throw UnsupportedOperationException("not used by this test")
 
         override suspend fun archiveItem(
             authorization: String,

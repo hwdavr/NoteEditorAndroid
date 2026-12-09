@@ -55,6 +55,8 @@ private const val CALL_TIMEOUT_SECONDS = 20L
 private const val NOTES_PATH = "/v1/items"
 private const val ARCHIVED_QUERY = "includeDeleted=true"
 private const val COLLECTION_VISITS = 4
+private const val CREATED_STATUS = 201
+private val CREATE_PATHS = setOf("/v1/folders", "/v1/notes")
 
 // Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
 @Retention(AnnotationRetention.RUNTIME)
@@ -96,6 +98,9 @@ class NotesFixture private constructor(
     private val history = CopyOnWriteArrayList<NotesReceipt>()
     private val released = CountDownLatch(1)
     private val renewals = AtomicInteger(0)
+
+    // The JSON bodies of the creates the app sent, in arrival order.
+    val createBodies = CopyOnWriteArrayList<String>()
     private val served = AtomicInteger(0)
 
     init {
@@ -146,6 +151,7 @@ class NotesFixture private constructor(
         val step = steps.firstOrNull {
             it.authorization == token && it.query == query && it.consumed.compareAndSet(false, true)
         }
+        if (request.method == "POST" && path in CREATE_PATHS) return answerCreate(request, path, credential)
         val wellFormed = request.method == "GET" && path == NOTES_PATH
         if (!wellFormed || step == null) {
             record(NotesReceipt(request.method.orEmpty(), path, query, credential, UNMATCHED_STATUS))
@@ -159,6 +165,14 @@ class NotesFixture private constructor(
         val isJson = step.body.startsWith("[") || step.body.startsWith("{")
         val contentType = if (isJson) "application/json" else "text/plain"
         return MockResponse().setResponseCode(step.status).setHeader("Content-Type", contentType).setBody(step.body)
+    }
+
+    // folders-tree: a create is recorded with its body and answered 201; the next reload serves the scripted list.
+    private fun answerCreate(request: RecordedRequest, path: String, credential: String): MockResponse {
+        createBodies.add(request.body.readUtf8())
+        record(NotesReceipt("POST", path, null, credential, CREATED_STATUS))
+        return MockResponse().setResponseCode(CREATED_STATUS).setHeader("Content-Type", "application/json")
+            .setBody("{}")
     }
 
     private fun record(receipt: NotesReceipt) {
@@ -189,6 +203,32 @@ class NotesFixture private constructor(
             return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
         }
 
+        private fun treeItem(id: String, type: String, name: String, parent: String?, key: String) = JSONObject()
+            .put("id", id).put("userId", "fixture-account").put("type", type)
+            .put("parentId", parent ?: JSONObject.NULL).put("name", name).put("content", "")
+            .put("sortKey", key).put("version", 1).put("deviceId", "fixture-device").put("lastSyncedVersion", 1)
+            .put("createdAt", "2026-01-01T00:00:00Z").put("updatedAt", "2026-05-01T00:00:00Z")
+            .put("deletedAt", JSONObject.NULL).put("isFavorite", false).put("isShared", false)
+            .put("accessRole", "full_access")
+
+        // Folders with one note inside; the second list, served after a create, adds a folder under "work".
+        private fun treeCase(): JSONObject {
+            val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+            val first = JSONArray()
+                .put(treeItem("work", "folder", "Work", null, "a0"))
+                .put(treeItem("plan", "note", "Roadmap", "work", "a0"))
+                .put(treeItem("ideas", "folder", "Ideas", null, "a1"))
+            val second = JSONArray(first.toString()).put(treeItem("new", "folder", "Projects", "work", "a00"))
+            fun step(body: JSONArray, query: String?) = JSONObject().put("authorization", authorization)
+                .put("status", 200).put("body", body).apply { query?.let { put("query", it) } }
+            return JSONObject().put(
+                "notes",
+                JSONArray().put(step(JSONArray(), null)).put(step(first, ARCHIVED_QUERY))
+                    .put(step(second, ARCHIVED_QUERY)).put(step(second, ARCHIVED_QUERY))
+            ).put("renewal", JSONObject.NULL)
+        }
+
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
         fun start(caseName: String, root: JSONObject): NotesFixture {
             val case = root.getJSONObject("cases").optJSONObject(caseName) ?: if (caseName == "home-preview-items") {
@@ -205,6 +245,8 @@ class NotesFixture private constructor(
                             .put("body", api.getJSONArray("response"))
                     )
                 ).put("renewal", JSONObject.NULL)
+            } else if (caseName == "folders-tree") {
+                treeCase()
             } else if (caseName.startsWith("folder-collections")) {
                 collectionsCase(caseName)
             } else {
@@ -288,6 +330,8 @@ class NotesFixtureRule : ExternalResource() {
         checkNotNull(fixture) { "Notes fixture is not running" }.receivedRequests()
 
     fun renewalCalls(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.renewalCalls()
+
+    fun createBodies(): List<String> = checkNotNull(fixture) { "Notes fixture is not running" }.createBodies.toList()
 
     fun releaseHeld() {
         checkNotNull(fixture) { "Notes fixture is not running" }.releaseHeld()

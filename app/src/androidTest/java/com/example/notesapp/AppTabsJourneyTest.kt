@@ -72,7 +72,7 @@ class AppTabsJourneyTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("home_notes_heading"), 5_000L)
         compose.onNodeWithTag("home_notes_heading").assertIsDisplayed()
         compose.onNodeWithTag("sample_tab_folders").performClick()
-        compose.onNodeWithTag("sample_folders_item").assertIsDisplayed()
+        compose.onNodeWithTag("folders_shared_add").assertIsDisplayed()
         compose.onNodeWithTag("sample_tab_settings").performClick()
         compose.onNodeWithTag("sample_settings_row").assertIsDisplayed()
     }
@@ -83,7 +83,7 @@ class AppTabsJourneyTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("home_notes_heading"), 5_000L)
         compose.onNodeWithTag("home_notes_heading").assertHasNoClickAction()
         compose.onNodeWithTag("sample_tab_folders").performClick()
-        compose.onNodeWithTag("sample_folders_item").assertHasNoClickAction()
+        compose.onNodeWithTag("folders_shared_add").assertHasNoClickAction()
         compose.onNodeWithTag("sample_tab_settings").performClick()
         compose.onNodeWithTag("sample_settings_row").assertHasNoClickAction()
     }

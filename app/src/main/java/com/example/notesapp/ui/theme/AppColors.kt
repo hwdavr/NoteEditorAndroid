@@ -33,6 +33,8 @@ object AppColors {
     val IllustrationShadow = Color(0xFFE6EAF2)
     val IllustrationTip = Color(0xFFE8C39D)
     val Error = Color(0xFFB23A3A)
+    val SheetGrabber = Color(0xFFC7CCD9)
+    val SheetButton = Color(0xFFE6E8F5)
 
     // Home: the selected folder card's outline, as in the approved Home frames.
     val FolderHighlight = Color(0xFF14906A)
