@@ -53,7 +53,8 @@ private const val RECEIVE_TIMEOUT_SECONDS = 10L
 private const val HOLD_TIMEOUT_SECONDS = 20L
 private const val CALL_TIMEOUT_SECONDS = 20L
 private const val NOTES_PATH = "/v1/items"
-private val NOTES_QUERY: String? = null
+private const val ARCHIVED_QUERY = "includeDeleted=true"
+private const val COLLECTION_VISITS = 4
 
 // Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
 @Retention(AnnotationRetention.RUNTIME)
@@ -79,7 +80,13 @@ class NotesFixture private constructor(
     // Trust anchor for the test-owned client only; the shipping client keeps the system trust store.
     val clientTrust: HandshakeCertificates
 ) : AutoCloseable {
-    private class Step(val authorization: String, val status: Int, val body: String, val hold: Boolean) {
+    private class Step(
+        val authorization: String,
+        val status: Int,
+        val body: String,
+        val hold: Boolean,
+        val query: String?
+    ) {
         val consumed = AtomicBoolean(false)
     }
 
@@ -136,8 +143,10 @@ class NotesFixture private constructor(
         val url = request.requestUrl
         val path = url?.encodedPath.orEmpty()
         val query = url?.encodedQuery
-        val step = steps.firstOrNull { it.authorization == token && it.consumed.compareAndSet(false, true) }
-        val wellFormed = request.method == "GET" && path == NOTES_PATH && query == NOTES_QUERY
+        val step = steps.firstOrNull {
+            it.authorization == token && it.query == query && it.consumed.compareAndSet(false, true)
+        }
+        val wellFormed = request.method == "GET" && path == NOTES_PATH
         if (!wellFormed || step == null) {
             record(NotesReceipt(request.method.orEmpty(), path, query, credential, UNMATCHED_STATUS))
             return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("unmatched fixture request")
@@ -162,6 +171,24 @@ class NotesFixture private constructor(
     }
 
     companion object {
+        // Home reads the active items once; each Folders visit reads every item including archived ones.
+        private fun collectionsCase(name: String): JSONObject {
+            val mocks = Auth0Scenarios.load("folder-collections-items.json").getJSONArray("apiMocks")
+            val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+            val all = mocks.getJSONObject(0).getJSONArray("response")
+            val active = mocks.getJSONObject(1).getJSONArray("response")
+            // The empty case drops every favorite flag, so Favorites has no items.
+            if (name == "folder-collections-no-favorites") {
+                (0 until all.length()).forEach { all.getJSONObject(it).put("isFavorite", false) }
+            }
+            fun step(body: JSONArray) =
+                JSONObject().put("authorization", authorization).put("status", 200).put("body", body)
+            val steps = JSONArray().put(step(active))
+            repeat(COLLECTION_VISITS) { steps.put(step(all).put("query", ARCHIVED_QUERY)) }
+            return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
+        }
+
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
         fun start(caseName: String, root: JSONObject): NotesFixture {
             val case = root.getJSONObject("cases").optJSONObject(caseName) ?: if (caseName == "home-preview-items") {
@@ -178,6 +205,8 @@ class NotesFixture private constructor(
                             .put("body", api.getJSONArray("response"))
                     )
                 ).put("renewal", JSONObject.NULL)
+            } else if (caseName.startsWith("folder-collections")) {
+                collectionsCase(caseName)
             } else {
                 throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
             }
@@ -202,7 +231,8 @@ class NotesFixture private constructor(
                 authorization = step.getString("authorization"),
                 status = step.getInt("status"),
                 body = if (body == null || body == JSONObject.NULL) "" else body.toString(),
-                hold = step.optBoolean("hold", false)
+                hold = step.optBoolean("hold", false),
+                query = step.optString("query").takeIf { it.isNotEmpty() }
             )
         }
 

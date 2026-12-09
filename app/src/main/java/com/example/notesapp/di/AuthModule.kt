@@ -13,10 +13,12 @@ import com.example.notesapp.data.notes.remote.NotesApiConfig
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.data.notes.remote.createNotesService
 import com.example.notesapp.data.notes.repository.DefaultArchiveRepository
+import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.repository.ArchiveRepository
+import com.example.notesapp.domain.notes.repository.CollectionsRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
@@ -59,6 +61,10 @@ abstract class AuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindArchiveRepository(repository: DefaultArchiveRepository): ArchiveRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCollectionsRepository(repository: DefaultCollectionsRepository): CollectionsRepository
 }
 
 @Module

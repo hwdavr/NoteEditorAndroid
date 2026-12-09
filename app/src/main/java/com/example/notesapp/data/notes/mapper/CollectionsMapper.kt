@@ -1,0 +1,43 @@
+package com.example.notesapp.data.notes.mapper
+
+import com.example.notesapp.data.notes.remote.NoteItemDto
+import com.example.notesapp.domain.notes.model.CollectionItem
+import com.example.notesapp.domain.notes.model.CollectionItemType
+import com.example.notesapp.domain.notes.model.Collections
+import java.time.Instant
+
+// Builds the three collections from one item list that includes deleted items, so counts and lists always agree.
+internal object CollectionsMapper {
+    private class Entry(val item: CollectionItem, val dto: NoteItemDto, val updatedAt: Instant)
+
+    fun toCollections(items: List<NoteItemDto>): Collections {
+        val entries = items.mapNotNull(::toEntry)
+            .distinctBy { it.item.id }
+            .sortedWith(compareByDescending<Entry> { it.updatedAt }.thenBy { it.item.id })
+        val (archived, active) = entries.partition { it.dto.deletedAt != null }
+        return Collections(
+            allNotes = active.filter { it.item.type == CollectionItemType.NOTE }.map { it.item },
+            favorites = active.filter { it.dto.isFavorite == true }.map { it.item },
+            archive = archived.map { it.item }
+        )
+    }
+
+    // An item without a stable identifier or a known type is dropped.
+    private fun toEntry(dto: NoteItemDto): Entry? {
+        val id = dto.id?.trim().orEmpty()
+        val type = when (dto.type) {
+            "note" -> CollectionItemType.NOTE
+            "folder" -> CollectionItemType.FOLDER
+            else -> null
+        }
+        if (id.isEmpty() || type == null) return null
+        val preview = if (type == CollectionItemType.NOTE) {
+            HomePreviewContentMapper.toPreviewText(dto.content)?.trim()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+        val updatedAt = dto.updatedAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH
+        val name = dto.name?.trim()?.takeIf { it.isNotEmpty() }
+        return Entry(CollectionItem(id, type, name, preview), dto, updatedAt)
+    }
+}

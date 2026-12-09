@@ -34,7 +34,8 @@ data class NoteItemDto(
     val updatedAt: String? = null,
     val deletedAt: String? = null,
     val accessRole: String? = null,
-    val version: Long? = null
+    val version: Long? = null,
+    val isFavorite: Boolean? = null
 )
 
 // Body of DELETE /v1/items/{itemID}: the device and the item version this device last synced.
@@ -49,6 +50,13 @@ interface NotesService {
     suspend fun listNotes(
         @Header("Authorization") authorization: String,
         @Query("type") type: String? = null
+    ): List<NoteItemDto>
+
+    // Every item including archived ones (deletedAt set), for the Folders collections.
+    @GET("v1/items")
+    suspend fun listAllItems(
+        @Header("Authorization") authorization: String,
+        @Query("includeDeleted") includeDeleted: Boolean = true
     ): List<NoteItemDto>
 
     // Archive is the server's item removal: it sets deletedAt on the item and its descendants.

@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,8 +17,10 @@ import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.folders.viewmodel.FoldersViewModel
 import com.example.notesapp.ui.navigation.AppScreen
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
+import com.example.notesapp.ui.tabs.screen.FoldersActions
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -42,6 +45,11 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
     val homeNoteAction by home.noteAction.collectAsStateWithLifecycle()
+    val folders: FoldersViewModel = hiltViewModel()
+    val foldersState by folders.uiState.collectAsStateWithLifecycle()
+    val foldersActions = remember(folders) {
+        FoldersActions(folders::onShown, folders::onHidden, folders::open, folders::close, folders::retry)
+    }
     MainTabsScreen(
         account = account,
         onSignOut = onSignOut,
@@ -53,6 +61,8 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
         onDismissHomeNoteOptions = home::dismissNoteOptions,
         onArchiveHomeNote = home::archiveNote,
         onDismissHomeArchiveFailed = home::dismissArchiveFailed,
+        foldersState = foldersState,
+        foldersActions = foldersActions,
         model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
     )
 }

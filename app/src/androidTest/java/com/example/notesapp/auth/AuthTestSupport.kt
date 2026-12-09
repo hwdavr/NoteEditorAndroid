@@ -9,6 +9,7 @@ import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.AuthGatewayException
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
 import com.example.notesapp.data.notes.repository.DefaultArchiveRepository
+import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.di.AuthBindingsModule
 import com.example.notesapp.domain.auth.model.AccountProfile
@@ -16,6 +17,7 @@ import com.example.notesapp.domain.auth.model.Session
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.repository.ArchiveRepository
+import com.example.notesapp.domain.notes.repository.CollectionsRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
@@ -81,6 +83,10 @@ abstract class FakeAuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindArchiveRepository(repository: DefaultArchiveRepository): ArchiveRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCollectionsRepository(repository: DefaultCollectionsRepository): CollectionsRepository
 }
 
 // Stands in for the hosted Auth0 browser; behavior is built from the shared JSON scenarios.

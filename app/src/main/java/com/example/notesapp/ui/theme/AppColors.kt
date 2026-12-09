@@ -14,6 +14,9 @@ object AppColors {
     val Yellow = Color(0xFFFFF1CC)
     val Gray = Color(0xFFE6EAF2)
 
+    // Card outline (design-system `border`).
+    val Border = Color(0xFFE7E3F6)
+
     // Lighter brand blue of the approved frames: onboarding "Write" and pencil, Settings promo card, Pro pill,
     // Connect button, active tab pill (sampled from the approved Onboarding and Settings frames).
     val Accent = Color(0xFF6E7BFF)

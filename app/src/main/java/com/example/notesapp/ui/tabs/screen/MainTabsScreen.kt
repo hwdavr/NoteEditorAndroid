@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.tabs.screen
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +18,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,7 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.model.CollectionKind
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.folders.viewmodel.FoldersUiState
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteActionUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.tabs.viewmodel.AppTab
@@ -47,6 +52,8 @@ fun MainTabsScreen(
     onDismissHomeNoteOptions: () -> Unit = {},
     onArchiveHomeNote: () -> Unit = {},
     onDismissHomeArchiveFailed: () -> Unit = {},
+    foldersState: FoldersUiState = FoldersUiState(),
+    foldersActions: FoldersActions = FoldersActions(),
     model: TabSelectionViewModel = viewModel()
 ) {
     val selected by model.selectedTab.collectAsState()
@@ -67,10 +74,17 @@ fun MainTabsScreen(
                     onDismissArchiveFailed = onDismissHomeArchiveFailed,
                     modifier = Modifier.fillMaxSize().testTag("sample_home_content")
                 )
-                AppTab.FOLDERS -> FoldersScreen(
-                    parentPadding,
-                    Modifier.fillMaxSize().testTag("sample_folders_content")
-                )
+                AppTab.FOLDERS -> {
+                    FoldersVisibility(foldersActions)
+                    FoldersScreen(
+                        parentPadding,
+                        Modifier.fillMaxSize().testTag("sample_folders_content"),
+                        state = foldersState,
+                        onOpenCollection = foldersActions.onOpenCollection,
+                        onCloseCollection = foldersActions.onCloseCollection,
+                        onRetry = foldersActions.onRetry
+                    )
+                }
                 AppTab.SETTINGS -> SettingsScreen(
                     parentPadding,
                     account,
@@ -129,5 +143,23 @@ fun MainTabsScreen(
                 }
             }
         }
+    }
+}
+
+class FoldersActions(
+    val onShown: () -> Unit = {},
+    val onHidden: () -> Unit = {},
+    val onOpenCollection: (CollectionKind) -> Unit = {},
+    val onCloseCollection: () -> Unit = {},
+    val onRetry: () -> Unit = {}
+)
+
+// Reports the Folders tab entering and leaving. A configuration change recreates the screen but is not leaving it.
+@Composable
+private fun FoldersVisibility(actions: FoldersActions) {
+    val activity = LocalContext.current as? Activity
+    DisposableEffect(Unit) {
+        actions.onShown()
+        onDispose { if (activity?.isChangingConfigurations != true) actions.onHidden() }
     }
 }

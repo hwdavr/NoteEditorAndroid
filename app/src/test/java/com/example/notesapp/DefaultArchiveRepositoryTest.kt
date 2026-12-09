@@ -57,6 +57,9 @@ class DefaultArchiveRepositoryTest {
         val requests = mutableListOf<Pair<String, DeleteItemRequestDto>>()
         var beforeAnswer: () -> Unit = {}
 
+        override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+            throw UnsupportedOperationException("not used by this test")
+
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> =
             throw UnsupportedOperationException("not used by Archive")
 

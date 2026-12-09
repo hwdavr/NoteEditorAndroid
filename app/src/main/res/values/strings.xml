@@ -646,10 +646,7 @@
     <string name="sample_travel">Travel</string>
     <string name="sample_76">76 notes</string>
     <string name="sample_24">24 notes</string>
-    <string name="sample_12">12 notes</string>
     <string name="sample_9">9 notes</string>
-    <string name="sample_3">3 notes</string>
-    <string name="sample_0">0 notes</string>
     <string name="sample_notes_ideas">Notes in Ideas</string>
     <string name="sample_project">Project Synthesis: Phase 01</string>
     <string name="sample_project_body">The structural integrity of the digital atelier relies on the silent hierarchy of tonal shifts. We must priorit...</string>
@@ -697,4 +694,19 @@
         <item quantity="other">%1$s notes</item>
     </plurals>
     <string name="home_folder_note_count_compact">%1$s notes</string>
+    <string name="folders_collections_loading">Loading</string>
+    <string name="folders_collections_error">Couldn\'t load your collections.</string>
+    <string name="folders_collections_retry">Retry</string>
+    <string name="folders_count_unavailable">—</string>
+    <string name="folders_collection_empty">No items yet</string>
+    <string name="folders_collection_back">Back</string>
+    <string name="folders_untitled_folder">Untitled folder</string>
+    <plurals name="folders_collection_notes_count">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="folders_collection_items_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>

@@ -279,7 +279,7 @@ class AuthenticatedHomeJourneyTest {
         compose.onNodeWithTag(HOME_TAB).assertIsSelected()
         compose.onNodeWithText("Groceries").assertIsDisplayed()
         compose.onAllNodesWithTag(NOTE_CARD).assertCountEquals(1)
-        assertEquals(1, notes.receivedRequests().size)
+        assertEquals(1, notes.receivedRequests().count { it.query == null })
         assertEquals(0, notes.renewalCalls())
     }
 
@@ -305,8 +305,8 @@ class AuthenticatedHomeJourneyTest {
         compose.onNodeWithTag(ALL_NOTES_CARD).assertTextContains("2 notes")
         compose.onNode(hasTestTag(FOLDER_CARD) and hasText("Projects")).assertTextContains("2 notes")
         compose.onAllNodesWithTag(NOTE_CARD).assertCountEquals(2)
-        assertEquals(1, notes.receivedRequests().size)
-        val request = notes.receivedRequests().single()
+        assertEquals(1, notes.receivedRequests().count { it.query == null })
+        val request = notes.receivedRequests().single { it.query == null }
         assertEquals("GET", request.method)
         assertEquals("/v1/items", request.path)
         assertEquals(null, request.query)

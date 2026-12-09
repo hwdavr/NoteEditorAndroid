@@ -16,31 +16,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.model.CollectionKind
+import com.example.notesapp.ui.folders.screen.CollectionListScreen
+import com.example.notesapp.ui.folders.screen.CollectionTiles
+import com.example.notesapp.ui.folders.screen.CollectionsError
+import com.example.notesapp.ui.folders.viewmodel.CollectionsUiState
+import com.example.notesapp.ui.folders.viewmodel.FoldersUiState
 import com.example.notesapp.ui.theme.AppColors
 
+// The Collections tiles are the account's own; search, the folder tree and Shared are still sample content.
 @Composable
-fun FoldersScreen(parentPadding: PaddingValues, modifier: Modifier = Modifier) {
+fun FoldersScreen(
+    parentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    state: FoldersUiState = FoldersUiState(),
+    onOpenCollection: (CollectionKind) -> Unit = {},
+    onCloseCollection: () -> Unit = {},
+    onRetry: () -> Unit = {}
+) {
+    val loaded = state.collections as? CollectionsUiState.Loaded
+    if (loaded != null && state.open != null) {
+        CollectionListScreen(
+            parentPadding,
+            state.open,
+            loaded.items(state.open),
+            onCloseCollection,
+            modifier
+        )
+        return
+    }
+    // The approved frame's content column is 350 dp wide, 15 dp from the left.
     Column(
-        modifier.padding(parentPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier.padding(parentPadding).verticalScroll(rememberScrollState())
+            .padding(start = 15.dp, top = 9.dp, end = 25.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AppSearch()
         AppSectionTitle(R.string.sample_collections)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                Triple(R.string.sample_all, R.string.sample_12, R.drawable.ic_notebook),
-                Triple(R.string.sample_favorites, R.string.sample_3, R.drawable.ic_star),
-                Triple(R.string.sample_archive, R.string.sample_0, R.drawable.ic_archive)
-            ).forEachIndexed { index, (title, count, icon) ->
-                val tint = listOf(AppColors.IconNotebook, AppColors.IconStar, AppColors.IconFolder)[index]
-                val color = listOf(AppColors.Gray, AppColors.Yellow, AppColors.Purple)[index]
-                AppCard(color, Modifier.weight(1f)) {
-                    AppIcon(icon, tint)
-                    AppText(title)
-                    AppText(count, 12, AppColors.Secondary)
-                }
-            }
-        }
+        CollectionTiles(state.collections, onOpenCollection)
+        if (state.collections == CollectionsUiState.Error) CollectionsError(onRetry)
         FolderSection(R.string.sample_my_notes)
         listOf(
             R.string.sample_personal,
@@ -74,7 +88,7 @@ private fun FolderRow(title: Int, nested: Boolean, note: Boolean) {
         if (!note) AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
         AppIcon(
             if (note) R.drawable.ic_file_text else R.drawable.ic_folder,
-            if (note) AppColors.IconNote else AppColors.IconFolder
+            AppColors.IconFolder
         )
         AppText(title)
         Spacer(Modifier.weight(1f))

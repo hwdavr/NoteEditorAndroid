@@ -61,6 +61,9 @@ class DefaultNoteTitleRepositoryTest {
             request: DeleteItemRequestDto
         ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
 
+        override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+            throw UnsupportedOperationException("not used by this test")
+
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> {
             tokens.add(authorization)
             val outcome = outcomes[calls++]
@@ -118,6 +121,9 @@ class DefaultNoteTitleRepositoryTest {
     fun testSessionChangeWhileRequestRunsDiscardsTheResult() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+                throw UnsupportedOperationException("not used by this test")
+
             override suspend fun archiveItem(
                 authorization: String,
                 itemId: String,
@@ -269,6 +275,9 @@ class DefaultNoteTitleRepositoryTest {
     fun testLoadPreviewDiscardsResponseWhenSessionEndsDuringRequest() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
+                throw UnsupportedOperationException("not used by this test")
+
             override suspend fun archiveItem(
                 authorization: String,
                 itemId: String,
