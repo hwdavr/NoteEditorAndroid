@@ -45,7 +45,7 @@ Feature and enhancement workflows implement approved behavior before invoking th
 ## Execute
 
 ### 1. Analyze runtime and test scope
-Bug fix: write `summary.md` `## Tests` (reproduction test first) for what the plan's `## Verification` names, then implement it. Sliced lane: write the slice's `### Tests` table in its `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)) — one primary test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer, with the real test file, method, and exact command — then implement it; a legacy workspace uses its `test-plan.md` rows and `feature_list.json` entry. When a journey is required (Journey required Yes in the plan's `## Slices`, written as the slice's `### Production Journey`; or a bug fix's `summary.md` `## Production Journey Boundary`), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
+Bug fix: write `summary.md` `## Tests` (reproduction test first) for what the plan's `## Verification` names, then implement it. Sliced lane: write the slice's `### Tests` table in its `summary.md` section ([summary template](../../../../harness/templates/summary-template.md)) — one primary test per In scope `AC-###` the plan's Acceptance Coverage gives the slice, at the named layer — then implement it, tagged with what it covers instead of naming it in the row (`harness/scripts/lib/test_tags.py`); a legacy workspace uses its `test-plan.md` rows and `feature_list.json` entry. When a journey is required (Journey required Yes in the plan's `## Slices`, written as the slice's `### Production Journey`; or a bug fix's `summary.md` `## Production Journey Boundary`), implement the named acceptance-test owner as a production-entry journey with the declared actions, return boundary, and visible post-return assertion. Read the Rule Applicability matrix in `implementation-plan.md`. Every `Required` Rule Applicability row must have test, static-check, or review evidence.
 
 First determine whether any affected behavior requires instrumented evidence: Compose interaction,
 navigation, lifecycle, Android SDK or platform behavior, permissions, device capabilities, or an
@@ -102,6 +102,8 @@ when the required capability or availability calls for one. Do not run unfiltere
 `testDebugUnitTest`, `koverLog`, or full coverage reports in this skill. The later workflow or CI
 gate owns repository-wide test and coverage evidence.
 
+Copy the final runs' JUnit XML (`app/build/test-results/`, and the instrumented runner's report) to
+`$FEATURE_DIR/evidence/test-results/android/`: the gates find each tagged test's result there.
 Record each selected test ID or method, exact command, exit code, non-zero executed test count,
 and runtime in the stage evidence. Keep verbose output in a referenced log or generated report.
 Do not report project coverage from a scoped test run.
@@ -111,11 +113,10 @@ acceptance-test traceability checker (a common gate) in evaluation mode from the
 
     bash harness/scripts/check-acceptance-test-traceability.sh --platform android "$FEATURE_DIR" --evaluate "$FEATURE_ID"
 
-The gate requires every selected acceptance Test ID to name a real Kotlin test method,
-a suite-scoped Gradle selector, and any declared shared JSON scenario to be referenced
-from the named method. For a required production journey, also run
-`bash harness/scripts/check-journey-test-contract.sh --platform android` with the planned test file,
-method, and production entry point; the source checker must find the real graph,
+The gate requires every selected acceptance Test ID to have a tagged Kotlin test in its layer
+and any declared shared JSON scenario to be referenced from that test. For a required production
+journey, also run `bash harness/scripts/check-journey-test-contract.sh --platform android` with the
+tagged test's file, method, and the production entry point; the source checker must find the real graph,
 gestures, return boundary, and visible post-return assertion.
 
 ---
@@ -125,8 +126,7 @@ gestures, return boundary, and visible post-return assertion.
 New or updated test files.
 New or updated shared JSON scenarios in `sharedContracts/test-scenarios/`.
 
-Record the declared methods, shared scenarios, exact selectors, and GREEN test counts in the
-active summary. Record coverage later from the repository-wide gate. Bug reproduction RED
+Record the covered test IDs, shared scenarios, and GREEN test counts in the active summary. Record coverage later from the repository-wide gate. Bug reproduction RED
 evidence remains in the bug specification and its dedicated stage evidence.
 
 ---

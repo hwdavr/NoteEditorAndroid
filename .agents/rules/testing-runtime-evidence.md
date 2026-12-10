@@ -17,7 +17,7 @@ Android mechanics for split rule `RUNTIME-EVIDENCE` (`.agents/project-rules.yml`
 Primary evidence launches `createAndroidComposeRule<ProductionActivity>()` with its shipped manifest
 configuration; never `setContent` over it. Tap the real input, wait for non-zero IME insets/visibility
 (`WindowInsetsCompat`, root window insets), assert bounds in window coordinates against the keyboard top,
-dismiss, and assert restoration. Record methods and runner XML in the `IME Production Boundary` table.
+dismiss, and assert restoration. Tag the tests and keep their runner XML as the common rule says.
 
 ## UI Conformance Evidence
 

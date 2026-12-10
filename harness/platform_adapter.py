@@ -320,6 +320,54 @@ def journey_methods_executed(project_root, start_ns, output, expected_methods):
 
 
 # ---------------------------------------------------------------------------------------------
+# Tests found by the tags in their comments (lib/test_tags.py)
+# ---------------------------------------------------------------------------------------------
+class TEST_TAGS:
+    ROOTS = ["app/src/test", "app/src/testDebug", "app/src/androidTest"]
+    SUFFIX = ".kt"
+    CLASS = re.compile(r"^([ \t]*)(?:(?:internal|private|public|abstract|open|final)\s+)*class\s+(\w+)")
+    FUNCTION = re.compile(rf"^([ \t]*)(?:@[\w.]+(?:\([^)]*\))?\s+)*{_MODIFIERS}fun\s+(`[^`]+`|\w+)\s*\(")
+    RESULT_KINDS = "JUnit XML (app/build/test-results and the instrumented runner's output)"
+    # The shipped Activity an IME boundary test launches.
+    PRODUCTION_ENTRY = "MainActivity"
+
+    @staticmethod
+    def is_test(declaration, method):
+        return re.search(r"@(?:org\.junit\.)?(?:Test|ParameterizedTest|TestFactory|TestTemplate)\b", declaration) is not None
+
+    @staticmethod
+    def is_ui_test(path):
+        return path.startswith("app/src/androidTest/")
+
+    @staticmethod
+    def is_review_capture(path):
+        return "/roborazzi/" in path and path.endswith("ReviewCaptureTest.kt")
+
+    @staticmethod
+    def preview_target(project_root, state_id):
+        return []
+
+    @staticmethod
+    def key(test):
+        return f"{test.package}.{test.cls}#{test.method}" if test.package else f"{test.cls}#{test.method}"
+
+    @staticmethod
+    def command(test):
+        if TEST_TAGS.is_ui_test(test.path):
+            return f"bash {RUNNER} --class {TEST_TAGS.key(test)}"
+        return f'./gradlew testDebugUnitTest --tests "{TEST_TAGS.key(test).split("#")[0]}"'
+
+    @staticmethod
+    def results(folder):
+        found = []
+        for path in sorted(Path(folder).rglob("*.xml")):
+            for case in ET.parse(path).getroot().iter("testcase"):
+                failed = any(case.find(tag) is not None for tag in ("failure", "error", "skipped"))
+                found.append((f'{case.get("classname", "")}#{case.get("name", "").split("[")[0]}', not failed))
+        return found
+
+
+# ---------------------------------------------------------------------------------------------
 # Quick change (check-quick-change.sh)
 # ---------------------------------------------------------------------------------------------
 class QUICK_CHANGE:
@@ -503,7 +551,8 @@ class UI_CONTRACT:
             return None
         main_screens = {name for name in UI_CONTRACT._source_functions(project_root, MAIN_SOURCE_DIR)
                         if UI_CONTRACT._SCREEN_NAME.search(name)}
-        helpers = UI_CONTRACT._source_functions(project_root, TEST_SOURCE_DIR)
+        # A helper declared in the capture's own file wins over a same-named one in another test file.
+        helpers = {**UI_CONTRACT._source_functions(project_root, TEST_SOURCE_DIR), **bodies}
         pending, seen, reached, text = [bodies[method]], {method}, False, ""
         while pending:
             body = pending.pop()

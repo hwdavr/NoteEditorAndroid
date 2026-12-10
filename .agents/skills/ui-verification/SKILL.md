@@ -28,7 +28,7 @@ Never record, commit, or compare a screenshot golden (`recordRoborazziDebug`,
 ## Load
 
 - `docs/product/design_system.md` (tokens, components, Component Registry).
-- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the visual slice's `summary.md` `### UI State Verification` (bug fix: `summary.md` `## UI State Verification`; fast and standard: `intent.md` `### UI State Verification`),
+- `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the tests tagged `state:<State ID>` (`harness/scripts/lib/test_tags.py`; plans name no test),
   and `implementation-plan.md` → UI State Stages.
 - rule `RUNTIME-EVIDENCE`; Compose, localization, navigation, and security
   rules only when Required, excepted, or diff-triggered.
@@ -52,7 +52,9 @@ All must exit 0. Missing runtime for a required instrumented check is Blocked, n
 Each state's `*ReviewCaptureTest` (under `app/src/test/java/<package>/roborazzi/`) renders the
 production Composable with `@Config(qualifiers = "w<W>dp-h<H>dp-<density>")` matching the state's
 Viewport and the Pen export scale, the state's fixture, theme, locale, and font scale. Copy each
-capture to `$FEATURE_DIR/evidence/ui/<state-id>.png`. Capture tests are excluded from the normal unit
+capture to `$FEATURE_DIR/evidence/ui/<state-id>.png`. Tag each capture test `state:<State ID>` (one
+per state), and copy the final capture and layout runs' JUnit XML to
+`$FEATURE_DIR/evidence/test-results/android/`. Capture tests are excluded from the normal unit
 suite; generate review images explicitly:
 
 ```bash
@@ -60,8 +62,8 @@ suite; generate review images explicitly:
 ```
 
 Structural tests stay outside the `roborazzi` package and run normally. Release unit tests always
-exclude capture tests because their UI-test manifest is debug-only. Every capture command in the test
-plan carries the record flag. Never resize a capture or a design export to make them match — a size mismatch is a contract error to fix. For a `screen-frame` state the review
+exclude capture tests because their UI-test manifest is debug-only. Every capture run carries the
+record flag. Never resize a capture or a design export to make them match — a size mismatch is a contract error to fix. For a `screen-frame` state the review
 capture must reach a production screen function; a state that shows a bottom sheet, modal, or dialog
 must also use `captureScreenRoboImage` so every window is captured. `check-ui-contract.py` enforces
 both (see `ui-screen-frame-capture-contract-test.py`).
@@ -83,7 +85,7 @@ is a Critical difference.
 
 ### 3. Structural checks
 
-Run each state's structural test (JVM semantics or instrumented). It asserts presence, order,
+Run each state's structural test (JVM semantics or instrumented, tagged `state:<State ID>`). It asserts presence, order,
 visibility, clipping/overlap, and bounds against the contract tolerance for every critical element,
 using stable visual `testTag`s and density-correct dp conversion. A failure returns to implementation.
 
@@ -136,8 +138,8 @@ bash harness/scripts/check-rendered-output-contract.sh --platform android \
 ## Output
 
 Copy `harness/templates/ui-verification-template.json` to `$FEATURE_DIR/ui_verification.json` and
-fill one `state_results` entry per `UI_contract.md` state (capture, review-capture test, structural
-check and result, reused components, decision, approver, date, notes, result). A change covering
+fill one `state_results` entry per `UI_contract.md` state (capture and its `capture_sha256`, reused
+components, decision, approver, date, notes, result). A change covering
 both apps keeps one file keyed by platform (`"platforms": {"android": …, "ios": …}`). Validate:
 
 ```bash
