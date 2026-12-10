@@ -141,7 +141,9 @@ class DefaultNoteTitleRepository @Inject constructor(
             body = HomePreviewContentMapper.toPreviewText(item.content),
             folderIds = folderIds,
             version = item.version,
-            editable = item.accessRole == FULL_ACCESS_ROLE
+            editable = item.accessRole == FULL_ACCESS_ROLE,
+            isFavorite = item.isFavorite == true,
+            parentId = item.parentId?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 

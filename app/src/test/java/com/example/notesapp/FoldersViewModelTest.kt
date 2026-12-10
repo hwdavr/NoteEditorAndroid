@@ -5,6 +5,8 @@ import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.model.SignInResult
 import com.example.notesapp.domain.auth.model.SignOutResult
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.ItemsChanged
 import com.example.notesapp.domain.notes.model.CollectionItem
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.CollectionKind
@@ -78,7 +80,7 @@ class FoldersViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun model() = FoldersViewModel(sessions, repository)
+    private fun model() = FoldersViewModel(sessions, repository, ItemChangeBus())
 
     @Test
     fun countsPerCollection() {
@@ -199,6 +201,18 @@ class FoldersViewModelTest {
     }
 
     @Test
+    fun aMoveReloadsTheTreeWithItsDestinationExpanded() {
+        val bus = ItemChangeBus()
+        repository.next = { CollectionsResult.Loaded(Collections(tree = tree)) }
+        val model = FoldersViewModel(sessions, repository, bus).also { it.onShown() }
+        assertEquals(false, model.uiState.value.treeRows.single { it.id == "work" }.expanded)
+
+        bus.announce(ItemsChanged(expandFolderId = "work"))
+
+        assertEquals(true, model.uiState.value.treeRows.single { it.id == "work" }.expanded)
+    }
+
+    @Test
     fun emptyTree() {
         repository.next = { CollectionsResult.Loaded(Collections()) }
         val model = model()
@@ -215,7 +229,6 @@ class FoldersViewModelTest {
         val model = model()
         model.onShown()
         model.openAdd(null)
-        model.openActions("work")
         assertEquals(FoldersUiState(CollectionsUiState.Loading), model.uiState.value)
 
         repository.next = { CollectionsResult.Failed }
@@ -298,18 +311,12 @@ class FoldersViewModelTest {
     }
 
     @Test
-    fun actionsSheets() {
+    fun targetsForTheActionsSheet() {
         val model = treeModel()
-        model.openActions("work")
-        assertEquals(
-            FoldersSheetUi.Actions("work", CollectionItemType.FOLDER, "work"),
-            model.uiState.value.sheet
-        )
-        model.dismissSheet()
-        model.openActions("todo")
-        assertEquals(CollectionItemType.NOTE, (model.uiState.value.sheet as FoldersSheetUi.Actions).type)
-        model.dismissSheet()
-        assertEquals(null, model.uiState.value.sheet)
+        val folder = model.targetFor("work")!!
+        assertEquals(CollectionItemType.FOLDER, folder.type)
+        assertEquals(CollectionItemType.NOTE, model.targetFor("todo")!!.type)
+        assertEquals(null, model.targetFor("missing"))
         assertEquals(0, repository.creates.size)
     }
 

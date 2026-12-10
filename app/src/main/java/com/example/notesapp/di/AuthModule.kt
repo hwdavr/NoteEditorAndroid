@@ -12,14 +12,14 @@ import com.example.notesapp.data.auth.repository.DefaultSessionRepository
 import com.example.notesapp.data.notes.remote.NotesApiConfig
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.data.notes.remote.createNotesService
-import com.example.notesapp.data.notes.repository.DefaultArchiveRepository
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
+import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
-import com.example.notesapp.domain.notes.repository.ArchiveRepository
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
+import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import dagger.Binds
 import dagger.Module
@@ -60,11 +60,11 @@ abstract class AuthBindingsModule {
 
     @Binds
     @Singleton
-    abstract fun bindArchiveRepository(repository: DefaultArchiveRepository): ArchiveRepository
+    abstract fun bindCollectionsRepository(repository: DefaultCollectionsRepository): CollectionsRepository
 
     @Binds
     @Singleton
-    abstract fun bindCollectionsRepository(repository: DefaultCollectionsRepository): CollectionsRepository
+    abstract fun bindItemActionsRepository(repository: DefaultItemActionsRepository): ItemActionsRepository
 }
 
 @Module

@@ -31,7 +31,16 @@ internal object CollectionsMapper {
         val ids = owned.map { it.item.id }.toSet()
         return owned.map {
             val parent = it.dto.parentId?.trim()?.takeIf { id -> id.isNotEmpty() && id in ids && id != it.item.id }
-            TreeItem(it.item.id, it.item.type, it.item.name, parent, it.dto.sortKey.orEmpty())
+            TreeItem(
+                id = it.item.id,
+                type = it.item.type,
+                name = it.item.name,
+                parentId = parent,
+                sortKey = it.dto.sortKey.orEmpty(),
+                version = it.dto.version,
+                isFavorite = it.dto.isFavorite == true,
+                description = if (it.item.type == CollectionItemType.FOLDER) it.dto.content.orEmpty() else ""
+            )
         }.sortedWith(compareBy<TreeItem> { it.sortKey }.thenBy { it.id })
     }
 

@@ -57,6 +57,8 @@ private const val ARCHIVED_QUERY = "includeDeleted=true"
 private const val COLLECTION_VISITS = 4
 private const val CREATED_STATUS = 201
 private val CREATE_PATHS = setOf("/v1/folders", "/v1/notes")
+private val CHANGE_METHODS = setOf("PATCH", "DELETE")
+private const val FAILED_STATUS = 500
 
 // Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
 @Retention(AnnotationRetention.RUNTIME)
@@ -102,6 +104,9 @@ class NotesFixture private constructor(
     // The JSON bodies of the creates the app sent, in arrival order.
     val createBodies = CopyOnWriteArrayList<String>()
     private val served = AtomicInteger(0)
+
+    // sheet-actions: the item changes the app sent, as "METHOD path" to JSON body, in arrival order.
+    val changes = CopyOnWriteArrayList<Pair<String, String>>()
 
     init {
         server.dispatcher = object : Dispatcher() {
@@ -152,6 +157,9 @@ class NotesFixture private constructor(
             it.authorization == token && it.query == query && it.consumed.compareAndSet(false, true)
         }
         if (request.method == "POST" && path in CREATE_PATHS) return answerCreate(request, path, credential)
+        if (request.method in CHANGE_METHODS && path.startsWith("$NOTES_PATH/")) {
+            return answerChange(request, path, credential)
+        }
         val wellFormed = request.method == "GET" && path == NOTES_PATH
         if (!wellFormed || step == null) {
             record(NotesReceipt(request.method.orEmpty(), path, query, credential, UNMATCHED_STATUS))
@@ -173,6 +181,15 @@ class NotesFixture private constructor(
         record(NotesReceipt("POST", path, null, credential, CREATED_STATUS))
         return MockResponse().setResponseCode(CREATED_STATUS).setHeader("Content-Type", "application/json")
             .setBody("{}")
+    }
+
+    // sheet-actions: a change is answered "merged", or 500 for the failing case.
+    private fun answerChange(request: RecordedRequest, path: String, credential: String): MockResponse {
+        changes.add("${request.method} $path" to request.body.readUtf8())
+        val status = if (caseName == "sheet-actions-failing") FAILED_STATUS else 200
+        record(NotesReceipt(request.method.orEmpty(), path, null, credential, status))
+        return MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json")
+            .setBody("""{"status":"merged","item":null}""")
     }
 
     private fun record(receipt: NotesReceipt) {
@@ -229,6 +246,22 @@ class NotesFixture private constructor(
             ).put("renewal", JSONObject.NULL)
         }
 
+        // sheet-actions: Home, the first Folders load, then every picker load and reload with the case's later tree.
+        private fun sheetActionsCase(name: String): JSONObject {
+            val tree = treeCase().getJSONArray("notes")
+            val first = tree.getJSONObject(1)
+            val later = JSONArray(first.getJSONArray("body").toString())
+            if (name == "sheet-actions-renamed") later.getJSONObject(0).put("name", "Work Trips")
+            if (name == "sheet-actions-archived") {
+                later.remove(0)
+                later.remove(0)
+            }
+            val next = JSONObject(first.toString()).put("body", later)
+            val steps = JSONArray().put(tree.getJSONObject(0)).put(first)
+            repeat(COLLECTION_VISITS) { steps.put(JSONObject(next.toString())) }
+            return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
+        }
+
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
         fun start(caseName: String, root: JSONObject): NotesFixture {
             val case = root.getJSONObject("cases").optJSONObject(caseName) ?: if (caseName == "home-preview-items") {
@@ -247,6 +280,8 @@ class NotesFixture private constructor(
                 ).put("renewal", JSONObject.NULL)
             } else if (caseName == "folders-tree") {
                 treeCase()
+            } else if (caseName.startsWith("sheet-actions")) {
+                sheetActionsCase(caseName)
             } else if (caseName.startsWith("folder-collections")) {
                 collectionsCase(caseName)
             } else {
@@ -332,6 +367,9 @@ class NotesFixtureRule : ExternalResource() {
     fun renewalCalls(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.renewalCalls()
 
     fun createBodies(): List<String> = checkNotNull(fixture) { "Notes fixture is not running" }.createBodies.toList()
+
+    fun changes(): List<Pair<String, String>> =
+        checkNotNull(fixture) { "Notes fixture is not running" }.changes.toList()
 
     fun releaseHeld() {
         checkNotNull(fixture) { "Notes fixture is not running" }.releaseHeld()

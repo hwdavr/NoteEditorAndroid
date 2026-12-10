@@ -41,9 +41,5 @@ val TREE_REVIEW_STATES: Map<String, FoldersUiState> = mapOf(
     "folders-add-name-note" to ready(
         FoldersSheetUi.Name(CollectionItemType.NOTE, "personal", "Personal", "Packing list")
     ),
-    "folders-add-name-failed" to ready(NAME_FOLDER.copy(failed = true)),
-    "folders-folder-actions" to ready(FoldersSheetUi.Actions("personal", CollectionItemType.FOLDER, "Personal")),
-    "folders-note-actions" to ready(
-        FoldersSheetUi.Actions("hong-kong", CollectionItemType.NOTE, "Hong Kong Itinerary")
-    )
+    "folders-add-name-failed" to ready(NAME_FOLDER.copy(failed = true))
 )

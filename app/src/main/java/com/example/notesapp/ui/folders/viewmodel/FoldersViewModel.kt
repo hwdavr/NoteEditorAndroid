@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.model.CollectionItem
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.CollectionKind
@@ -13,6 +14,7 @@ import com.example.notesapp.domain.notes.model.CreateItemResult
 import com.example.notesapp.domain.notes.model.SortKeys
 import com.example.notesapp.domain.notes.model.TreeItem
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
+import com.example.notesapp.ui.items.viewmodel.ItemTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -69,8 +71,6 @@ sealed interface FoldersSheetUi {
     ) : FoldersSheetUi {
         val canCreate: Boolean get() = name.isNotBlank() && !creating
     }
-
-    data class Actions(val id: String, val type: CollectionItemType, val name: String?) : FoldersSheetUi
 }
 
 // open is the collection whose list is shown; null shows the tiles. treeRows is empty until the items are loaded.
@@ -101,7 +101,8 @@ internal fun visibleRows(tree: List<TreeItem>, expanded: Set<String>): List<Tree
 @HiltViewModel
 class FoldersViewModel @Inject constructor(
     sessions: SessionRepository,
-    private val repository: CollectionsRepository
+    private val repository: CollectionsRepository,
+    private val bus: ItemChangeBus
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(FoldersUiState())
     val uiState: StateFlow<FoldersUiState> = mutableState.asStateFlow()
@@ -117,6 +118,14 @@ class FoldersViewModel @Inject constructor(
                 .map { (it as? SessionState.SignedIn)?.generation }
                 .distinctUntilChanged()
                 .collect(::onSessionChanged)
+        }
+        // A merged change reloads the tree and counts; a move also opens the destination folder.
+        viewModelScope.launch {
+            bus.changes.collect { change ->
+                if (!visible || generation == null) return@collect
+                change.expandFolderId?.let { expanded = expanded + it }
+                load(keepExpanded = true)
+            }
         }
     }
 
@@ -203,10 +212,9 @@ class FoldersViewModel @Inject constructor(
         }
     }
 
-    // The actions sheets list their options disabled; nothing changes data.
-    fun openActions(id: String) {
-        val item = loadedTree()?.firstOrNull { it.id == id } ?: return
-        mutableState.value = mutableState.value.copy(sheet = FoldersSheetUi.Actions(item.id, item.type, item.name))
+    // The item behind a row's more button, for the shared item actions sheet. Null until the tree is loaded.
+    fun targetFor(id: String): ItemTarget? = loadedTree()?.firstOrNull { it.id == id }?.let {
+        ItemTarget(it.id, it.type, it.name, it.version, it.isFavorite, it.parentId, it.description)
     }
 
     fun dismissSheet() {

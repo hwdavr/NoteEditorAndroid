@@ -35,7 +35,9 @@ import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.CollectionKind
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.folders.viewmodel.FoldersUiState
-import com.example.notesapp.ui.notes.viewmodel.HomeNoteActionUi
+import com.example.notesapp.ui.items.screen.ItemActions
+import com.example.notesapp.ui.items.screen.ItemActionsHost
+import com.example.notesapp.ui.items.viewmodel.ItemActionsUiState
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.tabs.viewmodel.AppTab
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
@@ -48,100 +50,97 @@ fun MainTabsScreen(
     homeState: HomeUiState = HomeUiState.Idle,
     onRetryHome: () -> Unit = {},
     onSelectHomeFolder: (String?) -> Unit = {},
-    homeNoteAction: HomeNoteActionUi = HomeNoteActionUi.None,
     onOpenHomeNoteOptions: (String) -> Unit = {},
-    onDismissHomeNoteOptions: () -> Unit = {},
-    onArchiveHomeNote: () -> Unit = {},
-    onDismissHomeArchiveFailed: () -> Unit = {},
     foldersState: FoldersUiState = FoldersUiState(),
     foldersActions: FoldersActions = FoldersActions(),
+    itemState: ItemActionsUiState = ItemActionsUiState(),
+    itemActions: ItemActions = ItemActions(),
     model: TabSelectionViewModel = viewModel()
 ) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
     val bottomPadding = maxOf(18.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
-    Column(Modifier.fillMaxSize().background(AppColors.Background)) {
-        Box(Modifier.weight(1f)) {
-            when (selected) {
-                AppTab.HOME -> HomeScreen(
-                    parentPadding,
-                    homeState,
-                    onRetryHome,
-                    onSelectFolder = onSelectHomeFolder,
-                    noteAction = homeNoteAction,
-                    onOpenNoteOptions = onOpenHomeNoteOptions,
-                    onDismissNoteOptions = onDismissHomeNoteOptions,
-                    onArchiveNote = onArchiveHomeNote,
-                    onDismissArchiveFailed = onDismissHomeArchiveFailed,
-                    modifier = Modifier.fillMaxSize().testTag("sample_home_content")
-                )
-                AppTab.FOLDERS -> {
-                    FoldersVisibility(foldersActions)
-                    FoldersScreen(
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(AppColors.Background)) {
+            Box(Modifier.weight(1f)) {
+                when (selected) {
+                    AppTab.HOME -> HomeScreen(
                         parentPadding,
-                        Modifier.fillMaxSize().testTag("sample_folders_content"),
-                        state = foldersState,
-                        actions = foldersActions
+                        homeState,
+                        onRetryHome,
+                        onSelectFolder = onSelectHomeFolder,
+                        onOpenNoteOptions = onOpenHomeNoteOptions,
+                        modifier = Modifier.fillMaxSize().testTag("sample_home_content")
+                    )
+                    AppTab.FOLDERS -> {
+                        FoldersVisibility(foldersActions)
+                        FoldersScreen(
+                            parentPadding,
+                            Modifier.fillMaxSize().testTag("sample_folders_content"),
+                            state = foldersState,
+                            actions = foldersActions
+                        )
+                    }
+                    AppTab.SETTINGS -> SettingsScreen(
+                        parentPadding,
+                        account,
+                        onSignOut,
+                        Modifier.fillMaxSize().testTag("sample_settings_content")
                     )
                 }
-                AppTab.SETTINGS -> SettingsScreen(
-                    parentPadding,
-                    account,
-                    onSignOut,
-                    Modifier.fillMaxSize().testTag("sample_settings_content")
-                )
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(
-                start = 16.dp,
-                top = 12.dp,
-                end = 16.dp,
-                bottom = bottomPadding
-            ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf(
-                Triple(AppTab.HOME, R.string.sample_home, R.drawable.ic_house),
-                Triple(AppTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
-                Triple(AppTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
-            ).forEach { (tab, title, icon) ->
-                val active = selected == tab
-                val tag = when (tab) {
-                    AppTab.HOME -> "sample_tab_home"
-                    AppTab.FOLDERS -> "sample_tab_folders"
-                    AppTab.SETTINGS -> "sample_tab_settings"
-                }
-                Column(
-                    Modifier.weight(
-                        1f
-                    ).height(
-                        if (selected == AppTab.FOLDERS) 50.dp else 54.dp
-                    ).background(
-                        color = when {
-                            !active -> AppColors.Background
-                            tab == AppTab.HOME -> AppColors.Primary
-                            else -> AppColors.Accent
-                        },
-                        shape = RoundedCornerShape(30.dp)
-                    ).selectable(selected = active, role = Role.Tab, onClick = {
-                        model.selectTab(tab)
-                    }).testTag(
-                        tag
-                    ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painterResource(icon),
-                        contentDescription = stringResource(title),
-                        tint = if (active) AppColors.Surface else AppColors.Secondary
-                    )
-                    AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+            Row(
+                Modifier.fillMaxWidth().padding(
+                    start = 16.dp,
+                    top = 12.dp,
+                    end = 16.dp,
+                    bottom = bottomPadding
+                ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    Triple(AppTab.HOME, R.string.sample_home, R.drawable.ic_house),
+                    Triple(AppTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
+                    Triple(AppTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
+                ).forEach { (tab, title, icon) ->
+                    val active = selected == tab
+                    val tag = when (tab) {
+                        AppTab.HOME -> "sample_tab_home"
+                        AppTab.FOLDERS -> "sample_tab_folders"
+                        AppTab.SETTINGS -> "sample_tab_settings"
+                    }
+                    Column(
+                        Modifier.weight(
+                            1f
+                        ).height(
+                            if (selected == AppTab.FOLDERS) 50.dp else 54.dp
+                        ).background(
+                            color = when {
+                                !active -> AppColors.Background
+                                tab == AppTab.HOME -> AppColors.Primary
+                                else -> AppColors.Accent
+                            },
+                            shape = RoundedCornerShape(30.dp)
+                        ).selectable(selected = active, role = Role.Tab, onClick = {
+                            model.selectTab(tab)
+                        }).testTag(
+                            tag
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painterResource(icon),
+                            contentDescription = stringResource(title),
+                            tint = if (active) AppColors.Surface else AppColors.Secondary
+                        )
+                        AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+                    }
                 }
             }
         }
+        ItemActionsHost(itemState, itemActions)
     }
 }
 

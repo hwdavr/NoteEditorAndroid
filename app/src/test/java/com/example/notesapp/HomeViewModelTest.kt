@@ -13,14 +13,14 @@ import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.model.SignInResult
 import com.example.notesapp.domain.auth.model.SignOutResult
 import com.example.notesapp.domain.auth.repository.SessionRepository
-import com.example.notesapp.domain.notes.model.ArchiveResult
+import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.ItemsChanged
+import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.domain.notes.model.HomePreview
 import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.model.NoteTitle
-import com.example.notesapp.domain.notes.repository.ArchiveRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
-import com.example.notesapp.ui.notes.viewmodel.HomeNoteActionUi
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
@@ -84,30 +84,19 @@ class HomeViewModelTest {
         }
     }
 
-    private class FakeArchives : ArchiveRepository {
-        val calls = CopyOnWriteArrayList<Pair<Long, String>>()
-        var next: suspend (NoteTitle) -> ArchiveResult = { ArchiveResult.Archived(it.id) }
-
-        override suspend fun archive(generation: Long, note: NoteTitle): ArchiveResult {
-            calls.add(generation to note.id)
-            return next(note)
-        }
-    }
-
     private val compose = createComposeRule()
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private lateinit var sessions: FakeSessions
     private lateinit var previews: FakePreviews
-    private lateinit var archives: FakeArchives
+    private val bus = ItemChangeBus()
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         sessions = FakeSessions()
         previews = FakePreviews()
-        archives = FakeArchives()
     }
 
     @After
@@ -119,7 +108,7 @@ class HomeViewModelTest {
     fun sharedLoading() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
 
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value) }
@@ -133,7 +122,7 @@ class HomeViewModelTest {
     fun sameSharedLoading() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
 
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value) }
@@ -193,7 +182,7 @@ class HomeViewModelTest {
                 )
             }
         }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         assertEquals(HomeUiState.Error, model.uiState.value)
 
@@ -219,7 +208,7 @@ class HomeViewModelTest {
                 newResult.await()
             }
         }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         sessions.signedIn(2L)
         assertEquals(HomeUiState.Loading, model.uiState.value)
@@ -289,7 +278,7 @@ class HomeViewModelTest {
     @Test
     fun sharedFailure() {
         previews.next = { HomePreviewResult.Failed }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value, onRetry = model::retry) }
 
@@ -335,7 +324,7 @@ class HomeViewModelTest {
     @Test
     fun retryReloadsPreviewsAfterFailure() {
         previews.next = { HomePreviewResult.Failed }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         assertEquals(HomeUiState.Error, model.uiState.value)
 
@@ -363,7 +352,7 @@ class HomeViewModelTest {
     @Test
     fun sessionEndedResultKeepsHomeInLoadingState() {
         previews.next = { HomePreviewResult.SessionEnded }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
 
         sessions.signedIn(1L)
 
@@ -435,7 +424,7 @@ class HomeViewModelTest {
             attempt += 1
             if (attempt == 1) HomePreviewResult.Failed else HomePreviewResult.Loaded(workPreview())
         }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         assertEquals(HomeUiState.Error, model.uiState.value)
 
@@ -466,7 +455,7 @@ class HomeViewModelTest {
     fun selectingBeforeTheLoadOrAnUnknownFolderIsIgnored() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
 
         model.selectFolder("work")
@@ -479,91 +468,47 @@ class HomeViewModelTest {
         assertEquals(2, state.notes.size)
     }
 
-    // Archive: the note leaves Home only after the server merges it; the folder counts follow the note.
+    // The shared actions sheet needs the note's version, favorite flag, parent and access.
     @Test
-    fun archiveMergedRemovesTheNoteAndLowersFolderCounts() {
+    fun targetCarriesTheNoteFields() {
         previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = true)) }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
 
-        model.openNoteOptions("filed")
-        model.archiveNote()
-
-        assertEquals(listOf(1L to "filed"), archives.calls.toList())
-        assertEquals(HomeNoteActionUi.None, model.noteAction.value)
-        val state = model.uiState.value as HomeUiState.Loaded
-        assertEquals(listOf("loose"), state.notes.map { it.id })
-        assertEquals(1, state.allNotesCount)
-        assertEquals(0, state.folders.single { it.id == "work" }.noteCount)
+        val target = model.targetFor("filed")!!
+        assertEquals(CollectionItemType.NOTE, target.type)
+        assertEquals(3L, target.version)
+        assertEquals(true, target.canChange)
+        assertEquals(null, model.targetFor("missing"))
     }
 
-    // A failed archive keeps the note; the options close and the error dialog is shown over Home.
+    // A read-only note has no actions: its target cannot change.
     @Test
-    fun archiveFailureKeepsTheNoteAndShowsTheDialog() {
-        previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = true)) }
-        archives.next = { ArchiveResult.Failed }
-        val model = HomeViewModel(sessions, previews, archives)
-        sessions.signedIn(1L)
-
-        model.openNoteOptions("filed")
-        model.archiveNote()
-
-        assertEquals(HomeNoteActionUi.ArchiveFailed, model.noteAction.value)
-        assertEquals(2, (model.uiState.value as HomeUiState.Loaded).notes.size)
-        model.dismissArchiveFailed()
-        assertEquals(HomeNoteActionUi.None, model.noteAction.value)
-    }
-
-    // While the request is in flight the sheet cannot be dismissed and a second tap sends nothing.
-    @Test
-    fun dismissAndSecondArchiveAreIgnoredWhileInFlight() {
-        previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = true)) }
-        val gate = CompletableDeferred<ArchiveResult>()
-        archives.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, archives)
-        sessions.signedIn(1L)
-
-        model.openNoteOptions("filed")
-        model.archiveNote()
-        model.dismissNoteOptions()
-        model.archiveNote()
-        val archiving = HomeNoteActionUi.Archiving(HomeNoteUi("filed", "Filed", "in work", editable = true))
-        assertEquals(archiving, model.noteAction.value)
-        assertEquals(1, archives.calls.size)
-
-        gate.complete(ArchiveResult.Archived("filed"))
-        assertEquals(HomeNoteActionUi.None, model.noteAction.value)
-    }
-
-    // Closing the options changes no note and sends nothing.
-    @Test
-    fun dismissingTheOptionsLeavesHomeUnchanged() {
-        previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = true)) }
-        val model = HomeViewModel(sessions, previews, archives)
-        sessions.signedIn(1L)
-        val before = model.uiState.value
-
-        model.openNoteOptions("filed")
-        model.dismissNoteOptions()
-
-        assertEquals(HomeNoteActionUi.None, model.noteAction.value)
-        assertEquals(before, model.uiState.value)
-        assertEquals(emptyList<Pair<Long, String>>(), archives.calls.toList())
-    }
-
-    // A read-only note has no archive: its options open, but Archive sends nothing.
-    @Test
-    fun readOnlyNoteCannotBeArchived() {
+    fun readOnlyNoteTargetCannotChange() {
         previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = false)) }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
 
-        model.openNoteOptions("filed")
-        model.archiveNote()
+        assertEquals(false, model.targetFor("filed")!!.canChange)
+    }
 
-        val options = HomeNoteActionUi.Options(HomeNoteUi("filed", "Filed", "in work", editable = false))
-        assertEquals(options, model.noteAction.value)
-        assertEquals(emptyList<Pair<Long, String>>(), archives.calls.toList())
+    // A merged change reloads Home in place without showing the loading state.
+    @Test
+    fun mergedChangeReloadsHome() {
+        var archived = false
+        previews.next = {
+            HomePreviewResult.Loaded(
+                if (archived) HomePreview(emptyList(), emptyList()) else archivablePreview(editable = true)
+            )
+        }
+        val model = HomeViewModel(sessions, previews, bus)
+        sessions.signedIn(1L)
+        archived = true
+
+        bus.announce(ItemsChanged())
+
+        assertEquals(2, previews.calls.size)
+        assertEquals(0, (model.uiState.value as HomeUiState.Loaded).notes.size)
     }
 
     private fun archivablePreview(editable: Boolean) = HomePreview(
@@ -585,7 +530,7 @@ class HomeViewModelTest {
         previews.next = {
             HomePreviewResult.Loaded(HomePreview(folders, notes))
         }
-        val model = HomeViewModel(sessions, previews, archives)
+        val model = HomeViewModel(sessions, previews, bus)
         sessions.signedIn(1L)
         return model
     }

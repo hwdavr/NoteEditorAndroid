@@ -1,7 +1,9 @@
 package com.example.notesapp.data.notes.remote
 
 import android.util.Log
+import com.squareup.moshi.JsonWriter
 import com.squareup.moshi.Moshi
+import com.squareup.moshi.ToJson
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -11,6 +13,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -56,6 +59,36 @@ data class CreateNoteRequestDto(
     val deviceId: String
 )
 
+// Bodies of PATCH /v1/items/{itemID}/favorite, /rename, /content and /move. Each carries the item version this device
+// last synced.
+data class FavoriteItemRequestDto(val isFavorite: Boolean, val deviceId: String, val lastSyncedVersion: Long)
+
+data class RenameItemRequestDto(val name: String, val deviceId: String, val lastSyncedVersion: Long)
+
+data class UpdateItemContentRequestDto(val content: String, val deviceId: String, val lastSyncedVersion: Long)
+
+// A null parentId is sent explicitly: it moves the item to the top level (see MoveItemRequestAdapter).
+data class MoveItemRequestDto(val parentId: String?, val deviceId: String, val lastSyncedVersion: Long)
+
+// Writes parentId as an explicit null, which the server reads as "move to the top level"; every other body keeps
+// Moshi's default of omitting nulls.
+class MoveItemRequestAdapter {
+    @ToJson
+    fun toJson(writer: JsonWriter, request: MoveItemRequestDto) {
+        val previous = writer.serializeNulls
+        writer.serializeNulls = true
+        try {
+            writer.beginObject()
+            writer.name("parentId").value(request.parentId)
+            writer.name("deviceId").value(request.deviceId)
+            writer.name("lastSyncedVersion").value(request.lastSyncedVersion)
+            writer.endObject()
+        } finally {
+            writer.serializeNulls = previous
+        }
+    }
+}
+
 // Answer to the item removal. Archive is applied only when status is "merged"; "conflict" leaves the item unchanged.
 data class MutationResultDto(val status: String?, val item: NoteItemDto?)
 
@@ -86,6 +119,35 @@ interface NotesService {
         @Body request: CreateNoteRequestDto
     ): NoteItemDto
 
+    @PATCH("v1/items/{itemID}/favorite")
+    suspend fun favoriteItem(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: FavoriteItemRequestDto
+    ): MutationResultDto
+
+    @PATCH("v1/items/{itemID}/rename")
+    suspend fun renameItem(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: RenameItemRequestDto
+    ): MutationResultDto
+
+    // Note body for a note, description for a folder.
+    @PATCH("v1/items/{itemID}/content")
+    suspend fun updateItemContent(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: UpdateItemContentRequestDto
+    ): MutationResultDto
+
+    @PATCH("v1/items/{itemID}/move")
+    suspend fun moveItem(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: MoveItemRequestDto
+    ): MutationResultDto
+
     // Archive is the server's item removal: it sets deletedAt on the item and its descendants.
     @HTTP(method = "DELETE", path = "v1/items/{itemID}", hasBody = true)
     suspend fun archiveItem(
@@ -108,7 +170,7 @@ fun createNotesService(config: NotesApiConfig): NotesService {
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
-    val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    val moshi = Moshi.Builder().add(MoveItemRequestAdapter()).addLast(KotlinJsonAdapterFactory()).build()
     return Retrofit.Builder()
         .baseUrl("https://$host/")
         .client(client)

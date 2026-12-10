@@ -146,21 +146,21 @@ class FoldersTreeJourneyTest {
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folders-tree")
-    fun actionsSheetsAreDisabledAndDismiss() {
+    fun actionsSheetsOfferEveryActionAndDismiss() {
         openFolders()
         compose.onNodeWithTag("folders_tree_more_work").performClick()
-        compose.onNodeWithTag("folders_actions_sheet").assertIsDisplayed()
+        compose.onNodeWithTag("item_actions_sheet").assertIsDisplayed()
         listOf("favorite", "move", "description", "rename", "archive").forEach {
-            compose.onNodeWithTag("folders_action_$it").assertIsNotEnabled()
+            compose.onNodeWithTag("item_action_$it").assertIsEnabled()
         }
         Espresso.pressBack()
-        compose.waitUntilDoesNotExist(hasTestTag("folders_actions_sheet"), WAIT_MILLIS)
+        compose.waitUntilDoesNotExist(hasTestTag("item_actions_sheet"), WAIT_MILLIS)
 
         compose.onNodeWithTag("folders_tree_row_work").performClick()
         compose.onNodeWithTag("folders_tree_more_plan").performClick()
-        compose.onNodeWithTag("folders_actions_sheet").assertIsDisplayed()
-        compose.onAllNodesWithTag("folders_action_description").assertCountEquals(0)
-        compose.onNodeWithTag("folders_action_rename").assertIsNotEnabled()
+        compose.onNodeWithTag("item_actions_sheet").assertIsDisplayed()
+        compose.onAllNodesWithTag("item_action_description").assertCountEquals(0)
+        compose.onNodeWithTag("item_action_rename").assertIsEnabled()
     }
 
     @Test

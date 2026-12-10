@@ -9,7 +9,10 @@ data class NoteTitle(
     // Item version this device last synced; Archive sends it. Null when the server did not return one.
     val version: Long? = null,
     // Only full-access notes are editable; any other or missing role is read-only (fail closed).
-    val editable: Boolean = false
+    val editable: Boolean = false,
+    val isFavorite: Boolean = false,
+    // The folder that holds the note directly; null at the top level.
+    val parentId: String? = null
 )
 
 sealed interface NoteTitleResult {

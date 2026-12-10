@@ -18,7 +18,12 @@ data class TreeItem(
     val type: CollectionItemType,
     val name: String?,
     val parentId: String?,
-    val sortKey: String
+    val sortKey: String,
+    // Item version this device last synced; every change sends it. Null when the server did not return one.
+    val version: Long? = null,
+    val isFavorite: Boolean = false,
+    // Folder description (the item content of a folder); empty for a note, whose body is not loaded here.
+    val description: String = ""
 )
 
 // The three collections of one account, each most recently updated first, and its owned notes tree.

@@ -52,6 +52,30 @@ class DefaultCollectionsRepositoryTest {
 
     // Each call pops the next scripted outcome; a Throwable outcome is thrown from the service.
     private class ScriptedService(private vararg val outcomes: Any) : NotesService {
+
+        override suspend fun favoriteItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.FavoriteItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun renameItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.RenameItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun updateItemContent(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.UpdateItemContentRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun moveItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.MoveItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
         var calls = 0
         val createdFolders = mutableListOf<CreateFolderRequestDto>()
         val createdNotes = mutableListOf<CreateNoteRequestDto>()
@@ -144,8 +168,16 @@ class DefaultCollectionsRepositoryTest {
                     favorites = listOf(new, CollectionItem("folder", CollectionItemType.FOLDER, null)),
                     archive = listOf(CollectionItem("gone", CollectionItemType.NOTE, null, "Body")),
                     tree = listOf(
-                        TreeItem("folder", CollectionItemType.FOLDER, null, null, ""),
-                        TreeItem("new", CollectionItemType.NOTE, null, null, ""),
+                        TreeItem(
+                            "folder",
+                            CollectionItemType.FOLDER,
+                            null,
+                            null,
+                            "",
+                            isFavorite = true,
+                            description = "Body"
+                        ),
+                        TreeItem("new", CollectionItemType.NOTE, null, null, "", isFavorite = true),
                         TreeItem("old", CollectionItemType.NOTE, null, null, "")
                     )
                 )

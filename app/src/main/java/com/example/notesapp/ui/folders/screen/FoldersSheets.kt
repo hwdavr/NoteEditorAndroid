@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -48,7 +47,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +80,6 @@ fun FoldersSheet(sheet: FoldersSheetUi, actions: SheetActions) {
             when (sheet) {
                 is FoldersSheetUi.Add -> AddSheet(sheet, actions)
                 is FoldersSheetUi.Name -> NameSheet(sheet, actions)
-                is FoldersSheetUi.Actions -> ActionsSheet(sheet)
             }
             // Room for the system's home-indicator band, or the navigation bar if taller: the system draws it.
             Spacer(Modifier.height(BOTTOM_GAP))
@@ -106,7 +103,6 @@ private val INDICATOR_BAND = WindowInsets(bottom = 34.dp)
 private fun sheetTag(sheet: FoldersSheetUi) = when (sheet) {
     is FoldersSheetUi.Add -> "folders_add_sheet"
     is FoldersSheetUi.Name -> "folders_add_name_sheet"
-    is FoldersSheetUi.Actions -> "folders_actions_sheet"
 }
 
 @Composable
@@ -193,7 +189,11 @@ private fun NameSheet(sheet: FoldersSheetUi.Name, actions: SheetActions) {
             enabled = sheet.canCreate,
             modifier = Modifier.weight(1f).height(50.dp).testTag("folders_add_create"),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppColors.Primary,
+                disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
+                disabledContentColor = AppColors.Surface
+            )
         ) {
             if (sheet.creating) {
                 val creating = stringResource(R.string.folders_add_in_progress)
@@ -243,48 +243,9 @@ private fun NameField(sheet: FoldersSheetUi.Name, actions: SheetActions, modifie
 }
 
 @Composable
-private fun ActionsSheet(sheet: FoldersSheetUi.Actions) {
-    val folder = sheet.type == CollectionItemType.FOLDER
-    SheetHeading(
-        sheet.name ?: stringResource(if (folder) R.string.folders_untitled_folder else R.string.folders_untitled_note),
-        stringResource(
-            if (folder) R.string.folders_folder_options_subtitle else R.string.folders_note_options_subtitle
-        ),
-        "folders_actions_heading"
-    )
-    DisabledRow(R.drawable.ic_star, R.string.folders_sheet_add_to_favorites, "folders_action_favorite", AppColors.Text)
-    DisabledRow(R.drawable.ic_folder_tree, R.string.folders_move_to_action, "folders_action_move", AppColors.Text)
-    if (folder) {
-        DisabledRow(
-            R.drawable.ic_file_text,
-            R.string.folders_sheet_description,
-            "folders_action_description",
-            AppColors.Text
-        )
-    }
-    DisabledRow(R.drawable.ic_pencil, R.string.folders_rename_action, "folders_action_rename", AppColors.Text)
-    DisabledRow(R.drawable.ic_archive, R.string.folders_sheet_archive, "folders_action_archive", AppColors.Error)
-}
-
-// A row whose action is not available yet: half opacity, announced as disabled, never enabled.
-@Composable
-private fun DisabledRow(@DrawableRes icon: Int, label: Int, tag: String, tint: Color) {
-    OptionRow(icon, stringResource(label), tag, tint, enabled = false) {}
-}
-
-@Composable
-private fun OptionRow(
-    @DrawableRes icon: Int,
-    label: String,
-    tag: String,
-    tint: Color,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
+private fun OptionRow(@DrawableRes icon: Int, label: String, tag: String, tint: Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (enabled) 1f else 0.5f).testTag(tag)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { if (!enabled) disabled() },
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {

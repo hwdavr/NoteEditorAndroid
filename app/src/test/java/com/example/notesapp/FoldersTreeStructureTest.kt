@@ -100,25 +100,6 @@ class FoldersTreeStructureTest {
     @Test
     fun addNameFailed() = assertNameSheet("folders-add-name-failed", failed = true)
 
-    @Test
-    fun folderActions() {
-        show("folders-folder-actions")
-        listOf("favorite", "move", "description", "rename", "archive").forEachIndexed { index, name ->
-            compose.onNodeWithTag("folders_action_$name").assertIsNotEnabled()
-            assertRow("folders_action_$name", top = (538 + 52 * index).dp)
-        }
-    }
-
-    @Test
-    fun noteActions() {
-        show("folders-note-actions")
-        listOf("favorite", "move", "rename", "archive").forEachIndexed { index, name ->
-            compose.onNodeWithTag("folders_action_$name").assertIsNotEnabled()
-            assertRow("folders_action_$name", top = (590 + 52 * index).dp)
-        }
-        compose.onAllNodesWithTag("folders_action_description").assertCountEquals(0)
-    }
-
     private fun assertNameSheet(state: String, failed: Boolean) {
         show(state)
         compose.onNodeWithTag("folders_add_name_heading").assertIsDisplayed()

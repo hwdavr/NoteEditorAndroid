@@ -104,10 +104,4 @@ class FoldersTreeReviewCaptureTest {
 
     @Test
     fun addNameFailed() = capture("folders-add-name-failed")
-
-    @Test
-    fun folderActions() = capture("folders-folder-actions")
-
-    @Test
-    fun noteActions() = capture("folders-note-actions")
 }

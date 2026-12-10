@@ -54,6 +54,30 @@ class DefaultNoteTitleRepositoryTest {
 
     // Each call pops the next scripted outcome; a Throwable outcome is thrown from the service.
     private class ScriptedService(private vararg val outcomes: Any) : NotesService {
+
+        override suspend fun favoriteItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.FavoriteItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun renameItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.RenameItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun updateItemContent(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.UpdateItemContentRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun moveItem(
+            authorization: String,
+            itemId: String,
+            request: com.example.notesapp.data.notes.remote.MoveItemRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
         var calls = 0
         val tokens = mutableListOf<String>()
 
@@ -129,6 +153,30 @@ class DefaultNoteTitleRepositoryTest {
     fun testSessionChangeWhileRequestRunsDiscardsTheResult() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun favoriteItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.FavoriteItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun renameItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.RenameItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun updateItemContent(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.UpdateItemContentRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun moveItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.MoveItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
             override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
                 throw UnsupportedOperationException("not used by this test")
 
@@ -265,8 +313,8 @@ class DefaultNoteTitleRepositoryTest {
                         FolderPreview("root", "Root", 2)
                     ),
                     listOf(
-                        NoteTitle("note-1", "First", folderIds = setOf("leaf", "child", "root")),
-                        NoteTitle("note-2", null, folderIds = setOf("root"))
+                        NoteTitle("note-1", "First", folderIds = setOf("leaf", "child", "root"), parentId = "leaf"),
+                        NoteTitle("note-2", null, folderIds = setOf("root"), parentId = "root")
                     )
                 )
             ),
@@ -289,6 +337,30 @@ class DefaultNoteTitleRepositoryTest {
     fun testLoadPreviewDiscardsResponseWhenSessionEndsDuringRequest() {
         val session = FakeSession(original)
         val service = object : NotesService {
+            override suspend fun favoriteItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.FavoriteItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun renameItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.RenameItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun updateItemContent(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.UpdateItemContentRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun moveItem(
+                authorization: String,
+                itemId: String,
+                request: com.example.notesapp.data.notes.remote.MoveItemRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by this test")
+
             override suspend fun listAllItems(authorization: String, includeDeleted: Boolean): List<NoteItemDto> =
                 throw UnsupportedOperationException("not used by this test")
 

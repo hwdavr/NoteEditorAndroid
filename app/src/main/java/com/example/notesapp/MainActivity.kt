@@ -18,6 +18,8 @@ import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.folders.viewmodel.FoldersViewModel
+import com.example.notesapp.ui.items.screen.ItemActions
+import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
 import com.example.notesapp.ui.navigation.AppScreen
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
 import com.example.notesapp.ui.tabs.screen.FoldersActions
@@ -44,7 +46,25 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
-    val homeNoteAction by home.noteAction.collectAsStateWithLifecycle()
+    val items: ItemActionsViewModel = hiltViewModel()
+    val itemState by items.uiState.collectAsStateWithLifecycle()
+    val itemActions = remember(items) {
+        ItemActions(
+            onDismiss = items::dismiss,
+            onFavorite = items::toggleFavorite,
+            onMove = items::openMove,
+            onDescription = items::startDescription,
+            onRename = items::startRename,
+            onArchive = items::archive,
+            onValueChange = items::changeValue,
+            onSave = items::save,
+            onSelectDestination = items::select,
+            onConfirmMove = items::confirmMove,
+            onCloseMove = items::closeMove,
+            onRetryDestinations = items::retryDestinations,
+            onDismissError = items::dismissError
+        )
+    }
     val folders: FoldersViewModel = hiltViewModel()
     val foldersState by folders.uiState.collectAsStateWithLifecycle()
     val foldersActions = remember(folders) {
@@ -56,7 +76,7 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
             onRetry = folders::retry,
             onToggle = folders::toggle,
             onAdd = folders::openAdd,
-            onOptions = folders::openActions,
+            onOptions = { id -> folders.targetFor(id)?.let(items::open) },
             onChooseKind = folders::chooseKind,
             onNameChange = folders::changeName,
             onCreate = folders::create,
@@ -69,13 +89,11 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
         homeState = homeState,
         onRetryHome = home::retry,
         onSelectHomeFolder = home::selectFolder,
-        homeNoteAction = homeNoteAction,
-        onOpenHomeNoteOptions = home::openNoteOptions,
-        onDismissHomeNoteOptions = home::dismissNoteOptions,
-        onArchiveHomeNote = home::archiveNote,
-        onDismissHomeArchiveFailed = home::dismissArchiveFailed,
+        onOpenHomeNoteOptions = { id -> home.targetFor(id)?.let(items::open) },
         foldersState = foldersState,
         foldersActions = foldersActions,
+        itemState = itemState,
+        itemActions = itemActions,
         model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
     )
 }

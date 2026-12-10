@@ -74,12 +74,6 @@
     <string name="home_untitled_note">Untitled note</string>
     <string name="home_folder_work_count">15 notes</string>
     <string name="home_folder_travel_count">7 notes</string>
-    <string name="home_note_archive_label">Archive</string>
-    <string name="home_note_archive_in_progress">Archiving…</string>
-    <string name="home_note_options_subtitle">Note options</string>
-    <string name="home_note_archive_failed_title">Couldn\'t archive note</string>
-    <string name="home_note_archive_failed_message">Your note wasn\'t changed. Try again.</string>
-    <string name="home_note_archive_failed_ok">OK</string>
     <string name="settings_account_signed_in_status">Signed in</string>
     <string name="settings_sign_out_action">Sign out</string>
     <string name="settings_sign_out_progress">Signing out…</string>
@@ -718,6 +712,20 @@
     <string name="folders_sheet_add_to_favorites">Add to favorites</string>
     <string name="folders_sheet_description">Description</string>
     <string name="folders_sheet_archive">Archive</string>
+    <string name="folders_sheet_remove_from_favorites">Remove from favorites</string>
+    <string name="item_save_action">Save</string>
+    <string name="item_action_in_progress">In progress</string>
+    <string name="item_rename_error">Couldn’t rename it. Check your connection and try again.</string>
+    <string name="item_description_error">Couldn’t save it. Check your connection and try again.</string>
+    <string name="item_move_title">Move to</string>
+    <string name="item_move_action">Move</string>
+    <string name="item_move_current">Current</string>
+    <string name="item_move_loading">Loading folders…</string>
+    <string name="item_move_load_error">Couldn’t load your folders.</string>
+    <string name="item_move_error">Couldn’t move it. Check your connection and try again.</string>
+    <string name="item_action_failed_title">Couldn’t update item</string>
+    <string name="item_action_failed_message">Nothing was changed. Try again.</string>
+    <string name="item_action_failed_ok">OK</string>
     <string name="folders_add_to_parent_description">Add to %1$s</string>
     <string name="folders_options_description">Options for %1$s</string>
     <plurals name="folders_collection_notes_count">
@@ -728,4 +736,5 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="item_move_selected_mark" translatable="false">✓</string>
 </resources>
