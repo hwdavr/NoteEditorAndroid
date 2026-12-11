@@ -47,6 +47,7 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 // ViewModels and the shipping MainActivity run unchanged. Nothing here is compiled into the shipping app.
 
 const val NOTES_SCENARIO_FILE = "notes-authenticated-titles.json"
+private const val SEARCH_SCENARIO_FILE = "search-items.json"
 private const val LOOPBACK_HOST = "127.0.0.1"
 private const val UNMATCHED_STATUS = 599
 private const val RECEIVE_TIMEOUT_SECONDS = 10L
@@ -246,6 +247,28 @@ class NotesFixture private constructor(
             ).put("renewal", JSONObject.NULL)
         }
 
+        // folders-search: Home loads nothing, then the Folders visit and the picker loads read the Folders entry of
+        // search-items.json, archived items included. The moved case serves the roadmap under Travel Plans after a move.
+        private fun foldersSearchCase(moved: Boolean): JSONObject {
+            val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+            val response = Auth0Scenarios.load(SEARCH_SCENARIO_FILE).getJSONArray("apiMocks").getJSONObject(1)
+                .getJSONArray("response")
+            val base = JSONArray(response.toString())
+            val later = JSONArray(response.toString())
+            if (moved) {
+                (0 until later.length()).map { later.getJSONObject(it) }
+                    .filter { it.getString("id") == "roadmap" }
+                    .forEach { it.put("parentId", "travel") }
+            }
+            fun step(body: JSONArray, query: String?) = JSONObject().put("authorization", authorization)
+                .put("status", 200).put("body", body).apply { query?.let { put("query", it) } }
+            val steps = JSONArray().put(step(JSONArray(), null))
+            repeat(2) { steps.put(step(base, ARCHIVED_QUERY)) }
+            repeat(COLLECTION_VISITS + 2) { steps.put(step(later, ARCHIVED_QUERY)) }
+            return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
+        }
+
         // sheet-actions: Home, the first Folders load, then every picker load and reload with the case's later tree.
         private fun sheetActionsCase(name: String): JSONObject {
             val tree = treeCase().getJSONArray("notes")
@@ -280,6 +303,8 @@ class NotesFixture private constructor(
                 ).put("renewal", JSONObject.NULL)
             } else if (caseName == "folders-tree") {
                 treeCase()
+            } else if (caseName == "folders-search" || caseName == "folders-search-moved") {
+                foldersSearchCase(moved = caseName == "folders-search-moved")
             } else if (caseName.startsWith("sheet-actions")) {
                 sheetActionsCase(caseName)
             } else if (caseName.startsWith("folder-collections")) {

@@ -42,8 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -146,20 +144,6 @@ fun HomeScreen(
                 contentAlignment = Alignment.Center
             ) {
                 AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
-            }
-        }
-    }
-}
-
-// A drag by the user closes the keyboard and keeps the query; scrolling caused by focus does not.
-@Composable
-private fun rememberKeyboardDismissOnDrag(): NestedScrollConnection {
-    val focusManager = LocalFocusManager.current
-    return remember(focusManager) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.Drag && available.y != 0f) focusManager.clearFocus()
-                return Offset.Zero
             }
         }
     }

@@ -22,11 +22,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -102,31 +106,33 @@ class SearchInput(
     val clearTag: String
 )
 
-// Without an input the field is the static label (Folders, until its search is delivered).
 @Composable
-fun AppSearch(avatarSize: Dp = 38.dp, input: SearchInput? = null) {
+fun AppSearch(input: SearchInput, avatarSize: Dp = 38.dp) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (input == null) {
-            Row(
-                Modifier.weight(1f).background(AppColors.Search, RoundedCornerShape(8.dp)).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AppIcon(R.drawable.ic_search, AppColors.Secondary)
-                AppText(R.string.search_notes_field_placeholder, color = AppColors.Secondary)
-            }
-        } else {
-            SearchField(input, Modifier.weight(1f))
-        }
+        SearchField(input, Modifier.weight(1f))
         Box(
             Modifier.size(avatarSize).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(R.drawable.ic_user, AppColors.Text)
+        }
+    }
+}
+
+// A drag by the user closes the keyboard and keeps the query; scrolling caused by focus does not.
+@Composable
+fun rememberKeyboardDismissOnDrag(): NestedScrollConnection {
+    val focusManager = LocalFocusManager.current
+    return remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.Drag && available.y != 0f) focusManager.clearFocus()
+                return Offset.Zero
+            }
         }
     }
 }

@@ -14,6 +14,9 @@ import com.example.notesapp.domain.notes.model.CreateItemResult
 import com.example.notesapp.domain.notes.model.SortKeys
 import com.example.notesapp.domain.notes.model.TreeItem
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
+import com.example.notesapp.domain.notes.search.SearchQuery
+import com.example.notesapp.domain.notes.search.TreeSearch
+import com.example.notesapp.domain.notes.search.withAncestors
 import com.example.notesapp.ui.items.viewmodel.ItemTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -40,7 +43,8 @@ sealed interface CollectionsUiState {
 
     data class Loaded(
         val rows: Map<CollectionKind, List<CollectionRowUi>>,
-        val tree: List<TreeItem> = emptyList()
+        val tree: List<TreeItem> = emptyList(),
+        val shared: List<TreeItem> = emptyList()
     ) : CollectionsUiState {
         fun items(kind: CollectionKind): List<CollectionRowUi> = rows[kind].orEmpty()
     }
@@ -48,14 +52,22 @@ sealed interface CollectionsUiState {
     data object Error : CollectionsUiState
 }
 
-// One visible row of the My Notes tree, in display order. A null name renders the localized untitled label.
+// One visible row of the My Notes tree or of the search results, in display order. A null name renders the localized
+// untitled label. expandable shows the chevron and lets the row open and close; canAdd enables a folder's add button.
 data class TreeRowUi(
     val id: String,
     val name: String?,
     val type: CollectionItemType,
     val depth: Int,
-    val expanded: Boolean
+    val expanded: Boolean,
+    val expandable: Boolean = type == CollectionItemType.FOLDER,
+    val canAdd: Boolean = true
 )
+
+// The match trees of a search: the account's own items and the items shared with it.
+data class FoldersSearchUi(val ownedRows: List<TreeRowUi>, val sharedRows: List<TreeRowUi>) {
+    val isEmpty: Boolean get() = ownedRows.isEmpty() && sharedRows.isEmpty()
+}
 
 // The bottom sheet over the Folders tab. parentId is null for the top level (My Notes).
 sealed interface FoldersSheetUi {
@@ -74,12 +86,18 @@ sealed interface FoldersSheetUi {
 }
 
 // open is the collection whose list is shown; null shows the tiles. treeRows is empty until the items are loaded.
+// search is non-null only when the items are loaded and the query is not blank.
 data class FoldersUiState(
     val collections: CollectionsUiState = CollectionsUiState.Loading,
     val open: CollectionKind? = null,
     val treeRows: List<TreeRowUi> = emptyList(),
-    val sheet: FoldersSheetUi? = null
-)
+    val sheet: FoldersSheetUi? = null,
+    val searchQuery: String = "",
+    val search: FoldersSearchUi? = null
+) {
+    // A query of spaces only is no search.
+    val isSearching: Boolean get() = !SearchQuery(searchQuery).isBlank
+}
 
 // Depth-first rows of the folders that are expanded; siblings keep the order of the list.
 internal fun visibleRows(tree: List<TreeItem>, expanded: Set<String>): List<TreeRowUi> {
@@ -96,8 +114,8 @@ internal fun visibleRows(tree: List<TreeItem>, expanded: Set<String>): List<Tree
     return rows
 }
 
-// Loads the collections each time the Folders tab is shown, and discards them when the tab is left or the session
-// changes.
+// Loads the collections each time the Folders tab is shown, and discards them and the search query when the tab is left
+// or the session changes. The query is held in memory only: it is never saved, logged or sent.
 @HiltViewModel
 class FoldersViewModel @Inject constructor(
     sessions: SessionRepository,
@@ -111,6 +129,12 @@ class FoldersViewModel @Inject constructor(
     private var visible = false
     private var loadJob: Job? = null
     private var expanded: Set<String> = emptySet()
+    private var query = SearchQuery("")
+
+    // Result folders the user closed; the tree's expanded folders are not touched by a search.
+    private var searchCollapsed: Set<String> = emptySet()
+    private var ownedSearch = TreeSearch(emptyList())
+    private var sharedSearch = TreeSearch(emptyList())
 
     init {
         viewModelScope.launch {
@@ -138,6 +162,7 @@ class FoldersViewModel @Inject constructor(
 
     fun onHidden() {
         visible = false
+        clearSearch()
         reset()
     }
 
@@ -155,11 +180,26 @@ class FoldersViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(open = null)
     }
 
-    // Folders expand and collapse; notes and unknown ids do nothing.
+    // Narrows the tree as the user types; the query is kept while loading or failed.
+    fun updateSearchQuery(text: String) {
+        query = SearchQuery(text)
+        searchCollapsed = emptySet()
+        mutableState.value = mutableState.value.copy(searchQuery = text)
+        publishRows()
+    }
+
+    // Folders expand and collapse; notes and unknown ids do nothing. In the results a folder with nothing under it does
+    // nothing either.
     fun toggle(id: String) {
-        val item = tree().firstOrNull { it.id == id && it.type == CollectionItemType.FOLDER } ?: return
-        expanded = if (item.id in expanded) expanded - item.id else expanded + item.id
-        publishTree()
+        val results = mutableState.value.search
+        if (results == null) {
+            if (tree().none { it.id == id && it.type == CollectionItemType.FOLDER }) return
+            expanded = if (id in expanded) expanded - id else expanded + id
+        } else {
+            if ((results.ownedRows + results.sharedRows).none { it.id == id && it.expandable }) return
+            searchCollapsed = if (id in searchCollapsed) searchCollapsed - id else searchCollapsed + id
+        }
+        publishRows()
     }
 
     // The add buttons work only on a loaded tree. parentId null is the My Notes heading.
@@ -196,7 +236,9 @@ class FoldersViewModel @Inject constructor(
             if (generation != forGeneration || !visible) return@launch
             when (result) {
                 CreateItemResult.Created -> {
-                    sheet.parentId?.let { expanded = expanded + it }
+                    // The tree shows the new item: the search ends and every folder down to it opens.
+                    clearSearch()
+                    sheet.parentId?.let { id -> expanded = expanded + withAncestors(parentsById(), id) }
                     load(keepExpanded = true)
                 }
                 CreateItemResult.Failed -> {
@@ -213,8 +255,11 @@ class FoldersViewModel @Inject constructor(
     }
 
     // The item behind a row's more button, for the shared item actions sheet. Null until the tree is loaded.
-    fun targetFor(id: String): ItemTarget? = loadedTree()?.firstOrNull { it.id == id }?.let {
-        ItemTarget(it.id, it.type, it.name, it.version, it.isFavorite, it.parentId, it.description)
+    fun targetFor(id: String): ItemTarget? {
+        val loaded = mutableState.value.collections as? CollectionsUiState.Loaded ?: return null
+        return (loaded.tree + loaded.shared).firstOrNull { it.id == id }?.let {
+            ItemTarget(it.id, it.type, it.name, it.version, it.isFavorite, it.parentId, it.description, it.editable)
+        }
     }
 
     fun dismissSheet() {
@@ -223,14 +268,22 @@ class FoldersViewModel @Inject constructor(
 
     private fun onSessionChanged(current: Long?) {
         generation = current
+        clearSearch()
         reset()
         if (visible) load()
     }
 
+    // Discards what was loaded; the search query stays.
     private fun reset() {
         loadJob?.cancel()
         expanded = emptySet()
-        mutableState.value = FoldersUiState()
+        mutableState.value = FoldersUiState(searchQuery = mutableState.value.searchQuery)
+    }
+
+    private fun clearSearch() {
+        query = SearchQuery("")
+        searchCollapsed = emptySet()
+        mutableState.value = mutableState.value.copy(searchQuery = "", search = null)
     }
 
     private fun load(keepExpanded: Boolean = false) {
@@ -243,10 +296,13 @@ class FoldersViewModel @Inject constructor(
             if (generation != forGeneration) return@launch
             when (result) {
                 is CollectionsResult.Loaded -> {
-                    mutableState.value = FoldersUiState(loaded(result.collections))
-                    publishTree()
+                    ownedSearch = TreeSearch(result.collections.tree)
+                    sharedSearch = TreeSearch(result.collections.shared)
+                    mutableState.value = mutableState.value.copy(collections = loaded(result.collections))
+                    publishRows()
                 }
-                CollectionsResult.Failed -> mutableState.value = FoldersUiState(CollectionsUiState.Error)
+                CollectionsResult.Failed ->
+                    mutableState.value = mutableState.value.copy(collections = CollectionsUiState.Error)
                 CollectionsResult.SessionEnded -> Unit
             }
         }
@@ -256,13 +312,37 @@ class FoldersViewModel @Inject constructor(
 
     private fun loadedTree(): List<TreeItem>? = (mutableState.value.collections as? CollectionsUiState.Loaded)?.tree
 
-    private fun publishTree() {
-        mutableState.value = mutableState.value.copy(treeRows = visibleRows(tree(), expanded))
+    private fun parentsById(): Map<String, String?> = tree().associate { it.id to it.parentId }
+
+    private fun publishRows() {
+        val loaded = mutableState.value.collections is CollectionsUiState.Loaded
+        val results = if (loaded && !query.isBlank) {
+            FoldersSearchUi(resultRows(ownedSearch, canAdd = true), resultRows(sharedSearch, canAdd = false))
+        } else {
+            null
+        }
+        mutableState.value = mutableState.value.copy(treeRows = visibleRows(tree(), expanded), search = results)
     }
+
+    // Shared folders cannot be added to until the Shared section is delivered.
+    private fun resultRows(search: TreeSearch, canAdd: Boolean): List<TreeRowUi> =
+        search.rows(query, searchCollapsed).map {
+            val folder = it.item.type == CollectionItemType.FOLDER
+            TreeRowUi(
+                id = it.item.id,
+                name = it.item.name,
+                type = it.item.type,
+                depth = it.depth,
+                expanded = folder && it.expanded,
+                expandable = folder && it.hasChildren,
+                canAdd = canAdd
+            )
+        }
 
     private fun loaded(collections: Collections) = CollectionsUiState.Loaded(
         CollectionKind.entries.associateWith { kind -> collections.items(kind).map(::row) },
-        collections.tree
+        collections.tree,
+        collections.shared
     )
 
     private fun row(item: CollectionItem): CollectionRowUi = when (item.type) {

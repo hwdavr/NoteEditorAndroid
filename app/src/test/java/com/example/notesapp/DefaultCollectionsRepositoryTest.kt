@@ -177,8 +177,8 @@ class DefaultCollectionsRepositoryTest {
                             isFavorite = true,
                             description = "Body"
                         ),
-                        TreeItem("new", CollectionItemType.NOTE, null, null, "", isFavorite = true),
-                        TreeItem("old", CollectionItemType.NOTE, null, null, "")
+                        TreeItem("new", CollectionItemType.NOTE, null, null, "", body = "Body", isFavorite = true),
+                        TreeItem("old", CollectionItemType.NOTE, null, null, "", body = "Body")
                     )
                 )
             ),

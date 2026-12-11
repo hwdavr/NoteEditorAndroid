@@ -10,16 +10,17 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.espresso.Espresso
 import com.example.notesapp.auth.InitialAccount
 import com.example.notesapp.auth.InitialAccountRule
 import com.example.notesapp.auth.SessionStorage
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -139,17 +140,18 @@ class HomeSearchJourneyTest {
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
-    fun theSearchKeyDismissesTheKeyboardRestoresTheTabBarAndKeepsTheQuery() {
+    fun theBackKeyDismissesTheKeyboardRestoresTheTabBarAndKeepsTheQuery() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json, case titlesLoaded.
-        // Arrange
+        // Arrange: the tab bar's window bounds before the keyboard opens are the baseline the dismissal must restore.
         compose.waitUntilAtLeastOneExists(hasTestTag(NOTE_CARD), WAIT_MILLIS)
+        val tabBefore = compose.onNodeWithTag(HOME_TAB).fetchSemanticsNode().boundsInWindow
         compose.onNodeWithTag(SEARCH_FIELD).performClick()
         awaitSettledKeyboard()
         compose.onNodeWithTag(SEARCH_FIELD).performTextInput("eggs")
 
-        // Act
-        compose.onNodeWithTag(SEARCH_FIELD).performImeAction()
-        compose.waitUntil(WAIT_MILLIS) { imeBottom() == 0 }
+        // Act: Back is the system gesture that hides the IME; the Activity stays on Home.
+        Espresso.pressBack()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() && imeBottom() == 0 }
         compose.waitUntil(WAIT_MILLIS) {
             runCatching { compose.onNodeWithTag(HOME_TAB).assertIsDisplayed() }.isSuccess
         }
@@ -159,6 +161,8 @@ class HomeSearchJourneyTest {
         compose.onNodeWithTag(HOME_ADD).assertIsDisplayed()
         compose.onNodeWithTag(SEARCH_FIELD).assertTextContains("eggs")
         compose.onAllNodesWithTag(NOTE_CARD).assertCountEquals(1)
+        val tabAfter = compose.onNodeWithTag(HOME_TAB).fetchSemanticsNode().boundsInWindow
+        assertEquals("the tab bar top is not restored after the keyboard closes", tabBefore.top, tabAfter.top, 1f)
     }
 
     // Supplemental (SC-001): clearing the query restores the whole selected list.
@@ -185,12 +189,18 @@ class HomeSearchJourneyTest {
 
     private fun keyboardTop(): Float = (compose.activity.window.decorView.height - imeBottom()).toFloat()
 
-    // Waits until the keyboard inset is non-zero and unchanged between two checks, so the keyboard animation has ended.
+    // The IME visibility the window reports for the activity's root insets.
+    private fun imeVisible(): Boolean {
+        val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+        return insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    }
+
+    // Waits until the keyboard is visible and its inset is unchanged between two checks, so the keyboard animation has ended.
     private fun awaitSettledKeyboard() {
         var previous = -1
         compose.waitUntil(WAIT_MILLIS) {
             val current = imeBottom()
-            val settled = current > 0 && current == previous
+            val settled = imeVisible() && current > 0 && current == previous
             previous = current
             settled
         }

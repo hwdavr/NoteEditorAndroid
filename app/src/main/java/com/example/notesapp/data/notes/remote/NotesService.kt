@@ -28,6 +28,9 @@ data class NotesApiConfig(val host: String)
 
 class NotesConfigurationException(message: String) : IllegalStateException(message)
 
+// accessRole of an item the account may change.
+internal const val FULL_ACCESS_ROLE = "full_access"
+
 // The wire shape stays in the data layer; malformed individual items can be discarded by the mapper.
 data class NoteItemDto(
     val id: String?,

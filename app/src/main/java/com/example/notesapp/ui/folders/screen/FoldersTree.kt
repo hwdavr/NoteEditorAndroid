@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
@@ -44,6 +45,10 @@ private val ROW_HEIGHT = 37.dp
 private val INDENT = 24.dp
 private val HEADING_HEIGHT = 30.dp
 
+// The design's more and add icons are centred 37 and 11.5 dp from the row end; these slots put them there in every row.
+internal val MORE_SLOT_WIDTH = 26.dp
+internal val ADD_SLOT_WIDTH = 24.dp
+
 // What the tree reports: expanding a folder, opening the add sheet for a folder (null is the top level) and opening
 // an item's actions sheet.
 class TreeActions(
@@ -58,15 +63,7 @@ class TreeActions(
 fun MyNotesTree(state: FoldersUiState, actions: TreeActions) {
     val loaded = state.collections is CollectionsUiState.Loaded
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(HEADING_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-            AppSectionTitle(R.string.sample_my_notes)
-            Spacer(Modifier.weight(1f))
-            AddChip(
-                stringResource(R.string.folders_add_to_parent_description, stringResource(R.string.sample_my_notes)),
-                "folders_tree_add_root",
-                loaded
-            ) { actions.onAdd(null) }
-        }
+        MyNotesHeading(loaded, actions)
         if (loaded && state.treeRows.isEmpty()) {
             AppText(R.string.folders_tree_empty, 14, AppColors.Secondary, bold = true, Modifier.padding(top = 12.dp))
         }
@@ -81,7 +78,20 @@ fun MyNotesTree(state: FoldersUiState, actions: TreeActions) {
 }
 
 @Composable
-private fun TreeRow(row: TreeRowUi, actions: TreeActions) {
+fun MyNotesHeading(enabled: Boolean, actions: TreeActions) {
+    Row(Modifier.fillMaxWidth().height(HEADING_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        AppSectionTitle(R.string.sample_my_notes)
+        Spacer(Modifier.weight(1f))
+        AddChip(
+            stringResource(R.string.folders_add_to_parent_description, stringResource(R.string.sample_my_notes)),
+            "folders_tree_add_root",
+            enabled
+        ) { actions.onAdd(null) }
+    }
+}
+
+@Composable
+fun TreeRow(row: TreeRowUi, actions: TreeActions) {
     val folder = row.type == CollectionItemType.FOLDER
     val untitled = if (folder) R.string.folders_untitled_folder else R.string.folders_untitled_note
     val name = row.name ?: stringResource(untitled)
@@ -89,14 +99,14 @@ private fun TreeRow(row: TreeRowUi, actions: TreeActions) {
     Row(
         Modifier.fillMaxWidth().height(ROW_HEIGHT).padding(start = INDENT * row.depth)
             .clip(RoundedCornerShape(8.dp)).testTag(tag).then(
-                if (folder) Modifier.clickable(role = Role.Button) { actions.onToggle(row.id) } else Modifier
+                if (row.expandable) Modifier.clickable(role = Role.Button) { actions.onToggle(row.id) } else Modifier
             ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Every row reserves the chevron slot so folder and note icons of one level line up.
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-            if (folder) {
+            if (row.expandable) {
                 AppIcon(
                     R.drawable.ic_chevron_right,
                     AppColors.Secondary,
@@ -113,36 +123,45 @@ private fun TreeRow(row: TreeRowUi, actions: TreeActions) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        TreeButton(
-            R.drawable.ic_more_horizontal,
-            stringResource(R.string.folders_options_description, name),
-            "folders_tree_more_${row.id}",
-            true,
-            AppColors.Secondary
-        ) { actions.onOptions(row.id) }
-        if (folder) {
+        // No gap between the two slots: their icons sit 25.5 dp apart, as in the design.
+        Row {
             TreeButton(
-                R.drawable.ic_plus,
-                stringResource(R.string.folders_add_to_parent_description, name),
-                "folders_tree_add_${row.id}",
-                true
-            ) { actions.onAdd(row.id) }
+                R.drawable.ic_more_horizontal,
+                stringResource(R.string.folders_options_description, name),
+                "folders_tree_more_${row.id}",
+                true,
+                MORE_SLOT_WIDTH,
+                AppColors.Secondary
+            ) { actions.onOptions(row.id) }
+            if (folder) {
+                TreeButton(
+                    R.drawable.ic_plus,
+                    stringResource(R.string.folders_add_to_parent_description, name),
+                    "folders_tree_add_${row.id}",
+                    row.canAdd,
+                    ADD_SLOT_WIDTH
+                ) { actions.onAdd(row.id) }
+            } else {
+                // A note has no add button; its slot keeps the more buttons in one column.
+                Spacer(Modifier.width(ADD_SLOT_WIDTH))
+            }
         }
     }
 }
 
-// The design's small icon in a 40 dp wide target as tall as its 37 dp row.
+// The design's small icon in a slot as tall as its 37 dp row; Compose widens the touch target to 48 dp.
 @Composable
 private fun TreeButton(
     icon: Int,
     description: String,
     tag: String,
     enabled: Boolean,
+    width: Dp,
     tint: Color = AppColors.Accent,
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.width(40.dp).height(ROW_HEIGHT).clip(RoundedCornerShape(8.dp)).alpha(if (enabled) 1f else 0.45f)
+        Modifier.width(width).height(ROW_HEIGHT).clip(RoundedCornerShape(8.dp)).alpha(if (enabled) 1f else 0.45f)
             .testTag(tag)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },

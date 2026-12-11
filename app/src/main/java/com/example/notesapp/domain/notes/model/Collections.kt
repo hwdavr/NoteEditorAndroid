@@ -12,7 +12,8 @@ data class CollectionItem(
     val preview: String? = null
 )
 
-// One owned, active entry of the My Notes tree. A null parentId is a top-level item; sortKey orders siblings.
+// One active entry of the My Notes tree or of the items shared with the account. A null parentId is a top-level item;
+// sortKey orders siblings.
 data class TreeItem(
     val id: String,
     val type: CollectionItemType,
@@ -22,16 +23,22 @@ data class TreeItem(
     // Item version this device last synced; every change sends it. Null when the server did not return one.
     val version: Long? = null,
     val isFavorite: Boolean = false,
-    // Folder description (the item content of a folder); empty for a note, whose body is not loaded here.
-    val description: String = ""
+    // Folder description (the item content of a folder); empty for a note.
+    val description: String = "",
+    // Readable body text of a note, which search reads; empty for a folder.
+    val body: String = "",
+    // False for a shared item the account may only read.
+    val editable: Boolean = true
 )
 
-// The three collections of one account, each most recently updated first, and its owned notes tree.
+// The three collections of one account, each most recently updated first, its owned notes tree and the items shared
+// with it.
 data class Collections(
     val allNotes: List<CollectionItem> = emptyList(),
     val favorites: List<CollectionItem> = emptyList(),
     val archive: List<CollectionItem> = emptyList(),
-    val tree: List<TreeItem> = emptyList()
+    val tree: List<TreeItem> = emptyList(),
+    val shared: List<TreeItem> = emptyList()
 ) {
     fun items(kind: CollectionKind): List<CollectionItem> = when (kind) {
         CollectionKind.ALL_NOTES -> allNotes

@@ -2,6 +2,7 @@ package com.example.notesapp.data.notes.repository
 
 import android.util.Log
 import com.example.notesapp.data.notes.mapper.HomePreviewContentMapper
+import com.example.notesapp.data.notes.remote.FULL_ACCESS_ROLE
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
@@ -25,7 +26,6 @@ import retrofit2.HttpException
 
 private const val TAG = "NotesApp/NoteTitles"
 private const val HTTP_UNAUTHORIZED = 401
-private const val FULL_ACCESS_ROLE = "full_access"
 
 // Each load sends at most two requests: the original and one replay after a successful renewal of the same session.
 @Singleton

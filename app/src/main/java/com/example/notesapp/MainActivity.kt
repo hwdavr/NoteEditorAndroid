@@ -69,7 +69,8 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
         )
     }
     val folders: FoldersViewModel = hiltViewModel()
-    val foldersState by folders.uiState.collectAsStateWithLifecycle()
+    // Collected immediately for the same reason as the Home query: it carries the Folders search field's text.
+    val foldersState by folders.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val foldersActions = remember(folders) {
         FoldersActions(
             onShown = folders::onShown,
@@ -83,7 +84,8 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
             onChooseKind = folders::chooseKind,
             onNameChange = folders::changeName,
             onCreate = folders::create,
-            onDismissSheet = folders::dismissSheet
+            onDismissSheet = folders::dismissSheet,
+            onSearchQueryChange = folders::updateSearchQuery
         )
     }
     MainTabsScreen(

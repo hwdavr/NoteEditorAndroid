@@ -164,7 +164,8 @@ class FoldersActions(
     val onChooseKind: (CollectionItemType) -> Unit = {},
     val onNameChange: (String) -> Unit = {},
     val onCreate: () -> Unit = {},
-    val onDismissSheet: () -> Unit = {}
+    val onDismissSheet: () -> Unit = {},
+    val onSearchQueryChange: (String) -> Unit = {}
 )
 
 // Reports the Folders tab entering and leaving. A configuration change recreates the screen but is not leaving it.
