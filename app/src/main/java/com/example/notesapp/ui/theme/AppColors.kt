@@ -9,6 +9,9 @@ object AppColors {
     val Text = Color(0xFF191627)
     val Secondary = Color(0xFF686380)
     val Search = Color(0xFFE6EAF2)
+
+    // Search field icon (design-system `searchIcon`).
+    val SearchIcon = Color(0xFF8E959B)
     val Purple = Color(0xFFE7E4FF)
     val Mint = Color(0xFFDDF5EC)
     val Yellow = Color(0xFFFFF1CC)

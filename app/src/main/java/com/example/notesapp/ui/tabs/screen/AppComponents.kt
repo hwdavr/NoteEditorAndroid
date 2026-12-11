@@ -2,24 +2,42 @@ package com.example.notesapp.ui.tabs.screen
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,20 +90,37 @@ fun AppIcon(@DrawableRes icon: Int, tint: Color = AppColors.Primary, modifier: M
     Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = modifier)
 }
 
+// Read from the inset height: WindowInsets.isImeVisible reports true until the first insets arrive.
 @Composable
-fun AppSearch(avatarSize: Dp = 38.dp) {
+fun isKeyboardShown(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+// An editable search field's value, its edit callback and its stable identifiers.
+class SearchInput(
+    val query: String,
+    val onQueryChange: (String) -> Unit,
+    val fieldTag: String,
+    val clearTag: String
+)
+
+// Without an input the field is the static label (Folders, until its search is delivered).
+@Composable
+fun AppSearch(avatarSize: Dp = 38.dp, input: SearchInput? = null) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.weight(1f).background(AppColors.Search, RoundedCornerShape(8.dp)).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppIcon(R.drawable.ic_search, AppColors.Secondary)
-            AppText(R.string.sample_search, color = AppColors.Secondary)
+        if (input == null) {
+            Row(
+                Modifier.weight(1f).background(AppColors.Search, RoundedCornerShape(8.dp)).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon(R.drawable.ic_search, AppColors.Secondary)
+                AppText(R.string.search_notes_field_placeholder, color = AppColors.Secondary)
+            }
+        } else {
+            SearchField(input, Modifier.weight(1f))
         }
         Box(
             Modifier.size(avatarSize).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
@@ -93,5 +128,55 @@ fun AppSearch(avatarSize: Dp = 38.dp) {
         ) {
             AppIcon(R.drawable.ic_user, AppColors.Text)
         }
+    }
+}
+
+// The search key only closes the keyboard: results already follow every edit.
+@Composable
+private fun SearchField(input: SearchInput, modifier: Modifier = Modifier) {
+    val focusManager = LocalFocusManager.current
+    BasicTextField(
+        value = input.query,
+        onValueChange = input.onQueryChange,
+        modifier = modifier.testTag(input.fieldTag),
+        textStyle = TextStyle(color = AppColors.Text, fontSize = 14.sp),
+        singleLine = true,
+        cursorBrush = SolidColor(AppColors.Primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        decorationBox = { textField ->
+            Row(
+                Modifier.heightIn(min = 40.dp).background(AppColors.Search, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon(R.drawable.ic_search, AppColors.SearchIcon, Modifier.size(16.dp))
+                Box(Modifier.weight(1f).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    // The placeholder stays in the tree, unseen once text is entered, so it keeps labelling the field.
+                    AppText(
+                        R.string.search_notes_field_placeholder,
+                        color = AppColors.Secondary,
+                        modifier = Modifier.alpha(if (input.query.isEmpty()) 1f else 0f)
+                    )
+                    textField()
+                }
+                if (input.query.isNotEmpty()) SearchClearButton(input.clearTag) { input.onQueryChange("") }
+            }
+        }
+    )
+}
+
+// A 16 dp icon in the layout with a 48 dp touch target around it.
+@Composable
+private fun SearchClearButton(tag: String, onClick: () -> Unit) {
+    val label = stringResource(R.string.search_clear_button_label)
+    Box(
+        Modifier.size(16.dp).wrapContentSize(unbounded = true).size(48.dp).testTag(tag)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(R.drawable.ic_x, AppColors.Secondary, Modifier.size(16.dp))
     }
 }

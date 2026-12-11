@@ -42,7 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,15 +76,27 @@ fun HomeScreen(
     onRetry: () -> Unit = {},
     onSelectFolder: (String?) -> Unit = {},
     onOpenNoteOptions: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {}
 ) {
+    val focusManager = LocalFocusManager.current
+    // Opening the item sheet closes the search keyboard first.
+    val openNoteOptions: (String) -> Unit = { noteId ->
+        focusManager.clearFocus()
+        onOpenNoteOptions(noteId)
+    }
     Box(modifier.padding(parentPadding)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().nestedScroll(rememberKeyboardDismissOnDrag())) {
             Box(
-                Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp).height(46.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp).heightIn(min = 46.dp)
+                    .padding(top = 2.dp, bottom = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AppSearch(avatarSize = 36.dp)
+                AppSearch(
+                    avatarSize = 36.dp,
+                    input = SearchInput(searchQuery, onSearchQueryChange, "home_search_field", "home_search_clear")
+                )
             }
             when (state) {
                 is HomeUiState.Loaded -> HomeLoaded(
@@ -90,7 +106,8 @@ fun HomeScreen(
                     state.selectedFolderId,
                     state.selectedFolderName,
                     onSelectFolder,
-                    onOpenNoteOptions
+                    openNoteOptions,
+                    state.isSearching
                 )
                 HomeUiState.Idle -> Unit
                 HomeUiState.Loading -> HomeLoading()
@@ -101,7 +118,7 @@ fun HomeScreen(
                     null,
                     null,
                     onSelectFolder,
-                    onOpenNoteOptions
+                    openNoteOptions
                 )
                 HomeUiState.Error -> HomeStatus {
                     Text(
@@ -121,13 +138,29 @@ fun HomeScreen(
                 }
             }
         }
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 19.dp)
-                .size(56.dp).background(AppColors.Primary, RoundedCornerShape(18.dp))
-                .testTag("home_floating_add"),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
+        if (!isKeyboardShown()) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 19.dp)
+                    .size(56.dp).background(AppColors.Primary, RoundedCornerShape(18.dp))
+                    .testTag("home_floating_add"),
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
+            }
+        }
+    }
+}
+
+// A drag by the user closes the keyboard and keeps the query; scrolling caused by focus does not.
+@Composable
+private fun rememberKeyboardDismissOnDrag(): NestedScrollConnection {
+    val focusManager = LocalFocusManager.current
+    return remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.Drag && available.y != 0f) focusManager.clearFocus()
+                return Offset.Zero
+            }
         }
     }
 }
@@ -148,7 +181,7 @@ private fun HomeLoading() {
         start = Offset(offset - 180f, 0f),
         end = Offset(offset, 180f)
     )
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
             AppSectionTitle(R.string.sample_recent)
             Row(
@@ -180,7 +213,8 @@ private fun HomeLoading() {
 @Composable
 private fun HomeStatus(content: @Composable () -> Unit) {
     Column(
-        Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp).fillMaxWidth().heightIn(min = 522.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp)
+            .fillMaxWidth().heightIn(min = 522.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
     ) {
@@ -196,7 +230,8 @@ private fun HomeLoaded(
     selectedFolderId: String?,
     selectedFolderName: String?,
     onSelectFolder: (String?) -> Unit,
-    onOpenNoteOptions: (String) -> Unit
+    onOpenNoteOptions: (String) -> Unit,
+    isSearching: Boolean = false
 ) {
     Column(
         Modifier.fillMaxSize().testTag("notes_loaded_content").verticalScroll(rememberScrollState())
@@ -238,7 +273,14 @@ private fun HomeLoaded(
             }
         }
         NotesHeading(selectedFolderName)
-        if (notes.isEmpty()) {
+        if (notes.isEmpty() && isSearching) {
+            Text(
+                stringResource(R.string.home_search_empty_state),
+                modifier = Modifier.testTag("home_search_empty"),
+                color = AppColors.Secondary,
+                fontSize = 14.sp
+            )
+        } else if (notes.isEmpty()) {
             Text(stringResource(R.string.home_empty_notes), modifier = Modifier.testTag("notes_empty_message"))
         } else {
             NoteTitleGrid(notes, onOpenNoteOptions)

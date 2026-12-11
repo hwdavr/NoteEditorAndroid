@@ -630,7 +630,8 @@
     <string name="sample_home">Home</string>
     <string name="sample_folders">Folders</string>
     <string name="sample_settings">Settings</string>
-    <string name="sample_search">Search your notes...</string>
+    <string name="search_notes_field_placeholder">Search your notes...</string>
+    <string name="search_clear_button_label">Clear search</string>
     <string name="sample_recent">Recent Folders</string>
     <string name="sample_all">All Notes</string>
     <string name="sample_ideas">Ideas</string>

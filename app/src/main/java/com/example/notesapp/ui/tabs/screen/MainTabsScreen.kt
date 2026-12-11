@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -55,13 +56,16 @@ fun MainTabsScreen(
     foldersActions: FoldersActions = FoldersActions(),
     itemState: ItemActionsUiState = ItemActionsUiState(),
     itemActions: ItemActions = ItemActions(),
-    model: TabSelectionViewModel = viewModel()
+    model: TabSelectionViewModel = viewModel(),
+    homeSearchQuery: String = "",
+    onHomeSearchQueryChange: (String) -> Unit = {}
 ) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
     val bottomPadding = maxOf(18.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(AppColors.Background)) {
+        // The content ends above the keyboard, and the tab bar gives way to it.
+        Column(Modifier.fillMaxSize().background(AppColors.Background).imePadding()) {
             Box(Modifier.weight(1f)) {
                 when (selected) {
                     AppTab.HOME -> HomeScreen(
@@ -70,7 +74,9 @@ fun MainTabsScreen(
                         onRetryHome,
                         onSelectFolder = onSelectHomeFolder,
                         onOpenNoteOptions = onOpenHomeNoteOptions,
-                        modifier = Modifier.fillMaxSize().testTag("sample_home_content")
+                        modifier = Modifier.fillMaxSize().testTag("sample_home_content"),
+                        searchQuery = homeSearchQuery,
+                        onSearchQueryChange = onHomeSearchQueryChange
                     )
                     AppTab.FOLDERS -> {
                         FoldersVisibility(foldersActions)
@@ -89,53 +95,55 @@ fun MainTabsScreen(
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(
-                    start = 16.dp,
-                    top = 12.dp,
-                    end = 16.dp,
-                    bottom = bottomPadding
-                ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                listOf(
-                    Triple(AppTab.HOME, R.string.sample_home, R.drawable.ic_house),
-                    Triple(AppTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
-                    Triple(AppTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
-                ).forEach { (tab, title, icon) ->
-                    val active = selected == tab
-                    val tag = when (tab) {
-                        AppTab.HOME -> "sample_tab_home"
-                        AppTab.FOLDERS -> "sample_tab_folders"
-                        AppTab.SETTINGS -> "sample_tab_settings"
-                    }
-                    Column(
-                        Modifier.weight(
-                            1f
-                        ).height(
-                            if (selected == AppTab.FOLDERS) 50.dp else 54.dp
-                        ).background(
-                            color = when {
-                                !active -> AppColors.Background
-                                tab == AppTab.HOME -> AppColors.Primary
-                                else -> AppColors.Accent
-                            },
-                            shape = RoundedCornerShape(30.dp)
-                        ).selectable(selected = active, role = Role.Tab, onClick = {
-                            model.selectTab(tab)
-                        }).testTag(
-                            tag
-                        ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painterResource(icon),
-                            contentDescription = stringResource(title),
-                            tint = if (active) AppColors.Surface else AppColors.Secondary
-                        )
-                        AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+            if (!isKeyboardShown()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(
+                        start = 16.dp,
+                        top = 12.dp,
+                        end = 16.dp,
+                        bottom = bottomPadding
+                    ).background(AppColors.Surface, RoundedCornerShape(40.dp)).padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(
+                        Triple(AppTab.HOME, R.string.sample_home, R.drawable.ic_house),
+                        Triple(AppTab.FOLDERS, R.string.sample_folders, R.drawable.ic_folder_tree),
+                        Triple(AppTab.SETTINGS, R.string.sample_settings, R.drawable.ic_settings_gear)
+                    ).forEach { (tab, title, icon) ->
+                        val active = selected == tab
+                        val tag = when (tab) {
+                            AppTab.HOME -> "sample_tab_home"
+                            AppTab.FOLDERS -> "sample_tab_folders"
+                            AppTab.SETTINGS -> "sample_tab_settings"
+                        }
+                        Column(
+                            Modifier.weight(
+                                1f
+                            ).height(
+                                if (selected == AppTab.FOLDERS) 50.dp else 54.dp
+                            ).background(
+                                color = when {
+                                    !active -> AppColors.Background
+                                    tab == AppTab.HOME -> AppColors.Primary
+                                    else -> AppColors.Accent
+                                },
+                                shape = RoundedCornerShape(30.dp)
+                            ).selectable(selected = active, role = Role.Tab, onClick = {
+                                model.selectTab(tab)
+                            }).testTag(
+                                tag
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painterResource(icon),
+                                contentDescription = stringResource(title),
+                                tint = if (active) AppColors.Surface else AppColors.Secondary
+                            )
+                            AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+                        }
                     }
                 }
             }

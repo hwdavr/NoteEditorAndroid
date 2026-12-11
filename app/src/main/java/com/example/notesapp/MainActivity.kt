@@ -26,6 +26,7 @@ import com.example.notesapp.ui.tabs.screen.FoldersActions
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -46,6 +47,8 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
+    // Collected immediately, so the text field receives each edit in order and keeps its cursor.
+    val homeSearchQuery by home.searchQuery.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val items: ItemActionsViewModel = hiltViewModel()
     val itemState by items.uiState.collectAsStateWithLifecycle()
     val itemActions = remember(items) {
@@ -94,7 +97,9 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
         foldersActions = foldersActions,
         itemState = itemState,
         itemActions = itemActions,
-        model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey")
+        model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey"),
+        homeSearchQuery = homeSearchQuery,
+        onHomeSearchQueryChange = home::updateSearchQuery
     )
 }
 

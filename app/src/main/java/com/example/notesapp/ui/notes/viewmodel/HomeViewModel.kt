@@ -9,7 +9,9 @@ import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.domain.notes.model.HomePreview
 import com.example.notesapp.domain.notes.model.HomePreviewResult
+import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
+import com.example.notesapp.domain.notes.search.SearchQuery
 import com.example.notesapp.ui.items.viewmodel.ItemTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -43,7 +45,9 @@ sealed interface HomeUiState {
         val notes: List<HomeNoteUi>,
         val folders: List<FolderPreview> = emptyList(),
         val selectedFolderId: String? = null,
-        val allNotesCount: Int = notes.size
+        val allNotesCount: Int = notes.size,
+        // True while a query narrows the notes, so an empty list is a search with no match.
+        val isSearching: Boolean = false
     ) : HomeUiState {
         // null while All Notes is selected.
         val selectedFolderName: String?
@@ -55,8 +59,8 @@ sealed interface HomeUiState {
     data object Error : HomeUiState
 }
 
-// Holds the signed-in session's titles and the selected folder for as long as that session lasts, so leaving and
-// returning to the Home tab keeps them. A session change discards them and cancels the pending load.
+// Holds the signed-in session's titles, selected folder and search query for as long as that session lasts, so leaving
+// and returning to the Home tab keeps them. A session change discards them and cancels the pending load.
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     sessions: SessionRepository,
@@ -66,10 +70,22 @@ class HomeViewModel @Inject constructor(
     private val mutableState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = mutableState.asStateFlow()
 
+    // Held in memory only: the query is never saved, logged or sent.
+    private val mutableSearchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = mutableSearchQuery.asStateFlow()
+
     private var generation: Long? = null
     private var loadJob: Job? = null
     private var preview: HomePreview? = null
+        set(value) {
+            field = value
+            foldedNotes.clear()
+        }
     private var selectedFolderId: String? = null
+    private var query = SearchQuery("")
+
+    // Folded title and body per note, built on first search and kept until the next load.
+    private val foldedNotes = mutableMapOf<String, List<String>>()
 
     init {
         viewModelScope.launch {
@@ -95,6 +111,13 @@ class HomeViewModel @Inject constructor(
         mutableState.value = loaded(current)
     }
 
+    // Narrows the selected filter as the user types; the query is kept while loading or failed.
+    fun updateSearchQuery(text: String) {
+        mutableSearchQuery.value = text
+        query = SearchQuery(text)
+        preview?.let { mutableState.value = loaded(it) }
+    }
+
     // The note behind a card's more button, for the shared item actions sheet.
     fun targetFor(noteId: String): ItemTarget? {
         val note = preview?.notes?.firstOrNull { it.id == noteId } ?: return null
@@ -115,6 +138,8 @@ class HomeViewModel @Inject constructor(
         mutableState.value = HomeUiState.Loading
         preview = null
         selectedFolderId = null
+        mutableSearchQuery.value = ""
+        query = SearchQuery("")
         current?.let(::load)
     }
 
@@ -159,10 +184,19 @@ class HomeViewModel @Inject constructor(
         return HomeUiState.Loaded(
             notes = current.notes
                 .filter { selected == null || selected in it.folderIds }
+                .filter(::matchesQuery)
                 .map { HomeNoteUi(it.id, it.title, it.body, it.editable, it.version, it.isFavorite, it.parentId) },
             folders = current.folders,
             selectedFolderId = selected,
-            allNotesCount = current.notes.size
+            allNotesCount = current.notes.size,
+            isSearching = !query.isBlank
         )
     }
+
+    private fun matchesQuery(note: NoteTitle): Boolean = query.isBlank ||
+        query.matches(
+            foldedNotes.getOrPut(note.id) {
+                listOf(SearchQuery.fold(note.title.orEmpty()), SearchQuery.fold(note.body.orEmpty()))
+            }
+        )
 }

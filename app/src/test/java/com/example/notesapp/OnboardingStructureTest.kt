@@ -220,7 +220,9 @@ class OnboardingStructureTest {
     @Test
     fun testHomeSignedIn() {
         homeScreen(HomeUiState.Idle)
-        compose.onNodeWithText(context.getString(com.example.notesapp.R.string.sample_search)).assertIsDisplayed()
+        compose.onNodeWithText(
+            context.getString(com.example.notesapp.R.string.search_notes_field_placeholder)
+        ).assertIsDisplayed()
         compose.onNodeWithTag("home_floating_add").assertIsDisplayed()
         tabs(AppTab.HOME, HOME_PILL_TABS)
         if (compose.onAllNodesWithTag("notes_load_progress").fetchSemanticsNodes().isNotEmpty()) {

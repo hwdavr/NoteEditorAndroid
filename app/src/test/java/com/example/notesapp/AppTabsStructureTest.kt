@@ -178,7 +178,7 @@ class AppTabsStructureTest {
             displayFailure(compose.onNodeWithText("Notes"), "required Home section label 'Notes' is missing"),
             displayFailure(
                 compose.onNodeWithText("Search your notes..."),
-                "required static Home search row is missing"
+                "required Home search field is missing"
             ),
             displayFailure(compose.onNodeWithTag("home_floating_add"), "required static Home floating plus is missing")
         )
