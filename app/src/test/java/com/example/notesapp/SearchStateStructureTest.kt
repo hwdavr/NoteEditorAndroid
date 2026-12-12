@@ -137,6 +137,7 @@ class SearchStateStructureTest {
     }
 
     // state:folders-search-idle
+    // intent#SC-004
     @Test
     fun foldersSearchIdle() {
         folders("folders-search-idle")

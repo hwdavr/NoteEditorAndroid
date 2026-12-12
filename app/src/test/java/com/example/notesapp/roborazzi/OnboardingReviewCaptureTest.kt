@@ -161,7 +161,10 @@ class OnboardingReviewCaptureTest {
         tabsAt(AppTab.FOLDERS, OnboardingReview.signedInAccount)()
     }
 
-    @Test fun testSettingsSignedIn() = compose.captureState("signed-in-account") {
+    // state:signed-in-account
+    // intent#SC-004
+    @Test
+    fun testSettingsSignedIn() = compose.captureState("signed-in-account") {
         tabsAt(AppTab.SETTINGS, OnboardingReview.signedInAccount)()
     }
 

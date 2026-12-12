@@ -4,8 +4,14 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 CHECKER="$REPO_ROOT/harness/scripts/check-coverage.sh"
+KOVER_CONFIG="$REPO_ROOT/app/build.gradle.kts"
 fixture_root=$(mktemp -d "${TMPDIR:-/tmp}/coverage-contract-test.XXXXXX")
 trap 'rm -rf "$fixture_root"' EXIT
+
+grep -Fq '"*.screen"' "$KOVER_CONFIG" \
+  || { echo 'FAIL: Kover must exclude screen packages structurally' >&2; exit 1; }
+grep -Fq '"*.components"' "$KOVER_CONFIG" \
+  || { echo 'FAIL: Kover must exclude component packages structurally' >&2; exit 1; }
 
 report="$fixture_root/report.xml"
 cat > "$report" <<'EOF'
@@ -73,6 +79,11 @@ awk '
   /<\/report>/ {
     print "<package name=\"com/example/notesapp/ui/tabs/screen\">"
     print "<class name=\"com/example/notesapp/ui/tabs/screen/HomeScreen\" sourcefilename=\"HomeScreen.kt\">"
+    print "<counter type=\"LINE\" missed=\"100\" covered=\"0\"/>"
+    print "</class>"
+    print "</package>"
+    print "<package name=\"com/example/notesapp/ui/components\">"
+    print "<class name=\"com/example/notesapp/ui/components/SheetHeadingKt\" sourcefilename=\"SheetHeading.kt\">"
     print "<counter type=\"LINE\" missed=\"100\" covered=\"0\"/>"
     print "</class>"
     print "</package>"

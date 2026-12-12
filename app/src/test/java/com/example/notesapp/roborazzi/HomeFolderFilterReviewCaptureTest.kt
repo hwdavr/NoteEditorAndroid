@@ -128,6 +128,8 @@ class HomeFolderFilterReviewCaptureTest {
         "folder-filter-empty-selected"
     )
 
+    // state:folder-border-populated
+    // intent#SC-004
     @Test
     fun folderBorderPopulated() = capture(
         HomeUiState.Loaded(

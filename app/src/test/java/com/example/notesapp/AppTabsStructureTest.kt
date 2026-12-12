@@ -213,7 +213,10 @@ class AppTabsStructureTest {
 
     @Test fun loading() = checkHomeState(HomeUiState.Loading, "notes_load_progress", bodies = 0)
 
-    @Test fun populated() {
+    // state:folder-border-populated
+    // intent#SC-004
+    @Test
+    fun populated() {
         checkHomeState(
             populatedForContract(),
             "notes_title_list",

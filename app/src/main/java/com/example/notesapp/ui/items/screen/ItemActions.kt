@@ -72,12 +72,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionItemType
+import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.items.viewmodel.BusyAction
 import com.example.notesapp.ui.items.viewmodel.DestinationUi
 import com.example.notesapp.ui.items.viewmodel.EditField
@@ -85,6 +85,8 @@ import com.example.notesapp.ui.items.viewmodel.ItemActionsUiState
 import com.example.notesapp.ui.items.viewmodel.ItemSheetUi
 import com.example.notesapp.ui.items.viewmodel.MoveUi
 import com.example.notesapp.ui.tabs.screen.AppIcon
+import com.example.notesapp.ui.tabs.screen.SheetActionRow
+import com.example.notesapp.ui.tabs.screen.SheetErrorText
 import com.example.notesapp.ui.theme.AppColors
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -158,32 +160,11 @@ private fun ItemSheet(sheet: ItemSheetUi, actions: ItemActions) {
 }
 
 @Composable
-private fun Heading(title: String, subtitle: String, tag: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(bottom = 17.dp).testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            title,
-            color = AppColors.Text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.heightIn(min = 23.dp)
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(subtitle, color = AppColors.Secondary, fontSize = 12.sp, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
 private fun ActionsSheet(sheet: ItemSheetUi.Actions, actions: ItemActions) {
     val target = sheet.target
     val folder = target.type == CollectionItemType.FOLDER
     val untitled = stringResource(if (folder) R.string.folders_untitled_folder else R.string.folders_untitled_note)
-    Heading(
+    SheetHeading(
         target.name ?: untitled,
         stringResource(
             if (folder) R.string.folders_folder_options_subtitle else R.string.folders_note_options_subtitle
@@ -313,7 +294,7 @@ private fun EditSheet(sheet: ItemSheetUi.Edit, actions: ItemActions) {
     val untitled = stringResource(
         untitledLabel(sheet.target.type)
     )
-    Heading(
+    SheetHeading(
         stringResource(if (rename) R.string.folders_rename_action else R.string.folders_sheet_description),
         sheet.target.name ?: untitled,
         "item_edit_heading"
@@ -322,32 +303,17 @@ private fun EditSheet(sheet: ItemSheetUi.Edit, actions: ItemActions) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     EditField(sheet, actions, Modifier.focusRequester(focus))
     if (sheet.failed) {
-        Text(
+        SheetErrorText(
             stringResource(if (rename) R.string.item_rename_error else R.string.item_description_error),
-            color = AppColors.Error,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp).testTag("sheet_edit_error")
+            "sheet_edit_error"
         )
     }
-    Row(
-        Modifier.fillMaxWidth().padding(top = if (sheet.failed) 11.dp else 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    SheetActionRow(
+        topPadding = if (sheet.failed) 11.dp else 16.dp,
+        onCancel = actions.onDismiss,
+        cancelEnabled = !sheet.saving,
+        cancelTag = "sheet_cancel"
     ) {
-        Button(
-            onClick = actions.onDismiss,
-            enabled = !sheet.saving,
-            modifier = Modifier.weight(1f).height(50.dp).testTag("sheet_cancel"),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.SheetButton)
-        ) {
-            Text(
-                stringResource(R.string.folders_cancel_action),
-                color = AppColors.Text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
         Button(
             onClick = actions.onSave,
             enabled = sheet.canSave || sheet.saving,

@@ -221,15 +221,17 @@ kover {
         filters {
             excludes {
                 // Framework-bound MediaRecorder lifecycle is verified by connected service tests.
-                packages("com.example.notesapp.data.voice.service")
+                packages(
+                    "com.example.notesapp.data.voice.service",
+                    "*.screen",
+                    "*.components",
+                    "com.example.notesapp.ui.theme"
+                )
                 classes(
                     "com.example.notesapp.MainActivity",
                     "com.example.notesapp.NotesApplication",
                     "com.example.notesapp.auth.*",
-                    "com.example.notesapp.ui.*.screen.*",
                     "com.example.notesapp.navigation.*",
-                    "com.example.notesapp.ui.*.components.*",
-                    "com.example.notesapp.ui.theme.*",
                     "*_Impl",
                     "*_Impl$*",
                     "*_Factory",

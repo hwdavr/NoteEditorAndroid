@@ -81,6 +81,8 @@ class FoldersTreeReviewCaptureTest {
         captureScreenRoboImage(path)
     }
 
+    // state:folders-tree-ready
+    // intent#SC-004
     @Test
     fun treeReady() = capture("folders-tree-ready")
 
@@ -96,12 +98,16 @@ class FoldersTreeReviewCaptureTest {
     @Test
     fun addSheet() = capture("folders-add-sheet")
 
+    // state:folders-add-name-folder
+    // intent#SC-004
     @Test
     fun addNameFolder() = capture("folders-add-name-folder")
 
     @Test
     fun addNameNote() = capture("folders-add-name-note")
 
+    // state:folders-add-name-failed
+    // intent#SC-004
     @Test
     fun addNameFailed() = capture("folders-add-name-failed")
 }

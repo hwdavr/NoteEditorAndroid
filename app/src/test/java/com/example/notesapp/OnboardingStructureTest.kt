@@ -284,6 +284,8 @@ class OnboardingStructureTest {
         tabs(AppTab.FOLDERS, FOLDERS_PILL_TABS)
     }
 
+    // state:signed-in-account
+    // intent#SC-004
     @Test
     fun testSettingsSignedIn() {
         settingsScreen(OnboardingReview.signedInAccount)

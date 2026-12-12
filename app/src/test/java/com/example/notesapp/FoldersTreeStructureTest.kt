@@ -46,6 +46,8 @@ class FoldersTreeStructureTest {
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
+    // state:folders-tree-ready
+    // intent#SC-004
     @Test
     fun treeReady() {
         show("folders-tree-ready")
@@ -91,12 +93,16 @@ class FoldersTreeStructureTest {
         assertRow("folders_add_new_note", top = 746.dp)
     }
 
+    // state:folders-add-name-folder
+    // intent#SC-004
     @Test
     fun addNameFolder() = assertNameSheet("folders-add-name-folder", failed = false)
 
     @Test
     fun addNameNote() = assertNameSheet("folders-add-name-note", failed = false)
 
+    // state:folders-add-name-failed
+    // intent#SC-004
     @Test
     fun addNameFailed() = assertNameSheet("folders-add-name-failed", failed = true)
 

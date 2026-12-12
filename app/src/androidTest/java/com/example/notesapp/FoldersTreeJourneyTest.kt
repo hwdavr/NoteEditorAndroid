@@ -84,6 +84,7 @@ class FoldersTreeJourneyTest {
         compose.waitUntil(WAIT_MILLIS) { imeVisible() }
     }
 
+    // keyboard-open:folders_add_name_field
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folders-tree")
@@ -98,6 +99,7 @@ class FoldersTreeJourneyTest {
         assertTrue(controlBottom("folders_add_name_field") <= edge)
     }
 
+    // keyboard-dismiss:folders_add_name_field
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folders-tree")

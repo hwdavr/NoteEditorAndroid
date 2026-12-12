@@ -206,6 +206,7 @@ class SheetActionsJourneyTest {
         assertEquals(true, JSONObject(body).getBoolean("isFavorite"))
     }
 
+    // keyboard-open:sheet_rename_field
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("sheet-actions")
@@ -213,6 +214,7 @@ class SheetActionsJourneyTest {
         assertOpens("item_action_rename", "sheet_rename_field")
     }
 
+    // keyboard-dismiss:sheet_rename_field
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("sheet-actions")

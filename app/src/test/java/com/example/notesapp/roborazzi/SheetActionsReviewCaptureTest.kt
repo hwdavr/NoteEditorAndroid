@@ -87,6 +87,8 @@ class SheetActionsReviewCaptureTest {
         captureScreenRoboImage(path)
     }
 
+    // state:folders-folder-actions-enabled
+    // intent#SC-004
     @Test
     fun foldersFolderActionsEnabled() = captureSheetState("folders-folder-actions-enabled")
 
@@ -99,6 +101,8 @@ class SheetActionsReviewCaptureTest {
     @Test
     fun foldersRenameSheet() = captureSheetState("folders-rename-sheet")
 
+    // state:folders-rename-failed
+    // intent#SC-004
     @Test
     fun foldersRenameFailed() = captureSheetState("folders-rename-failed")
 
@@ -126,6 +130,8 @@ class SheetActionsReviewCaptureTest {
     @Test
     fun homeNoteOptionsEnabled() = captureSheetState("home-note-options-enabled")
 
+    // state:home-rename-sheet
+    // intent#SC-004
     @Test
     fun homeRenameSheet() = captureSheetState("home-rename-sheet")
 

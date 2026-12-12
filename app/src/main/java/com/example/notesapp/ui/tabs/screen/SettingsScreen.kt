@@ -110,15 +110,7 @@ fun SettingsScreen(
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
-        AppText(R.string.sample_connected, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
-        Spacer(Modifier.height(5.dp))
-        AppCard(
-            AppColors.Surface,
-            Modifier.fillMaxWidth(),
-            padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            spacing = 12.dp
-        ) {
+        SettingsSection(R.string.sample_connected) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SettingsIcon(R.drawable.ic_book_open, AppColors.Tile, AppColors.Text)
                 Column(Modifier.weight(1f)) {
@@ -139,20 +131,26 @@ fun SettingsScreen(
                 AppText(R.string.sample_notion_info, 12, AppColors.Secondary)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        AppText(R.string.sample_general, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
-        Spacer(Modifier.height(5.dp))
-        AppCard(
-            AppColors.Surface,
-            Modifier.fillMaxWidth(),
-            padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            spacing = 12.dp
-        ) {
+        SettingsSection(R.string.sample_general) {
             SettingsRow(R.string.sample_languages, R.drawable.ic_globe, AppColors.Background, AppColors.IconGlobe)
             SettingsDivider()
             SettingsRow(R.string.sample_restore, R.drawable.ic_cart, AppColors.Mint, AppColors.IconCart)
         }
     }
+}
+
+@Composable
+private fun SettingsSection(titleId: Int, content: @Composable () -> Unit) {
+    Spacer(Modifier.height(20.dp))
+    AppText(titleId, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
+    Spacer(Modifier.height(5.dp))
+    AppCard(
+        AppColors.Surface,
+        Modifier.fillMaxWidth(),
+        padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        spacing = 12.dp,
+        content = content
+    )
 }
 
 // Name above email, or the single available value, or the generic status; the icon is decorative.

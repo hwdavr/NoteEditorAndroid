@@ -59,6 +59,8 @@ class SheetActionsStructureTest {
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
+    // state:folders-folder-actions-enabled
+    // intent#SC-004
     @Test
     fun folderActions() = assertFrames(
         "folders-folder-actions-enabled",
@@ -84,6 +86,8 @@ class SheetActionsStructureTest {
         compose.onAllNodesWithTag("sheet_edit_error").assertCountEquals(0)
     }
 
+    // state:folders-rename-failed
+    // intent#SC-004
     @Test
     fun renameFailed() = assertFailedEdit("folders-rename-failed", field("sheet_rename_field", 664f))
 
@@ -140,6 +144,8 @@ class SheetActionsStructureTest {
         rows(590f, "favorite", "move", "rename", "archive")
     )
 
+    // state:home-rename-sheet
+    // intent#SC-004
     @Test
     fun homeRename() = assertFrames("home-rename-sheet", buttons() + field("sheet_rename_field", 684f))
 

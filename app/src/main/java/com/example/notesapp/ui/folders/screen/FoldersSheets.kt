@@ -51,14 +51,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionItemType
+import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.folders.viewmodel.FoldersSheetUi
 import com.example.notesapp.ui.tabs.screen.AppIcon
+import com.example.notesapp.ui.tabs.screen.SheetActionRow
+import com.example.notesapp.ui.tabs.screen.SheetErrorText
 import com.example.notesapp.ui.theme.AppColors
 
 // The bottom sheet over the Folders tab, in the approved edge-attached iOS style: `background` fill, 28 dp top
@@ -106,27 +107,6 @@ private fun sheetTag(sheet: FoldersSheetUi) = when (sheet) {
 }
 
 @Composable
-private fun SheetHeading(title: String, subtitle: String, tag: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(bottom = 17.dp).testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            title,
-            color = AppColors.Text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.heightIn(min = 23.dp)
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(subtitle, color = AppColors.Secondary, fontSize = 12.sp, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
 private fun AddSheet(sheet: FoldersSheetUi.Add, actions: SheetActions) {
     SheetHeading(
         sheet.parentName ?: stringResource(R.string.sample_my_notes),
@@ -159,31 +139,14 @@ private fun NameSheet(sheet: FoldersSheetUi.Name, actions: SheetActions) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     NameField(sheet, actions, Modifier.focusRequester(focus))
     if (sheet.failed) {
-        Text(
-            stringResource(R.string.folders_add_create_error),
-            color = AppColors.Error,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp).testTag("folders_add_error")
-        )
+        SheetErrorText(stringResource(R.string.folders_add_create_error), "folders_add_error")
     }
-    Row(
-        Modifier.fillMaxWidth().padding(top = if (sheet.failed) 11.dp else 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    SheetActionRow(
+        topPadding = if (sheet.failed) 11.dp else 16.dp,
+        onCancel = actions.onDismiss,
+        cancelEnabled = true,
+        cancelTag = "folders_add_cancel"
     ) {
-        Button(
-            onClick = actions.onDismiss,
-            modifier = Modifier.weight(1f).height(50.dp).testTag("folders_add_cancel"),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.SheetButton)
-        ) {
-            Text(
-                stringResource(R.string.folders_cancel_action),
-                color = AppColors.Text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
         Button(
             onClick = actions.onCreate,
             enabled = sheet.canCreate,
