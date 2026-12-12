@@ -384,6 +384,7 @@ class NotesSessionIntegrationTest {
         assertEquals(200, loopback.receipts.single().status)
     }
 
+    // intent#SC-003
     @Test
     fun testAuthenticationPreserveRenewalCredentials() {
         val shared = sharedScenario("notes-authenticated-titles.json")
@@ -424,6 +425,7 @@ class NotesSessionIntegrationTest {
         assertEquals("fixture-access-renewed-account-one", omitted.session.currentAccess()?.accessToken)
     }
 
+    // intent#SC-003
     @Test
     fun testAuthenticationShareRenewalAcrossConcurrentRequests() {
         val shared = sharedScenario("notes-authenticated-titles.json")
@@ -456,6 +458,7 @@ class NotesSessionIntegrationTest {
         assertEquals(2, harness.notes.receipts.count { it.status == 200 })
     }
 
+    // intent#SC-003
     @Test
     fun testAuthenticationIgnoreStaleSessionResults() = runBlocking(Dispatchers.IO) {
         val shared = sharedScenario("notes-authenticated-titles.json")
@@ -499,6 +502,7 @@ class NotesSessionIntegrationTest {
         assertEquals(0, change.notes.receipts.count { it.status == 401 })
     }
 
+    // intent#SC-003
     @Test
     fun testAuthenticationPreserveASessionDuringTemporaryFailure() {
         val shared = sharedScenario("notes-authenticated-titles.json")
