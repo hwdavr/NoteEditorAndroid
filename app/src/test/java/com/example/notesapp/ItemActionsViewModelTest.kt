@@ -106,6 +106,7 @@ class ItemActionsViewModelTest {
         assertEquals(ItemSheetUi.Actions(note), model.uiState.value.sheet)
         model.dismiss()
         assertNull(model.uiState.value.sheet)
+        assertTrue(items.calls.isEmpty())
     }
 
     @Test

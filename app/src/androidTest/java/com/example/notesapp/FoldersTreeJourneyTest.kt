@@ -107,9 +107,23 @@ class FoldersTreeJourneyTest {
         openNameSheet()
         Espresso.closeSoftKeyboard()
         compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitForIdle()
         assertEquals(Int.MAX_VALUE, keyboardTop())
         compose.onNodeWithTag("folders_add_name_sheet").assertIsDisplayed()
-        assertTrue(controlBottom("folders_add_create") > 0f)
+
+        // FoldersSheets places the action row above a 12 dp gap and the larger of the
+        // navigation inset or 34 dp indicator band. This anchor does not depend on a prior dismissal.
+        var expectedBottom = 0f
+        compose.runOnUiThread {
+            val root = compose.activity.window.decorView
+            val density = root.resources.displayMetrics.density
+            val navigationBottom = ViewCompat.getRootWindowInsets(root)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+            expectedBottom = root.height - 12f * density - maxOf(navigationBottom.toFloat(), 34f * density)
+        }
+        compose.waitUntil(WAIT_MILLIS) { kotlin.math.abs(controlBottom("folders_add_create") - expectedBottom) <= 2f }
+        assertEquals("Create bottom", expectedBottom, controlBottom("folders_add_create"), 2f)
+        assertEquals("Cancel bottom", expectedBottom, controlBottom("folders_add_cancel"), 2f)
     }
 
     @Test
