@@ -490,6 +490,15 @@ RULE_TRIGGERS = {
 
 
 # ---------------------------------------------------------------------------------------------
+# API client (check-api-contract.py)
+# ---------------------------------------------------------------------------------------------
+def api_client_model(app_root):
+    """The app's API calls and DTOs, as lib/openapi_contract.py describes them."""
+    import kotlin_api_client
+    return kotlin_api_client.api_client_model(Path(app_root))
+
+
+# ---------------------------------------------------------------------------------------------
 # UI contract (check-ui-contract.py)
 # ---------------------------------------------------------------------------------------------
 class UI_CONTRACT:
