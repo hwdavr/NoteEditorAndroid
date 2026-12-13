@@ -430,6 +430,66 @@ class QUICK_CHANGE:
 
 
 # ---------------------------------------------------------------------------------------------
+# Rule triggers (.agents/project-rules.yml; read by the common lib/rule_triggers.py)
+# ---------------------------------------------------------------------------------------------
+# trigger -> [(path, content)]: content is a pattern, a function, or None for the whole file. Fires when the
+# matches differ before and after.
+_KT = re.compile(r"^app/src/main/.*\.kt$")
+_MANIFEST = re.compile(r"^app/src/main/AndroidManifest\.xml$")
+RULE_TRIGGERS = {
+    "ui_view_change": [
+        (re.compile(r"^app/src/main/.*/ui/(?!.*(?:/viewmodel/|/navigation/)).*\.kt$"), None),
+        (re.compile(r"^app/src/main/res/(?:drawable|font|color)[\w-]*/|^app/src/main/res/values[\w-]*/(?:colors|themes|styles|dimens)\.xml$"), None),
+    ],
+    "string_resource_change": [
+        (re.compile(r"^app/src/main/res/values[\w-]*/strings\.xml$"), None),
+        (_KT, re.compile(r"\bR\.(?:string|plurals)\.\w+")),
+    ],
+    # The app routes with the AppScreen and AppTab enums and by placing a ...Screen composable, so a newly placed screen
+    # is a destination; the Navigation Compose calls cover a later NavHost.
+    "route_change": [
+        (re.compile(r"^app/src/main/.*/navigation/.*\.kt$"), None),
+        (_KT, re.compile(r"\benum\s+class\s+App(?:Screen|Tab)\b[^}]*\}|\b(?:NavHost|composable|navDeepLink|BackHandler)\s*\(|"
+                         r"\.(?:navigate|popBackStack)\s*\(|\bstartDestination\s*=\s*[^,)\n]+|(?<!fun )\b[A-Z]\w*Screen\(")),
+    ],
+    "network_layer_change": [
+        (_KT, re.compile(r"@(?:GET|POST|PUT|PATCH|DELETE|HTTP)\([^)]*\)|@(?:Query|Path|Body|Field|Part)\b(?:\([^)]*\))?\s*\w+\s*:\s*[\w<>?]+|"
+                         r"\b(?:OkHttpClient|Retrofit)\.Builder\(|\.(?:addInterceptor|authenticator|\w+Timeout)\([^)]*\)")),
+    ],
+    "dto_change": [(_KT, re.compile(r"\bclass\s+\w*Dto\s*\([^)]*\)"))],
+    "persistence_change": [
+        (_KT, re.compile(r"@(?:Entity|Dao|Database|Insert|Update|Delete|Upsert|ColumnInfo|PrimaryKey)\b(?:\([^)]*\))?|@Query\(\s*\"\s*"
+                         r"(?:SELECT|INSERT|UPDATE|DELETE)[^)]*\)|\bMigration\([^)]*\)|\bgetSharedPreferences\([^)]*\)|\bDataStore\b")),
+    ],
+    "logging_change": [(_KT, re.compile(r"\b(?:Log|Timber)\.(?:v|d|i|w|e|wtf)\([^\"\n]*(?:\"[^\"\n]*\")?"))],
+    "analytics_change": [(_KT, re.compile(r"\b\w*[aA]nalytics\w*\.\w+\(|\blogEvent\("))],
+    "authentication_change": [
+        (re.compile(r"^app/src/main/.*/(?:data|domain)/auth/.*\.kt$"), None),
+        (_KT, re.compile(r"\b(?:WebAuthProvider|CredentialsManager|AuthenticationAPIClient|BiometricPrompt)\b")),
+    ],
+    "credential_storage_change": [
+        (re.compile(r"^app/src/main/.*/data/auth/local/.*\.kt$"), None),
+        (_KT, re.compile(r"\b(?:KeyStore|EncryptedSharedPreferences|MasterKey|KeyGenParameterSpec)\b|\bCipher\.getInstance\([^)]*\)")),
+    ],
+    "webview_change": [(_KT, re.compile(r"\bWebView\b|\baddJavascriptInterface\b|\bloadDataWithBaseURL\b|\bjavaScriptEnabled\s*=\s*\w+"))],
+    "permission_change": [
+        (_MANIFEST, re.compile(r"<uses-permission\b[^>]*>")),
+        (_KT, re.compile(r"\bManifest\.permission\.\w+|\bRequest(?:Multiple)?Permissions?\(")),
+    ],
+    "exported_component_change": [
+        (_MANIFEST, re.compile(r"<(?:activity|service|receiver|provider|data|action)\b[^>]*>|android:allowBackup=\"\w+\"")),
+        (re.compile(r"^app/src/main/res/xml/(?:backup_rules|data_extraction_rules|file_paths)\.xml$"), None),
+    ],
+    "transport_security_change": [
+        (_MANIFEST, re.compile(r"android:(?:usesCleartextTraffic|networkSecurityConfig)=\"[^\"]*\"")),
+        (re.compile(r"^app/src/main/res/xml/network_security_config\.xml$"), None),
+        (_KT, re.compile(r"\b(?:CertificatePinner|hostnameVerifier|sslSocketFactory|X509TrustManager)\b")),
+    ],
+    "ai_model_change": [(_KT, re.compile(r"\bcom\.google\.(?:ai|mlkit\.genai)[\w.]*|\bGenerativeModel\b"))],
+}
+
+
+# ---------------------------------------------------------------------------------------------
 # UI contract (check-ui-contract.py)
 # ---------------------------------------------------------------------------------------------
 class UI_CONTRACT:
