@@ -122,7 +122,9 @@ class AppTabsStructureTest {
             content.left >= 0f && content.right <= 390f && content.top >= 0f && content.bottom <= 844f
         )
         if (visibleText != null) compose.onNodeWithText(visibleText).assertIsDisplayed()
-        if (bodies != null) compose.onAllNodesWithTag("notes_body_excerpt").assertCountEquals(bodies)
+        if (bodies != null) {
+            compose.onAllNodesWithTag("notes_body_excerpt", useUnmergedTree = true).assertCountEquals(bodies)
+        }
         if (requiredTag == "notes_title_list") assertNoteCardBounds()
         compose.onNodeWithTag("sample_tab_home").assertIsDisplayed()
     }

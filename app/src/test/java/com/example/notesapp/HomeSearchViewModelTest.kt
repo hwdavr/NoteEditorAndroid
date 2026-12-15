@@ -75,7 +75,7 @@ class HomeSearchViewModelTest {
         // Arrange
         val notes = listOf(note("charlie", "Plan charlie"), note("alpha", "Plan alpha"), note("other", "Shopping"))
         previews.next = { HomePreviewResult.Loaded(HomePreview(emptyList(), notes)) }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
 
         // Act
@@ -91,7 +91,7 @@ class HomeSearchViewModelTest {
         // Arrange
         val notes = listOf(note("one", "Plan one"), note("two", "Shopping"))
         previews.next = { HomePreviewResult.Loaded(HomePreview(emptyList(), notes)) }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
 
         // Act
@@ -112,7 +112,7 @@ class HomeSearchViewModelTest {
             note("home-list", "Shopping")
         )
         previews.next = { HomePreviewResult.Loaded(HomePreview(folders, notes)) }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         model.updateSearchQuery("plan")
 
@@ -142,7 +142,7 @@ class HomeSearchViewModelTest {
                 )
             }
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         model.updateSearchQuery("plan")
 
@@ -162,7 +162,7 @@ class HomeSearchViewModelTest {
             val notes = if (generation == 1L) listOf(note("old", "Plan old")) else listOf(note("new", "Shopping"))
             HomePreviewResult.Loaded(HomePreview(emptyList(), notes))
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         model.updateSearchQuery("plan")
 

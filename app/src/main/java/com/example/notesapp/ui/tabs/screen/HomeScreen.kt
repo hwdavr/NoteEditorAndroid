@@ -30,8 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.FolderPreview
+import com.example.notesapp.ui.components.CompactActionButton
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.theme.AppColors
@@ -67,13 +66,19 @@ private val NOTE_CARD_MIN_HEIGHTS = listOf(187.dp, 129.dp, 131.dp, 165.dp)
 
 // Signed-in Home: loading, loaded, empty and recoverable-error states of the account's read-only note titles.
 // onSelectFolder receives null for All Notes and a folder id otherwise.
+data class HomeActions(
+    val onSelectFolder: (String?) -> Unit = {},
+    val onOpenNoteOptions: (String) -> Unit = {},
+    val onOpenNote: (String) -> Unit = {},
+    val onNewNote: () -> Unit = {}
+)
+
 @Composable
 fun HomeScreen(
     parentPadding: PaddingValues,
     state: HomeUiState = HomeUiState.Idle,
     onRetry: () -> Unit = {},
-    onSelectFolder: (String?) -> Unit = {},
-    onOpenNoteOptions: (String) -> Unit = {},
+    actions: HomeActions = HomeActions(),
     modifier: Modifier = Modifier,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {}
@@ -82,7 +87,7 @@ fun HomeScreen(
     // Opening the item sheet closes the search keyboard first.
     val openNoteOptions: (String) -> Unit = { noteId ->
         focusManager.clearFocus()
-        onOpenNoteOptions(noteId)
+        actions.onOpenNoteOptions(noteId)
     }
     Box(modifier.padding(parentPadding)) {
         Column(Modifier.fillMaxSize().nestedScroll(rememberKeyboardDismissOnDrag())) {
@@ -103,9 +108,12 @@ fun HomeScreen(
                     state.allNotesCount,
                     state.selectedFolderId,
                     state.selectedFolderName,
-                    onSelectFolder,
+                    actions.onSelectFolder,
                     openNoteOptions,
-                    state.isSearching
+                    actions.onOpenNote,
+                    state.isSearching,
+                    state.hasLoadError,
+                    onRetry
                 )
                 HomeUiState.Idle -> Unit
                 HomeUiState.Loading -> HomeLoading()
@@ -115,32 +123,20 @@ fun HomeScreen(
                     0,
                     null,
                     null,
-                    onSelectFolder,
-                    openNoteOptions
+                    actions.onSelectFolder,
+                    openNoteOptions,
+                    actions.onOpenNote
                 )
-                HomeUiState.Error -> HomeStatus {
-                    Text(
-                        stringResource(R.string.home_load_error),
-                        modifier = Modifier.testTag("notes_load_error"),
-                        color = AppColors.Text,
-                        fontSize = 14.sp
-                    )
-                    Button(
-                        onClick = onRetry,
-                        modifier = Modifier.width(96.dp).heightIn(min = 48.dp).testTag("notes_retry"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
-                    ) {
-                        Text(stringResource(R.string.home_retry_action), color = AppColors.Surface, fontSize = 14.sp)
-                    }
-                }
+                HomeUiState.Error -> HomeStatus { HomeLoadError(onRetry) }
             }
         }
         if (!isKeyboardShown()) {
+            val addDescription = stringResource(R.string.home_add_note_description)
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 19.dp)
                     .size(56.dp).background(AppColors.Primary, RoundedCornerShape(18.dp))
-                    .testTag("home_floating_add"),
+                    .testTag("home_floating_add").clickable(role = Role.Button, onClick = actions.onNewNote)
+                    .semantics { contentDescription = addDescription },
                 contentAlignment = Alignment.Center
             ) {
                 AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
@@ -207,6 +203,24 @@ private fun HomeStatus(content: @Composable () -> Unit) {
 }
 
 @Composable
+private fun HomeLoadError(onRetry: () -> Unit) {
+    Text(
+        stringResource(R.string.home_load_error),
+        modifier = Modifier.testTag("notes_load_error"),
+        color = AppColors.Text,
+        fontSize = 14.sp
+    )
+    CompactActionButton(
+        onClick = onRetry,
+        modifier = Modifier.width(96.dp).heightIn(min = 48.dp),
+        containerColor = AppColors.Primary,
+        textColor = AppColors.Surface,
+        label = R.string.home_retry_action,
+        tag = "notes_retry"
+    )
+}
+
+@Composable
 private fun HomeLoaded(
     notes: List<HomeNoteUi>,
     folders: List<FolderPreview>,
@@ -215,13 +229,17 @@ private fun HomeLoaded(
     selectedFolderName: String?,
     onSelectFolder: (String?) -> Unit,
     onOpenNoteOptions: (String) -> Unit,
-    isSearching: Boolean = false
+    onOpenNote: (String) -> Unit,
+    isSearching: Boolean = false,
+    hasLoadError: Boolean = false,
+    onRetry: () -> Unit = {}
 ) {
     Column(
         Modifier.fillMaxSize().testTag("notes_loaded_content").verticalScroll(rememberScrollState())
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (hasLoadError) HomeLoadError(onRetry)
         AppSectionTitle(R.string.sample_recent)
         if (folders.isEmpty()) {
             Text(
@@ -267,7 +285,7 @@ private fun HomeLoaded(
         } else if (notes.isEmpty()) {
             Text(stringResource(R.string.home_empty_notes), modifier = Modifier.testTag("notes_empty_message"))
         } else {
-            NoteTitleGrid(notes, onOpenNoteOptions)
+            NoteTitleGrid(notes, onOpenNoteOptions, onOpenNote)
         }
     }
 }
@@ -370,7 +388,7 @@ private fun FolderPreviewCard(
 
 // Two columns, filled alternately, matching the approved note grid.
 @Composable
-private fun NoteTitleGrid(notes: List<HomeNoteUi>, onOpenNoteOptions: (String) -> Unit) {
+private fun NoteTitleGrid(notes: List<HomeNoteUi>, onOpenNoteOptions: (String) -> Unit, onOpenNote: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().testTag("notes_title_list"),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -382,7 +400,8 @@ private fun NoteTitleGrid(notes: List<HomeNoteUi>, onOpenNoteOptions: (String) -
                         note,
                         NOTE_CARD_COLORS[index % NOTE_CARD_COLORS.size],
                         NOTE_CARD_MIN_HEIGHTS[index % NOTE_CARD_MIN_HEIGHTS.size],
-                        onOpenNoteOptions
+                        onOpenNoteOptions,
+                        onOpenNote
                     )
                 }
             }
@@ -395,9 +414,14 @@ private fun NoteTitleCard(
     note: HomeNoteUi,
     color: Color,
     minHeight: androidx.compose.ui.unit.Dp,
-    onOpenNoteOptions: (String) -> Unit
+    onOpenNoteOptions: (String) -> Unit,
+    onOpenNote: (String) -> Unit
 ) {
-    AppCard(color, Modifier.fillMaxWidth().heightIn(min = minHeight).testTag("notes_title_card")) {
+    AppCard(
+        color,
+        Modifier.fillMaxWidth().heightIn(min = minHeight).testTag("notes_title_card")
+            .clickable(role = Role.Button) { onOpenNote(note.id) }
+    ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -417,7 +441,7 @@ private fun NoteTitleCard(
                     )
                 }
             }
-            NoteOptionsButton { onOpenNoteOptions(note.id) }
+            if (!note.isLocalDraft) NoteOptionsButton { onOpenNoteOptions(note.id) }
         }
     }
 }

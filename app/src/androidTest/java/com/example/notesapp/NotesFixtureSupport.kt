@@ -233,10 +233,8 @@ class NotesFixture private constructor(
         private fun treeCase(): JSONObject {
             val authorization = Auth0Scenarios.load("auth0-token-grants.json")
                 .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
-            val first = JSONArray()
-                .put(treeItem("work", "folder", "Work", null, "a0"))
-                .put(treeItem("plan", "note", "Roadmap", "work", "a0"))
-                .put(treeItem("ideas", "folder", "Ideas", null, "a1"))
+            val first = Auth0Scenarios.load("folders-tree-items.json")
+                .getJSONArray("apiMocks").getJSONObject(0).getJSONArray("response")
             val second = JSONArray(first.toString()).put(treeItem("new", "folder", "Projects", "work", "a00"))
             fun step(body: JSONArray, query: String?) = JSONObject().put("authorization", authorization)
                 .put("status", 200).put("body", body).apply { query?.let { put("query", it) } }
@@ -269,6 +267,23 @@ class NotesFixture private constructor(
             return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
         }
 
+        private fun foldersSearchErrorCase(): JSONObject {
+            val base = foldersSearchCase(moved = false)
+            base.getJSONArray("notes").getJSONObject(1)
+                .put("status", 500)
+                .put("body", """{"error":"server_error"}""")
+            return base
+        }
+
+        private fun foldersSearchOpenNoteCase(): JSONObject {
+            val fixture = foldersSearchCase(moved = false)
+            val notes = fixture.getJSONArray("notes")
+            val detail = JSONObject(notes.getJSONObject(2).toString())
+                .put("query", "type=note")
+            notes.put(2, detail)
+            return fixture
+        }
+
         // sheet-actions: Home, the first Folders load, then every picker load and reload with the case's later tree.
         private fun sheetActionsCase(name: String): JSONObject {
             val tree = treeCase().getJSONArray("notes")
@@ -287,31 +302,42 @@ class NotesFixture private constructor(
 
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
         fun start(caseName: String, root: JSONObject): NotesFixture {
-            val case = root.getJSONObject("cases").optJSONObject(caseName) ?: if (caseName == "home-preview-items") {
-                val fixture = Auth0Scenarios.load("home-preview-items.json")
-                val api = fixture.getJSONArray("apiMocks").getJSONObject(0)
-                val authorization = Auth0Scenarios.load("auth0-token-grants.json")
-                    .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
-                JSONObject().put(
-                    "notes",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("authorization", authorization)
-                            .put("status", api.getInt("status"))
-                            .put("body", api.getJSONArray("response"))
-                    )
-                ).put("renewal", JSONObject.NULL)
-            } else if (caseName == "folders-tree") {
-                treeCase()
-            } else if (caseName == "folders-search" || caseName == "folders-search-moved") {
-                foldersSearchCase(moved = caseName == "folders-search-moved")
-            } else if (caseName.startsWith("sheet-actions")) {
-                sheetActionsCase(caseName)
-            } else if (caseName.startsWith("folder-collections")) {
-                collectionsCase(caseName)
-            } else {
-                throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
-            }
+            val case = root.getJSONObject("cases").optJSONObject(caseName)
+                ?: if (caseName == "editor-folder-tree-note") {
+                    editorFolderTreeCase()
+                } else if (caseName == "folders-search-error") {
+                    foldersSearchErrorCase()
+                } else if (caseName == "folders-search-open-note") {
+                    foldersSearchOpenNoteCase()
+                } else if (caseName == "editor-folder-note") {
+                    editorFolderCase()
+                } else if (caseName.startsWith("editor-")) {
+                    editorCase(caseName, root)
+                } else if (caseName == "home-preview-items") {
+                    val fixture = Auth0Scenarios.load("home-preview-items.json")
+                    val api = fixture.getJSONArray("apiMocks").getJSONObject(0)
+                    val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                        .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+                    JSONObject().put(
+                        "notes",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("authorization", authorization)
+                                .put("status", api.getInt("status"))
+                                .put("body", api.getJSONArray("response"))
+                        )
+                    ).put("renewal", JSONObject.NULL)
+                } else if (caseName == "folders-tree") {
+                    treeCase()
+                } else if (caseName == "folders-search" || caseName == "folders-search-moved") {
+                    foldersSearchCase(moved = caseName == "folders-search-moved")
+                } else if (caseName.startsWith("sheet-actions")) {
+                    sheetActionsCase(caseName)
+                } else if (caseName.startsWith("folder-collections")) {
+                    collectionsCase(caseName)
+                } else {
+                    throw IllegalStateException("Unknown Notes scenario $caseName in $NOTES_SCENARIO_FILE")
+                }
             // On-device TLS with a generated loopback certificate; cleartext is blocked by the app's network policy.
             val certificate = HeldCertificate.Builder()
                 .commonName(LOOPBACK_HOST)
@@ -324,6 +350,63 @@ class NotesFixture private constructor(
             server.start(InetAddress.getByName(LOOPBACK_HOST), 0)
             check(server.port > 0) { "Notes fixture did not bind a loopback port" }
             return NotesFixture(caseName, case, root.getJSONObject("renewalResponses"), server, clientTrust)
+        }
+
+        private fun editorFolderCase(): JSONObject {
+            val fixture = Auth0Scenarios.load("folder-collections-items.json")
+            val api = fixture.getJSONArray("apiMocks")
+            val active = api.getJSONObject(1)
+            val authorization = Auth0Scenarios.load("auth0-token-grants.json")
+                .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
+            val notes = collectionsCase("folder-collections").getJSONArray("notes")
+            notes.put(
+                JSONObject()
+                    .put("authorization", authorization)
+                    .put("status", active.getInt("status"))
+                    .put("query", "type=note")
+                    .put("body", active.getJSONArray("response"))
+            )
+            return JSONObject().put("notes", notes).put("renewal", JSONObject.NULL)
+        }
+
+        private fun editorFolderTreeCase(): JSONObject {
+            val tree = treeCase()
+            val notes = tree.getJSONArray("notes")
+            val detail = notes.getJSONObject(1)
+            // The production journey loads Home, Folders, then the selected note.
+            notes.put(2, JSONObject(detail.toString()).put("query", "type=note"))
+            return tree
+        }
+
+        private fun editorCase(name: String, root: JSONObject): JSONObject {
+            val original = root.getJSONObject("cases").getJSONObject("titlesLoaded")
+                .getJSONArray("notes").getJSONObject(0)
+            val authorization = original.getString("authorization")
+            val activeItems = JSONArray(original.getJSONArray("body").toString())
+            val target = (0 until activeItems.length()).map(activeItems::getJSONObject)
+                .first { it.getString("id") == "note_001" }
+            when (name) {
+                "editor-readonly-note" -> target.put("accessRole", "read_only")
+                "editor-unsupported-note" -> target.put(
+                    "content",
+                    """{"version":1,"blocks":[
+                        {"id":"block-one","type":"paragraph","children":[
+                            {"text":"Original rich text","marks":["bold"]}
+                        ],"checked":false}
+                    ]}"""
+                ).put("accessRole", "full_access")
+                "editor-existing-note", "editor-load-failure" -> Unit
+                else -> throw IllegalStateException("Unknown editor Notes scenario $name")
+            }
+            val notes = JSONArray().put(JSONObject(original.toString()))
+            val detail = JSONObject(original.toString())
+                .put("query", "type=note")
+                .put("body", activeItems)
+            if (name == "editor-load-failure") {
+                notes.put(JSONObject(detail.toString()).put("status", 500).put("body", """{"error":"server_error"}"""))
+            }
+            notes.put(detail)
+            return JSONObject().put("notes", notes).put("renewal", JSONObject.NULL)
         }
 
         private fun parseSteps(array: JSONArray): List<Step> = (0 until array.length()).map { index ->

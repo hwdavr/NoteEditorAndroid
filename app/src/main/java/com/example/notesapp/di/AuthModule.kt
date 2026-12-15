@@ -9,15 +9,20 @@ import com.example.notesapp.data.auth.remote.Auth0RefreshTokenRenewer
 import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.Auth0WebAuthGateway
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
+import com.example.notesapp.data.notes.local.editor.AndroidDraftStore
 import com.example.notesapp.data.notes.remote.NotesApiConfig
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.data.notes.remote.createNotesService
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
+import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.editor.DraftStore
+import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
+import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
@@ -47,6 +52,9 @@ abstract class AuthBindingsModule {
     abstract fun bindProtectedRequestSession(repository: DefaultSessionRepository): ProtectedRequestSession
 
     @Binds
+    abstract fun bindVerifiedDraftAccount(repository: DefaultSessionRepository): VerifiedDraftAccount
+
+    @Binds
     @Singleton
     abstract fun bindTokenRenewer(renewer: Auth0RefreshTokenRenewer): Auth0TokenRenewer
 
@@ -61,6 +69,13 @@ abstract class AuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindCollectionsRepository(repository: DefaultCollectionsRepository): CollectionsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEditorNoteRepository(repository: DefaultEditorNoteRepository): EditorNoteRepository
+
+    @Binds
+    abstract fun bindDraftStore(store: AndroidDraftStore): DraftStore
 
     @Binds
     @Singleton

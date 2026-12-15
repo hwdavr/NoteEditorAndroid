@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -128,16 +129,17 @@ class FoldersTreeJourneyTest {
 
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
-    @NotesScenario("folders-tree")
-    fun expandCollapseAndNoteDoesNothing() {
+    @NotesScenario("editor-folder-tree-note")
+    fun expandCollapseAndNoteOpensInEditor() {
         openFolders()
         compose.onAllNodesWithTag("folders_tree_row_plan").assertCountEquals(0)
         compose.onNodeWithTag("folders_tree_row_work").performClick()
         compose.onNodeWithTag("folders_tree_row_plan").assertIsDisplayed()
         compose.onNodeWithTag("folders_tree_row_plan").performClick()
-        compose.onNodeWithTag("folders_tree_row_plan").assertIsDisplayed()
-        compose.onNodeWithTag("folders_tree_row_work").performClick()
-        compose.onAllNodesWithTag("folders_tree_row_plan").assertCountEquals(0)
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_title").assertTextContains("Roadmap")
+        compose.onNodeWithTag("editor_back").performClick()
+        compose.onNodeWithTag("folders_tree_row_work").assertIsDisplayed()
     }
 
     @Test

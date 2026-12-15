@@ -3,6 +3,7 @@ package com.example.notesapp.ui.folders.screen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,8 @@ fun CollectionListScreen(
     kind: CollectionKind,
     items: List<CollectionRowUi>,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenNote: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     Column(modifier.padding(parentPadding).padding(start = 15.dp, end = 25.dp)) {
@@ -68,7 +70,10 @@ fun CollectionListScreen(
             ) {
                 items(items, key = { it.id }) { item ->
                     when (item) {
-                        is CollectionRowUi.Note -> NoteItem(item)
+                        is CollectionRowUi.Note -> NoteItem(
+                            item,
+                            if (kind == CollectionKind.ARCHIVE) null else onOpenNote
+                        )
                         is CollectionRowUi.Folder -> FolderItem(item)
                     }
                 }
@@ -104,12 +109,13 @@ private fun CollectionHeader(kind: CollectionKind, onBack: () -> Unit) {
 }
 
 @Composable
-private fun NoteItem(item: CollectionRowUi.Note) {
+private fun NoteItem(item: CollectionRowUi.Note, onOpenNote: ((String) -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().testTag("collection_note_card")
             .background(AppColors.Surface, itemShape)
             .border(1.dp, AppColors.Border, itemShape)
             .heightIn(min = 48.dp)
+            .then(if (onOpenNote != null) Modifier.clickable { onOpenNote(item.id) } else Modifier)
             .padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = if (item.preview == null) 14.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

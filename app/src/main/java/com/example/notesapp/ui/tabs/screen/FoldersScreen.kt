@@ -52,7 +52,8 @@ fun FoldersScreen(
             state.open,
             loaded.items(state.open),
             actions.onCloseCollection,
-            modifier
+            modifier,
+            onOpenNote = actions.onOpenNote
         )
         return
     }
@@ -67,6 +68,10 @@ fun FoldersScreen(
         { itemId ->
             focusManager.clearFocus()
             actions.onOptions(itemId)
+        },
+        { noteId ->
+            focusManager.clearFocus()
+            actions.onOpenNote(noteId)
         }
     )
     // The approved frame's content column is 350 dp wide, 15 dp from the left.

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.notesapp.domain.auth.model.SessionState
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.domain.notes.model.HomePreview
@@ -12,6 +13,7 @@ import com.example.notesapp.domain.notes.model.HomePreviewResult
 import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.search.SearchQuery
+import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.ui.items.viewmodel.ItemTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +33,8 @@ data class HomeNoteUi(
     val editable: Boolean = false,
     val version: Long? = null,
     val isFavorite: Boolean = false,
-    val parentId: String? = null
+    val parentId: String? = null,
+    val isLocalDraft: Boolean = false
 )
 
 sealed interface HomeUiState {
@@ -47,7 +50,8 @@ sealed interface HomeUiState {
         val selectedFolderId: String? = null,
         val allNotesCount: Int = notes.size,
         // True while a query narrows the notes, so an empty list is a search with no match.
-        val isSearching: Boolean = false
+        val isSearching: Boolean = false,
+        val hasLoadError: Boolean = false
     ) : HomeUiState {
         // null while All Notes is selected.
         val selectedFolderName: String?
@@ -65,7 +69,8 @@ sealed interface HomeUiState {
 class HomeViewModel @Inject constructor(
     sessions: SessionRepository,
     private val previews: HomePreviewRepository,
-    private val bus: ItemChangeBus
+    private val bus: ItemChangeBus,
+    private val drafts: EditorDraftUseCase
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = mutableState.asStateFlow()
@@ -76,11 +81,16 @@ class HomeViewModel @Inject constructor(
 
     private var generation: Long? = null
     private var loadJob: Job? = null
+    private var draftJob: Job? = null
+    private var remoteFailed = false
+    private var draftFailed = false
+    private var remotePending = true
     private var preview: HomePreview? = null
         set(value) {
             field = value
             foldedNotes.clear()
         }
+    private var localDrafts: List<HomeNoteUi> = emptyList()
     private var selectedFolderId: String? = null
     private var query = SearchQuery("")
 
@@ -98,9 +108,42 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { bus.changes.collect { generation?.let(::refresh) } }
     }
 
+    fun refreshDrafts() {
+        val expected = generation ?: return
+        draftJob?.cancel()
+        val bound = drafts.bindToCurrentSession()
+        if (bound == null || bound.sessionGeneration != expected) {
+            draftFailed = true
+            publish()
+            return
+        }
+        draftJob = viewModelScope.launch {
+            try {
+                val entries = bound.list()
+                if (generation != expected || !bound.isBoundSessionCurrent()) return@launch
+                localDrafts = entries.map {
+                    HomeNoteUi(
+                        it.recordId,
+                        it.draft.title.takeIf { title -> title.isNotBlank() },
+                        it.draft.body,
+                        isLocalDraft = true
+                    )
+                }
+                draftFailed = false
+                publish()
+            } catch (_: DraftStoreException) {
+                if (generation == expected && bound.isBoundSessionCurrent()) {
+                    draftFailed = true
+                    publish()
+                }
+            }
+        }
+    }
+
     fun retry() {
-        if (mutableState.value != HomeUiState.Error) return
-        generation?.let(::load)
+        val current = generation ?: return
+        if (remoteFailed) load(current)
+        if (draftFailed) refreshDrafts()
     }
 
     // null selects All Notes. Selecting a folder keeps it selected; a folder that is not on Home is ignored.
@@ -115,7 +158,7 @@ class HomeViewModel @Inject constructor(
     fun updateSearchQuery(text: String) {
         mutableSearchQuery.value = text
         query = SearchQuery(text)
-        preview?.let { mutableState.value = loaded(it) }
+        publish()
     }
 
     // The note behind a card's more button, for the shared item actions sheet.
@@ -134,31 +177,38 @@ class HomeViewModel @Inject constructor(
 
     private fun onSessionChanged(current: Long?) {
         loadJob?.cancel()
+        draftJob?.cancel()
         generation = current
         mutableState.value = HomeUiState.Loading
         preview = null
+        localDrafts = emptyList()
+        remoteFailed = false
+        draftFailed = false
+        remotePending = true
         selectedFolderId = null
         mutableSearchQuery.value = ""
         query = SearchQuery("")
-        current?.let(::load)
+        current?.let {
+            load(it)
+            refreshDrafts()
+        }
     }
 
     private fun load(forGeneration: Long) {
         loadJob?.cancel()
-        mutableState.value = HomeUiState.Loading
-        preview = null
-        selectedFolderId = null
+        remotePending = true
+        remoteFailed = false
+        publish()
         loadJob = viewModelScope.launch {
             val result = previews.loadPreview(forGeneration)
             if (generation != forGeneration) return@launch
+            remotePending = false
             when (result) {
-                is HomePreviewResult.Loaded -> {
-                    preview = result.preview
-                    mutableState.value = loaded(result.preview)
-                }
-                HomePreviewResult.Failed -> mutableState.value = HomeUiState.Error
-                HomePreviewResult.SessionEnded -> Unit
+                is HomePreviewResult.Loaded -> preview = result.preview
+                HomePreviewResult.Failed -> remoteFailed = true
+                HomePreviewResult.SessionEnded -> return@launch
             }
+            publish()
         }
     }
 
@@ -174,10 +224,25 @@ class HomeViewModel @Inject constructor(
                 if (selectedFolderId != null && result.preview.folders.none { it.id == selectedFolderId }) {
                     selectedFolderId = null
                 }
-                mutableState.value = loaded(result.preview)
+                remoteFailed = false
+                publish()
+            } else if (result is HomePreviewResult.Failed) {
+                remoteFailed = true
+                publish()
             }
         }
     }
+
+    private fun publish() {
+        val current = preview
+        mutableState.value = if (current == null && remotePending && noLocalResults()) {
+            HomeUiState.Loading
+        } else {
+            loaded(current ?: HomePreview(emptyList(), emptyList()))
+        }
+    }
+
+    private fun noLocalResults(): Boolean = localDrafts.isEmpty() && !draftFailed
 
     private fun loaded(current: HomePreview): HomeUiState.Loaded {
         val selected = selectedFolderId
@@ -185,11 +250,25 @@ class HomeViewModel @Inject constructor(
             notes = current.notes
                 .filter { selected == null || selected in it.folderIds }
                 .filter(::matchesQuery)
-                .map { HomeNoteUi(it.id, it.title, it.body, it.editable, it.version, it.isFavorite, it.parentId) },
+                .map { HomeNoteUi(it.id, it.title, it.body, it.editable, it.version, it.isFavorite, it.parentId) } +
+                if (selected == null) {
+                    localDrafts.filter { draft ->
+                        current.notes.none { it.id == draft.id } && (
+                            query.isBlank || query.matches(
+                                listOf(SearchQuery.fold(draft.title.orEmpty()), SearchQuery.fold(draft.body.orEmpty()))
+                            )
+                            )
+                    }
+                } else {
+                    emptyList()
+                },
             folders = current.folders,
             selectedFolderId = selected,
-            allNotesCount = current.notes.size,
-            isSearching = !query.isBlank
+            allNotesCount = current.notes.size + localDrafts.count { draft ->
+                current.notes.none { it.id == draft.id }
+            },
+            isSearching = !query.isBlank,
+            hasLoadError = remoteFailed || draftFailed
         )
     }
 

@@ -16,6 +16,8 @@ import com.example.notesapp.domain.auth.repository.AccessSnapshot
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.RenewalResult
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
+import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import java.io.IOException
 import java.security.GeneralSecurityException
 import javax.inject.Inject
@@ -41,8 +43,9 @@ class DefaultSessionRepository @Inject constructor(
     private val gateway: Auth0Gateway,
     private val store: SessionStore,
     private val renewer: Auth0TokenRenewer
-) : SessionRepository, ProtectedRequestSession {
+) : SessionRepository, ProtectedRequestSession, VerifiedDraftAccount {
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Restoring)
+    private val mutableDraftIdentity = MutableStateFlow<DraftAccountIdentity?>(null)
     private val stateLock = Mutex()
     private val attemptLock = Mutex()
     private var restored = false
@@ -54,6 +57,11 @@ class DefaultSessionRepository @Inject constructor(
     private var active: Session? = null
 
     override val state: StateFlow<SessionState> = mutableState.asStateFlow()
+    override val identityChanges: StateFlow<DraftAccountIdentity?> = mutableDraftIdentity.asStateFlow()
+
+    override fun currentIdentity(): DraftAccountIdentity? = active?.let {
+        DraftAccountIdentity(it.subject, it.generation)
+    }
 
     override suspend fun restore() {
         stateLock.withLock {
@@ -65,7 +73,7 @@ class DefaultSessionRepository @Inject constructor(
                 mutableState.value = SessionState.SignedOut()
             } else {
                 val session = saved.copy(generation = ++generation)
-                active = session
+                setActive(session)
                 Log.i(TAG, "Saved session restored for generation ${session.generation}")
                 mutableState.value = signedIn(session)
             }
@@ -104,7 +112,7 @@ class DefaultSessionRepository @Inject constructor(
             return SignInResult.FAILED
         }
         generation = session.generation
-        active = session
+        setActive(session)
         mutableState.value = signedIn(session)
         Log.i(TAG, "Signed in; generation ${session.generation}")
         return SignInResult.SUCCESS
@@ -141,7 +149,7 @@ class DefaultSessionRepository @Inject constructor(
             signedInState(signedOutGeneration)?.let { mutableState.value = it.copy(signOut = SignOutStatus.FAILED) }
             return SignOutResult.FAILED
         }
-        active = null
+        setActive(null)
         mutableState.value = SessionState.SignedOut()
         Log.i(TAG, "Signed out; generation $signedOutGeneration cleared")
         return SignOutResult.SUCCESS
@@ -158,7 +166,7 @@ class DefaultSessionRepository @Inject constructor(
         } catch (error: IOException) {
             Log.e(TAG, "Could not clear the rejected session: ${error.javaClass.simpleName}")
         }
-        active = null
+        setActive(null)
         mutableState.value = SessionState.SignedOut(sessionExpired = true)
         Log.i(TAG, "Session generation $generation expired")
     }
@@ -235,7 +243,7 @@ class DefaultSessionRepository @Inject constructor(
             expiresAtMillis = renewed.expiresAtMillis ?: current.expiresAtMillis
         )
         if (!persist(updated)) return RenewalResult.Unavailable
-        active = updated
+        setActive(updated)
         Log.i(TAG, "Renewed credentials committed for generation ${updated.generation}")
         return RenewalResult.Renewed(AccessSnapshot(updated.generation, updated.accessToken))
     }
@@ -274,4 +282,9 @@ class DefaultSessionRepository @Inject constructor(
     private fun isCurrent(expected: Long): Boolean = signedInState(expected) != null
 
     private fun signedIn(session: Session) = SessionState.SignedIn(session.generation, session.profile)
+
+    private fun setActive(session: Session?) {
+        active = session
+        mutableDraftIdentity.value = session?.let { DraftAccountIdentity(it.subject, it.generation) }
+    }
 }

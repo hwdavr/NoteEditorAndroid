@@ -54,7 +54,8 @@ internal val ADD_SLOT_WIDTH = 24.dp
 class TreeActions(
     val onToggle: (String) -> Unit = {},
     val onAdd: (String?) -> Unit = {},
-    val onOptions: (String) -> Unit = {}
+    val onOptions: (String) -> Unit = {},
+    val onOpenNote: (String) -> Unit = {}
 )
 
 // The My Notes section: heading with its add button, then the account's folders and notes. Its buttons work only on
@@ -99,7 +100,11 @@ fun TreeRow(row: TreeRowUi, actions: TreeActions) {
     Row(
         Modifier.fillMaxWidth().height(ROW_HEIGHT).padding(start = INDENT * row.depth)
             .clip(RoundedCornerShape(8.dp)).testTag(tag).then(
-                if (row.expandable) Modifier.clickable(role = Role.Button) { actions.onToggle(row.id) } else Modifier
+                when {
+                    row.expandable -> Modifier.clickable(role = Role.Button) { actions.onToggle(row.id) }
+                    !folder -> Modifier.clickable(role = Role.Button) { actions.onOpenNote(row.id) }
+                    else -> Modifier
+                }
             ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically

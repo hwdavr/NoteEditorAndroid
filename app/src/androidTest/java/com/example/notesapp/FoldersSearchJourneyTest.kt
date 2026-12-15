@@ -9,9 +9,13 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -78,12 +82,12 @@ class FoldersSearchJourneyTest {
 
     // The Folders column scrolls as one node. The search keyboard hides the lower part of the window, so it is closed
     // first; then the results are swiped until the tagged row has placed bounds inside the visible window.
-    private fun scrollUntilOnScreen(tag: String) {
+    private fun scrollUntilOnScreen(tag: String, scrollContainer: String = SEARCH_RESULTS) {
         Espresso.closeSoftKeyboard()
         compose.waitUntil(WAIT_MILLIS) { imeBottom() == 0 }
         repeat(MAX_SWIPES) {
             if (onScreen(tag)) return
-            compose.onNodeWithTag(SEARCH_RESULTS).performTouchInput { swipeUp() }
+            compose.onNodeWithTag(scrollContainer).performTouchInput { swipeUp() }
             compose.waitForIdle()
         }
         assertTrue("$tag never scrolled into view", onScreen(tag))
@@ -96,6 +100,22 @@ class FoldersSearchJourneyTest {
     }.getOrDefault(false)
 
     private fun leftOf(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left
+
+    private fun topOf(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.top
+
+    private fun scrollUntilBothOnScreen(first: String, second: String) {
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { imeBottom() == 0 }
+        repeat(MAX_SWIPES) {
+            if (onScreen(first) && onScreen(second)) return
+            compose.onNodeWithTag(SEARCH_RESULTS).performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        assertTrue(
+            "$first and $second must be visible together for order measurement",
+            onScreen(first) && onScreen(second)
+        )
+    }
 
     private fun imeBottom(): Int {
         val insets = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
@@ -121,23 +141,129 @@ class FoldersSearchJourneyTest {
         }
     }
 
-    // folders-tab#AC-049
+    // folders-tab#AC-003
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folders-search")
+    fun sharedNotesAppearWhenFoldersIsNotSearching() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json (`folders-search`).
+        click(FOLDERS_TAB)
+        waitFor(ROW_TRAVEL)
+        compose.onAllNodesWithText("Shared").assertCountEquals(1)
+        compose.onNodeWithText("Alex Research Notes").performScrollTo().assertIsDisplayed()
+    }
+
+    // folders-tab#AC-048 folders-tab#AC-050 folders-tab#AC-051 folders-tab#AC-053 folders-tab#AC-058
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search")
+    fun searchShowsMatchingTreeRowsWithoutBodiesOrArchivedItems() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json (`folders-search`).
+        searchFolders("plan")
+
+        listOf(
+            "folders_tree_row_work",
+            "folders_tree_row_projects",
+            "folders_tree_row_roadmap",
+            ROW_TRAVEL,
+            ROW_DAY_ONE,
+            "folders_tree_row_hong-kong",
+            "folders_tree_row_meal",
+            "folders_tree_row_untitled-plan",
+            "folders_tree_row_cafe",
+            "folders_tree_row_rich"
+        ).forEach { waitFor(it) }
+        compose.onNodeWithTag("folders_tree_row_ideas").assertDoesNotExist()
+        compose.onNodeWithTag("folders_tree_row_archived-folder").assertDoesNotExist()
+        compose.onNodeWithTag("folders_tree_row_archived-note").assertDoesNotExist()
+        compose.onAllNodesWithText("Final plan approved.", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("folders_tree_row_cafe").assertCountEquals(1)
+        assertTrue(leftOf(ROW_ROADMAP) > leftOf("folders_tree_row_projects"))
+        assertTrue(leftOf(ROW_DAY_ONE) > leftOf(ROW_TRAVEL))
+        scrollUntilBothOnScreen("folders_tree_row_cafe", "folders_tree_row_rich")
+        assertTrue(topOf("folders_tree_row_cafe") < topOf("folders_tree_row_rich"))
+    }
+
+    // folders-tab#AC-052 folders-tab#AC-056 folders-tab#AC-057
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search")
+    fun searchUsesAllWordsCaseAndAccentsAcrossTitleAndBody() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json (`folders-search`).
+        searchFolders("CAFÉ")
+        waitFor("folders_tree_row_cafe")
+        compose.onNodeWithTag("folders_tree_row_cafe").assertIsDisplayed()
+        compose.onNodeWithTag("folders_tree_row_rich").assertDoesNotExist()
+
+        compose.onNodeWithTag(SEARCH_FIELD).performTextReplacement("quarterly budget")
+        compose.waitUntil(WAIT_MILLIS) { onScreen(ROW_ROADMAP) }
+        compose.onNodeWithTag(ROW_ROADMAP).assertIsDisplayed()
+        compose.onNodeWithTag("folders_tree_row_cafe").assertDoesNotExist()
+
+        compose.onNodeWithTag(SEARCH_FIELD).performTextReplacement("description")
+        compose.waitUntil(WAIT_MILLIS) { onScreen("folders_search_empty") }
+        compose.onNodeWithTag("folders_search_empty").assertIsDisplayed()
+    }
+
+    // folders-tab#AC-054
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search-error")
+    fun searchingShowsLoadFailureAndRetryLoadsResults() {
+        // NotesFixtureRule injects its failure into sharedContracts/test-scenarios/search-items.json.
+        click(FOLDERS_TAB)
+        waitFor("folders_collections_error")
+        click(SEARCH_FIELD)
+        compose.onNodeWithTag(SEARCH_FIELD).performTextInput("plan")
+        compose.onNodeWithTag("folders_collections_error").assertIsDisplayed()
+        compose.onNodeWithTag("folders_collections_retry").assertIsDisplayed()
+        compose.onNodeWithTag(SEARCH_RESULTS).assertDoesNotExist()
+
+        compose.onNodeWithTag("folders_collections_retry").performClick()
+        compose.waitUntil(WAIT_MILLIS) { onScreen(SEARCH_RESULTS) }
+        compose.onNodeWithTag(ROW_ROADMAP).assertIsDisplayed()
+        assertEquals(3, notes.receivedRequests().size)
+    }
+
+    // folders-tab#AC-055
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search")
+    fun signOutClearsFoldersSearchResults() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json (`folders-search`).
+        searchFolders("plan")
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { imeBottom() == 0 }
+        compose.onNodeWithTag("sample_tab_settings").performClick()
+        compose.onNodeWithTag("settings_sign_out").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("onboarding_content"), WAIT_MILLIS)
+
+        compose.onNodeWithTag("onboarding_content").assertIsDisplayed()
+        compose.onNodeWithTag(SEARCH_RESULTS).assertDoesNotExist()
+        compose.onNodeWithTag(SEARCH_FIELD).assertDoesNotExist()
+    }
+
+    // folders-tab#AC-049
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search-open-note")
     fun resultRowsOpenAndCloseOpenSheetsAndKeepTheSharedLimits() {
         // Fixture: sharedContracts/test-scenarios/search-items.json, case folders-search.
         // Arrange
         searchFolders("plan")
 
-        // Act and assert: a folder row closes and opens its matches; a note row does nothing
+        // Act and assert: a folder row closes and opens its matches, then a note opens in the editor
         compose.onNodeWithTag(ROW_DAY_ONE).assertIsDisplayed()
         compose.onNodeWithTag(ROW_TRAVEL).performClick()
         waitGone(ROW_DAY_ONE)
         compose.onNodeWithTag(ROW_TRAVEL).performClick()
         waitFor(ROW_DAY_ONE)
         compose.onNodeWithTag(ROW_DAY_ONE).performClick()
-        compose.onNodeWithTag(ROW_DAY_ONE).assertIsDisplayed()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_title").assertTextContains("Day 1 plan")
+        compose.onNodeWithTag("editor_back").performClick()
+        compose.onNodeWithTag(SEARCH_FIELD).performTextInput("plan")
+        waitFor(SEARCH_RESULTS)
 
         // Assert: a shared folder's add button is disabled; a read-only shared note's sheet offers no change.
         // The Shared section sits below the fold of the scrolling Folders column, so swipe it into view first.

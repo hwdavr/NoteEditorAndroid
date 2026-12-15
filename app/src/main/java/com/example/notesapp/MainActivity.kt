@@ -1,35 +1,61 @@
 package com.example.notesapp
 
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
+import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
+import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.editor.screen.EditorScreen
+import com.example.notesapp.ui.editor.viewmodel.EditorAccess
+import com.example.notesapp.ui.editor.viewmodel.EditorInitialNote
+import com.example.notesapp.ui.editor.viewmodel.EditorSource
+import com.example.notesapp.ui.editor.viewmodel.EditorViewModel
 import com.example.notesapp.ui.folders.viewmodel.FoldersViewModel
 import com.example.notesapp.ui.items.screen.ItemActions
 import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
 import com.example.notesapp.ui.navigation.AppScreen
+import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
 import com.example.notesapp.ui.tabs.screen.FoldersActions
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var editorDrafts: EditorDraftUseCase
+
+    @Inject lateinit var loadEditorNote: LoadEditorNoteUseCase
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Edge-to-edge: the screens paint their background behind the transparent status bar,
@@ -38,12 +64,18 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
-        setContent { MaterialTheme { AppHost() } }
+        setContent { MaterialTheme { AppHost(editorDrafts, loadEditorNote) } }
     }
 }
 
 @Composable
-private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> Unit) {
+private fun SignedInHome(
+    account: AccountUi,
+    sessionKey: Long,
+    onSignOut: () -> Unit,
+    editorDrafts: EditorDraftUseCase,
+    loadEditorNote: LoadEditorNoteUseCase
+) {
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
     val homeState by home.uiState.collectAsStateWithLifecycle()
@@ -71,7 +103,8 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
     val folders: FoldersViewModel = hiltViewModel()
     // Collected immediately for the same reason as the Home query: it carries the Folders search field's text.
     val foldersState by folders.uiState.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
-    val foldersActions = remember(folders) {
+    val navController = rememberNavController()
+    val foldersActions = remember(folders, navController) {
         FoldersActions(
             onShown = folders::onShown,
             onHidden = folders::onHidden,
@@ -81,6 +114,7 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
             onToggle = folders::toggle,
             onAdd = folders::openAdd,
             onOptions = { id -> folders.targetFor(id)?.let(items::open) },
+            onOpenNote = { id -> navController.navigate(NoteEditorRoutes.editor(id, false, false)) },
             onChooseKind = folders::chooseKind,
             onNameChange = folders::changeName,
             onCreate = folders::create,
@@ -88,31 +122,117 @@ private fun SignedInHome(account: AccountUi, sessionKey: Long, onSignOut: () -> 
             onSearchQueryChange = folders::updateSearchQuery
         )
     }
-    MainTabsScreen(
-        account = account,
-        onSignOut = onSignOut,
-        homeState = homeState,
-        onRetryHome = home::retry,
-        onSelectHomeFolder = home::selectFolder,
-        onOpenHomeNoteOptions = { id -> home.targetFor(id)?.let(items::open) },
-        foldersState = foldersState,
-        foldersActions = foldersActions,
-        itemState = itemState,
-        itemActions = itemActions,
-        model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey"),
-        homeSearchQuery = homeSearchQuery,
-        onHomeSearchQueryChange = home::updateSearchQuery
-    )
+    NavHost(
+        navController = navController,
+        startDestination = NoteEditorRoutes.TABS,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        composable(NoteEditorRoutes.TABS) {
+            MainTabsScreen(
+                account = account,
+                onSignOut = onSignOut,
+                homeState = homeState,
+                onRetryHome = home::retry,
+                onSelectHomeFolder = home::selectFolder,
+                onOpenHomeNoteOptions = { id -> home.targetFor(id)?.let(items::open) },
+                onOpenNote = { id ->
+                    val local = (homeState as? HomeUiState.Loaded)
+                        ?.notes?.firstOrNull { it.id == id }?.isLocalDraft == true
+                    navController.navigate(NoteEditorRoutes.editor(id, isNew = false, isLocalDraft = local))
+                },
+                onNewNote = {
+                    navController.navigate(
+                        NoteEditorRoutes.editor(UUID.randomUUID().toString(), isNew = true, isLocalDraft = false)
+                    )
+                },
+                foldersState = foldersState,
+                foldersActions = foldersActions,
+                itemState = itemState,
+                itemActions = itemActions,
+                model = viewModel<TabSelectionViewModel>(key = "sample_tabs_$sessionKey"),
+                homeSearchQuery = homeSearchQuery,
+                onHomeSearchQueryChange = home::updateSearchQuery
+            )
+        }
+        composable(
+            route = NoteEditorRoutes.EDITOR,
+            arguments = listOf(
+                navArgument(NoteEditorRoutes.NOTE_ID) { type = NavType.StringType },
+                navArgument(NoteEditorRoutes.NEW_NOTE) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+                navArgument(NoteEditorRoutes.LOCAL_DRAFT) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { entry ->
+            val noteId = entry.arguments?.getString(NoteEditorRoutes.NOTE_ID).orEmpty()
+            val isNew = entry.arguments?.getBoolean(NoteEditorRoutes.NEW_NOTE) == true
+            val isLocalDraft = entry.arguments?.getBoolean(NoteEditorRoutes.LOCAL_DRAFT) == true
+            val bound = remember(entry, editorDrafts) { editorDrafts.bindToCurrentSession() }
+            if (bound == null) {
+                LaunchedEffect(entry) { navController.popBackStack() }
+                RestoringScreen()
+            } else {
+                val initial = EditorInitialNote(
+                    id = noteId,
+                    access = if (isNew || isLocalDraft) EditorAccess.EDITABLE else EditorAccess.READ_ONLY,
+                    isNew = isNew,
+                    source = if (isNew || isLocalDraft) EditorSource.LOCAL else EditorSource.REMOTE
+                )
+                val factory = remember(initial, bound, loadEditorNote) {
+                    EditorViewModelFactory(initial, bound, loadEditorNote)
+                }
+                val editor: EditorViewModel = viewModel(
+                    viewModelStoreOwner = entry,
+                    key = "editor_$noteId",
+                    factory = factory
+                )
+                EditorScreen(editor) {
+                    navController.popBackStack()
+                    home.refreshDrafts()
+                }
+            }
+        }
+    }
 }
 
 // Signed-in screens exist only while a session does, so back from Home can never reveal onboarding.
 @Composable
-private fun AppHost() {
+private fun AppHost(editorDrafts: EditorDraftUseCase, loadEditorNote: LoadEditorNoteUseCase) {
     AuthRoot { state, onSignIn, onSignOut ->
         when (state.screen) {
             AppScreen.RESTORING -> RestoringScreen()
             AppScreen.ONBOARDING -> OnboardingScreen(state.onboarding, onSignIn)
-            AppScreen.SIGNED_IN -> SignedInHome(state.account, state.sessionKey, onSignOut)
+            AppScreen.SIGNED_IN -> SignedInHome(
+                state.account,
+                state.sessionKey,
+                onSignOut,
+                editorDrafts,
+                loadEditorNote
+            )
         }
     }
+}
+
+private object NoteEditorRoutes {
+    const val TABS = "note_tabs"
+    const val EDITOR = "note_editor/{noteId}?newNote={newNote}&localDraft={localDraft}"
+    const val NOTE_ID = "noteId"
+    const val NEW_NOTE = "newNote"
+    const val LOCAL_DRAFT = "localDraft"
+
+    fun editor(noteId: String, isNew: Boolean, isLocalDraft: Boolean): String =
+        "note_editor/${Uri.encode(noteId)}?newNote=$isNew&localDraft=$isLocalDraft"
+}
+
+private class EditorViewModelFactory(
+    private val initial: EditorInitialNote,
+    private val drafts: BoundEditorDraftUseCase,
+    private val loadNote: LoadEditorNoteUseCase
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        modelClass.cast(EditorViewModel(initial, drafts, loadNote))
 }

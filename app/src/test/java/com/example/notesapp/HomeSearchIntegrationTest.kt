@@ -147,7 +147,7 @@ class HomeSearchIntegrationTest {
             Provider { service },
             PreviewSession(AccessSnapshot(1L, FIXTURE_AUTHORIZATION))
         )
-        return HomeViewModel(sessions, repository, ItemChangeBus())
+        return HomeViewModel(sessions, repository, ItemChangeBus(), emptyDraftsUseCase())
     }
 
     private fun awaitLoaded(home: HomeViewModel) = runBlocking {

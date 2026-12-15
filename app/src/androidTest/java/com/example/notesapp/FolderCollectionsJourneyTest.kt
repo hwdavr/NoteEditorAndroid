@@ -52,10 +52,12 @@ class FolderCollectionsJourneyTest {
         compose.waitUntilAtLeastOneExists(hasText(allNotesCount), WAIT_MILLIS)
     }
 
+    // folders-tab#AC-001 folders-tab#AC-018
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folder-collections")
     fun openEachCollection() {
+        // Fixture: sharedContracts/test-scenarios/folder-collections-items.json.
         openFolders()
 
         compose.onNodeWithTag(ALL_NOTES).performClick()
@@ -69,6 +71,7 @@ class FolderCollectionsJourneyTest {
         compose.onAllNodesWithTag(NOTE).assertCountEquals(1)
         compose.onAllNodesWithTag(FOLDER).assertCountEquals(1)
         compose.onNodeWithText("Folder description", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(FOLDER).assertHasNoClickAction()
         compose.onNodeWithTag(BACK).performClick()
 
         compose.onNodeWithTag(ARCHIVE).performClick()
@@ -76,19 +79,23 @@ class FolderCollectionsJourneyTest {
         compose.onNodeWithText("Old Projects", useUnmergedTree = true).assertIsDisplayed()
     }
 
+    // folders-tab#AC-019
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folder-collections-no-favorites")
     fun emptyCollection() {
+        // NotesFixtureRule builds this empty Favorites case from sharedContracts/test-scenarios/folder-collections-items.json.
         openFolders()
         compose.onNodeWithTag(FAVORITES).performClick()
         compose.onNodeWithTag("collection_empty").assertIsDisplayed()
     }
 
+    // folders-tab#AC-020
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("folder-collections")
     fun backReturnsToTiles() {
+        // Fixture: sharedContracts/test-scenarios/folder-collections-items.json.
         openFolders()
         compose.onNodeWithTag(ARCHIVE).performClick()
         compose.onNodeWithTag(BACK).performClick()
@@ -101,11 +108,14 @@ class FolderCollectionsJourneyTest {
 
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
-    @NotesScenario("folder-collections")
-    fun rowsAreReadOnly() {
+    @NotesScenario("editor-folder-note")
+    fun favoriteNoteOpensInEditorAndFolderRowStaysNonInteractive() {
         openFolders()
         compose.onNodeWithTag(FAVORITES).performClick()
-        compose.onNodeWithTag(NOTE).assertHasNoClickAction()
-        compose.onNodeWithTag(FOLDER).assertHasNoClickAction()
+        compose.onNodeWithTag(NOTE).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_title").assertIsDisplayed()
+        compose.onNodeWithTag("editor_back").performClick()
+        compose.onNodeWithTag(FAVORITES).assertIsDisplayed()
     }
 }

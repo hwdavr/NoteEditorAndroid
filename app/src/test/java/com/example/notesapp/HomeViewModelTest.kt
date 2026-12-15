@@ -15,6 +15,7 @@ import com.example.notesapp.domain.auth.model.SignOutResult
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.ItemsChanged
+import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.domain.notes.model.HomePreview
@@ -108,7 +109,7 @@ class HomeViewModelTest {
     fun sharedLoading() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
 
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value) }
@@ -122,7 +123,7 @@ class HomeViewModelTest {
     fun sameSharedLoading() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
 
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value) }
@@ -151,7 +152,6 @@ class HomeViewModelTest {
         assertEquals(listOf("Direct", "Nested"), state.notes.map { it.title })
         assertEquals(listOf("Direct body", "Nested body"), state.notes.map { it.body })
         compose.onAllNodesWithTag("notes_title_card").assertCountEquals(2)
-        compose.onAllNodesWithTag("notes_body_excerpt").assertCountEquals(2)
         compose.onNodeWithText("Direct body").assertIsDisplayed()
         compose.onNodeWithText("Nested body").assertIsDisplayed()
     }
@@ -182,9 +182,9 @@ class HomeViewModelTest {
                 )
             }
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
-        assertEquals(HomeUiState.Error, model.uiState.value)
+        assertEquals(true, (model.uiState.value as HomeUiState.Loaded).hasLoadError)
 
         model.retry()
 
@@ -208,7 +208,16 @@ class HomeViewModelTest {
                 newResult.await()
             }
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(
+            sessions,
+            previews,
+            bus,
+            emptyDraftsUseCase {
+                (sessions.state.value as? SessionState.SignedIn)?.let {
+                    DraftAccountIdentity("test-account", it.generation)
+                }
+            }
+        )
         sessions.signedIn(1L)
         sessions.signedIn(2L)
         assertEquals(HomeUiState.Loading, model.uiState.value)
@@ -278,11 +287,11 @@ class HomeViewModelTest {
     @Test
     fun sharedFailure() {
         previews.next = { HomePreviewResult.Failed }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         compose.setContent { HomeScreen(PaddingValues(), model.uiState.value, onRetry = model::retry) }
 
-        assertEquals(HomeUiState.Error, model.uiState.value)
+        assertEquals(true, (model.uiState.value as HomeUiState.Loaded).hasLoadError)
         compose.onAllNodesWithTag("notes_load_error").assertCountEquals(1)
         compose.onAllNodesWithTag("notes_retry").assertCountEquals(1)
     }
@@ -324,9 +333,9 @@ class HomeViewModelTest {
     @Test
     fun retryReloadsPreviewsAfterFailure() {
         previews.next = { HomePreviewResult.Failed }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
-        assertEquals(HomeUiState.Error, model.uiState.value)
+        assertEquals(true, (model.uiState.value as HomeUiState.Loaded).hasLoadError)
 
         previews.next = {
             HomePreviewResult.Loaded(
@@ -351,8 +360,11 @@ class HomeViewModelTest {
 
     @Test
     fun sessionEndedResultKeepsHomeInLoadingState() {
-        previews.next = { HomePreviewResult.SessionEnded }
-        val model = HomeViewModel(sessions, previews, bus)
+        previews.next = {
+            sessions.signedOut()
+            HomePreviewResult.SessionEnded
+        }
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
 
         sessions.signedIn(1L)
 
@@ -424,9 +436,9 @@ class HomeViewModelTest {
             attempt += 1
             if (attempt == 1) HomePreviewResult.Failed else HomePreviewResult.Loaded(workPreview())
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
-        assertEquals(HomeUiState.Error, model.uiState.value)
+        assertEquals(true, (model.uiState.value as HomeUiState.Loaded).hasLoadError)
 
         model.retry()
 
@@ -455,7 +467,7 @@ class HomeViewModelTest {
     fun selectingBeforeTheLoadOrAnUnknownFolderIsIgnored() {
         val gate = CompletableDeferred<HomePreviewResult>()
         previews.next = { gate.await() }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
 
         model.selectFolder("work")
@@ -472,7 +484,7 @@ class HomeViewModelTest {
     @Test
     fun targetCarriesTheNoteFields() {
         previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = true)) }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
 
         val target = model.targetFor("filed")!!
@@ -486,7 +498,7 @@ class HomeViewModelTest {
     @Test
     fun readOnlyNoteTargetCannotChange() {
         previews.next = { HomePreviewResult.Loaded(archivablePreview(editable = false)) }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
 
         assertEquals(false, model.targetFor("filed")!!.canChange)
@@ -501,7 +513,7 @@ class HomeViewModelTest {
                 if (archived) HomePreview(emptyList(), emptyList()) else archivablePreview(editable = true)
             )
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         archived = true
 
@@ -530,7 +542,7 @@ class HomeViewModelTest {
         previews.next = {
             HomePreviewResult.Loaded(HomePreview(folders, notes))
         }
-        val model = HomeViewModel(sessions, previews, bus)
+        val model = HomeViewModel(sessions, previews, bus, emptyDraftsUseCase())
         sessions.signedIn(1L)
         return model
     }

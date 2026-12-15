@@ -8,7 +8,9 @@ import com.example.notesapp.data.auth.remote.Auth0Gateway
 import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.AuthGatewayException
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
+import com.example.notesapp.data.notes.local.editor.AndroidDraftStore
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
+import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.di.AuthBindingsModule
@@ -16,12 +18,17 @@ import com.example.notesapp.domain.auth.model.AccountProfile
 import com.example.notesapp.domain.auth.model.Session
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
+import com.example.notesapp.domain.notes.editor.DraftStore
+import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
+import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
+import com.example.notesapp.failingDraftStore
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
@@ -40,7 +47,15 @@ enum class SessionStorage { MEMORY, DEVICE }
 // Seeds the session before the activity under test launches. `grant` names a case in auth0-token-grants.json.
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
-annotation class InitialAccount(val grant: String, val storage: SessionStorage = SessionStorage.MEMORY)
+annotation class InitialAccount(
+    val grant: String,
+    val storage: SessionStorage = SessionStorage.MEMORY,
+    val subject: String = ""
+)
+
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
+annotation class RetainEditorDrafts
 
 // Test-only: backs an unseeded test with the shipping AndroidKeyStore-backed store instead of the in-memory fake.
 // The record is cleared before and after the test, so a read-back can only see what this test committed.
@@ -69,6 +84,9 @@ abstract class FakeAuthBindingsModule {
     abstract fun bindProtectedRequestSession(repository: DefaultSessionRepository): ProtectedRequestSession
 
     @Binds
+    abstract fun bindVerifiedDraftAccount(repository: DefaultSessionRepository): VerifiedDraftAccount
+
+    @Binds
     @Singleton
     abstract fun bindTokenRenewer(renewer: FixtureAuth0TokenRenewer): Auth0TokenRenewer
 
@@ -86,7 +104,17 @@ abstract class FakeAuthBindingsModule {
 
     @Binds
     @Singleton
+    abstract fun bindEditorNoteRepository(repository: DefaultEditorNoteRepository): EditorNoteRepository
+
+    @Binds
+    @Singleton
     abstract fun bindItemActionsRepository(repository: DefaultItemActionsRepository): ItemActionsRepository
+
+    companion object {
+        @Provides
+        @Singleton
+        fun provideDraftStore(store: AndroidDraftStore): DraftStore = failingDraftStore(store)
+    }
 }
 
 // Stands in for the hosted Auth0 browser; behavior is built from the shared JSON scenarios.
@@ -159,7 +187,9 @@ class SwitchableSessionStore @Inject constructor() : SessionStore {
 
 private fun seeded(account: InitialAccount): Session {
     val grant = Auth0Scenarios.load("auth0-token-grants.json").case(account.grant)
-    return Auth0Scenarios.session(grant)
+    return Auth0Scenarios.session(grant).let { session ->
+        if (account.subject.isBlank()) session else session.copy(subject = account.subject)
+    }
 }
 
 class InMemorySessionStore(initial: Session? = null) : SessionStore {
@@ -184,6 +214,8 @@ class InitialAccountRule(private val hilt: HiltAndroidRule) : TestRule {
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
             hilt.inject()
+            val retainEditorDrafts = description.getAnnotation(RetainEditorDrafts::class.java) != null
+            if (!retainEditorDrafts) clearEditorDrafts()
             val account = description.getAnnotation(InitialAccount::class.java)
                 ?: description.testClass?.getAnnotation(InitialAccount::class.java)
             val useDeviceStore = description.getAnnotation(DeviceSessionStore::class.java) != null
@@ -199,7 +231,8 @@ class InitialAccountRule(private val hilt: HiltAndroidRule) : TestRule {
             } finally {
                 InitialAccountSeed.account = null
                 InitialAccountSeed.deviceStore = false
-                if (account?.storage == SessionStorage.DEVICE || useDeviceStore) {
+                if (!retainEditorDrafts) clearEditorDrafts()
+                if (!retainEditorDrafts && (account?.storage == SessionStorage.DEVICE || useDeviceStore)) {
                     runBlocking { deviceStore().clear() }
                 }
             }
@@ -215,6 +248,10 @@ class InitialAccountRule(private val hilt: HiltAndroidRule) : TestRule {
     }
 
     private fun deviceStore() = AndroidSessionStore(targetContext())
+
+    private fun clearEditorDrafts() {
+        targetContext().noBackupFilesDir.resolve("editor-drafts-v2").deleteRecursively()
+    }
 }
 
 fun targetContext() = InstrumentationRegistry.getInstrumentation().targetContext

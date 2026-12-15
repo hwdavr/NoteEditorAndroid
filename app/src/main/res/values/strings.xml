@@ -738,4 +738,22 @@
         <item quantity="other">%d items</item>
     </plurals>
     <string name="item_move_selected_mark" translatable="false">✓</string>
+    <string name="editor_session_ended">Your session has ended.</string>
+    <string name="editor_load_error">Could not load note. Please try again.</string>
+    <string name="editor_read_only">Read-only</string>
+    <string name="editor_unsupported">Editing unavailable for this note.</string>
+    <string name="editor_local_writing">Saving draft locally…</string>
+    <string name="editor_local_saved">Saved on this device · Pending sync</string>
+    <string name="editor_local_error">Draft not saved locally</string>
+    <string name="editor_start_writing">Start writing</string>
+    <string name="editor_view_comments">View comments</string>
+    <string name="editor_draft_error_title">Draft not saved locally</string>
+    <string name="editor_draft_error_message">Your unsaved changes are still here.</string>
+    <string name="editor_retry_label">Retry</string>
+    <string name="editor_discard_label">Discard</string>
+    <string name="editor_tool_add">Add block</string>
+    <string name="editor_tool_format">Format</string>
+    <string name="editor_tool_checklist">Checklist</string>
+    <string name="editor_loading">Loading note…</string>
+    <string name="editor_document_outline">Document outline</string>
 </resources>

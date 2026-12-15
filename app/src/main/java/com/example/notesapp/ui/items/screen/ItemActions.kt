@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionItemType
+import com.example.notesapp.ui.components.CompactActionButton
 import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.items.viewmodel.BusyAction
 import com.example.notesapp.ui.items.viewmodel.DestinationUi
@@ -545,12 +546,14 @@ private fun ItemFailedDialog(onDismiss: () -> Unit) {
             )
         },
         confirmButton = {
-            Button(
+            CompactActionButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 40.dp).testTag("item_action_failed_ok"),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AppColors.Gray)
-            ) { Text(stringResource(R.string.item_action_failed_ok), color = AppColors.Text, fontSize = 14.sp) }
+                modifier = Modifier.heightIn(min = 40.dp),
+                containerColor = AppColors.Gray,
+                textColor = AppColors.Text,
+                label = R.string.item_action_failed_ok,
+                tag = "item_action_failed_ok"
+            )
         }
     )
 }

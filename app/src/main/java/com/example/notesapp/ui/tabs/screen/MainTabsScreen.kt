@@ -52,6 +52,8 @@ fun MainTabsScreen(
     onRetryHome: () -> Unit = {},
     onSelectHomeFolder: (String?) -> Unit = {},
     onOpenHomeNoteOptions: (String) -> Unit = {},
+    onOpenNote: (String) -> Unit = {},
+    onNewNote: () -> Unit = {},
     foldersState: FoldersUiState = FoldersUiState(),
     foldersActions: FoldersActions = FoldersActions(),
     itemState: ItemActionsUiState = ItemActionsUiState(),
@@ -72,8 +74,7 @@ fun MainTabsScreen(
                         parentPadding,
                         homeState,
                         onRetryHome,
-                        onSelectFolder = onSelectHomeFolder,
-                        onOpenNoteOptions = onOpenHomeNoteOptions,
+                        actions = HomeActions(onSelectHomeFolder, onOpenHomeNoteOptions, onOpenNote, onNewNote),
                         modifier = Modifier.fillMaxSize().testTag("sample_home_content"),
                         searchQuery = homeSearchQuery,
                         onSearchQueryChange = onHomeSearchQueryChange
@@ -165,7 +166,8 @@ class FoldersActions(
     val onNameChange: (String) -> Unit = {},
     val onCreate: () -> Unit = {},
     val onDismissSheet: () -> Unit = {},
-    val onSearchQueryChange: (String) -> Unit = {}
+    val onSearchQueryChange: (String) -> Unit = {},
+    val onOpenNote: (String) -> Unit = {}
 )
 
 // Reports the Folders tab entering and leaving. A configuration change recreates the screen but is not leaving it.
