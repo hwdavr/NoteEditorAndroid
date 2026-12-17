@@ -57,7 +57,7 @@ navigation graph; a Content-only test cannot replace that journey.
 Each screen must live in its own Compose source file.
 
 Allowed:
-- `EditorScreen.kt` contains `EditorScreen`, `EditorContent`, and private helpers used only by that screen
+- `<Feature>Screen.kt` contains the `<Feature>Screen` entry composable, the screen's content composable, and private helpers used only by that screen
 - `ProjectListScreen.kt` contains `ProjectListScreen`, `ProjectListContent`, and private helpers used only by that screen
 - Shared or repeated UI is extracted to focused files under `components/`
 
