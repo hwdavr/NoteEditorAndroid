@@ -48,7 +48,7 @@ class FoldersSearchViewModelTest {
 
     private class FakeRepository : CollectionsRepository {
         var next: suspend () -> CollectionsResult = { CollectionsResult.Loaded(Collections(tree = sampleTree())) }
-        var createNext: suspend () -> CreateItemResult = { CreateItemResult.Created }
+        var createNext: suspend () -> CreateItemResult = { CreateItemResult.Created("new-id") }
 
         override suspend fun loadCollections(generation: Long): CollectionsResult = next()
 
@@ -57,7 +57,8 @@ class FoldersSearchViewModelTest {
             type: CollectionItemType,
             parentId: String?,
             name: String,
-            sortKey: String
+            sortKey: String,
+            clientId: String
         ): CreateItemResult = createNext()
     }
 

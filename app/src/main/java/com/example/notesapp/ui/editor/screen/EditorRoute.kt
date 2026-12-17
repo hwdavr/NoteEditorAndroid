@@ -4,16 +4,57 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
+import com.example.notesapp.domain.notes.model.ItemChange
 import com.example.notesapp.ui.editor.viewmodel.EditorViewModel
+import com.example.notesapp.ui.items.screen.ItemActions
+import com.example.notesapp.ui.items.screen.ItemActionsHost
+import com.example.notesapp.ui.items.viewmodel.BusyAction
+import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
+import com.example.notesapp.ui.items.viewmodel.ItemSheetUi
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, onBack: () -> Unit) {
+fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack: () -> Unit) {
     val state = viewModel.state.collectAsState().value
+    val itemState by items.uiState.collectAsState()
+    var pendingChange by remember { mutableStateOf<BusyAction?>(null) }
+    var failedChange by remember { mutableStateOf<BusyAction?>(null) }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(viewModel) { viewModel.backEvents.collect { onBack() } }
-    BackHandler { if (state.more) viewModel.dismissMore() else if (!state.leaveError) viewModel.back() }
-    EditorContent(
+    LaunchedEffect(viewModel, items) {
+        items.applied.collect { change ->
+            pendingChange = null
+            if (change == ItemChange.Archive) onBack() else viewModel.actionApplied()
+        }
+    }
+    // While an action is open or in flight, text cannot change and nothing is autosaved.
+    LaunchedEffect(itemState) {
+        viewModel.actionRunning(itemState.sheet != null || itemState.move != null)
+        if (itemState.errorDialog && pendingChange != null) {
+            failedChange = pendingChange
+            pendingChange = null
+            viewModel.dismissMore()
+            items.dismissError()
+        }
+    }
+    val busy = (itemState.sheet as? ItemSheetUi.Actions)?.busy
+    BackHandler {
+        when {
+            state.more -> if (busy == null) viewModel.dismissMore()
+            state.saveError -> onBack()
+            !state.leaveError -> viewModel.back()
+        }
+    }
+    fun start(action: () -> Unit) {
+        val target = viewModel.state.value.actionTarget ?: return
+        items.open(target)
+        action()
+    }
+    EditorScreenContent(
         state,
         EditorCallbacks(
             viewModel::titleChanged,
@@ -24,9 +65,54 @@ fun EditorScreen(viewModel: EditorViewModel, onBack: () -> Unit) {
                 viewModel.showMore()
             },
             viewModel::dismissMore,
+            { choice ->
+                when (choice) {
+                    EditorManage.FAVORITE -> {
+                        pendingChange = BusyAction.FAVORITE
+                        start(items::toggleFavorite)
+                    }
+                    EditorManage.MOVE -> {
+                        viewModel.dismissMore()
+                        start(items::openMove)
+                    }
+                    EditorManage.RENAME -> {
+                        viewModel.dismissMore()
+                        start(items::startRename)
+                    }
+                    EditorManage.ARCHIVE -> {
+                        pendingChange = BusyAction.ARCHIVE
+                        start(items::archive)
+                    }
+                }
+            },
             viewModel::load,
             viewModel::retryLeave,
-            viewModel::discardAndLeave
-        )
+            viewModel::discardAndLeave,
+            { choice ->
+                when (choice) {
+                    EditorRecovery.RETRY_SAVE -> viewModel.retrySave()
+                    EditorRecovery.LEAVE -> onBack()
+                    EditorRecovery.VIEW_DRAFT -> viewModel.viewDraft()
+                    EditorRecovery.VIEW_LATEST -> viewModel.viewLatest()
+                }
+            }
+        ),
+        busy
     )
+    failedChange?.let { EditorActionFailedDialog(it) { failedChange = null } }
+    // The favorite and archive progress belongs to the editor's own sheet; rename and move use the shared screens.
+    if (itemState.sheet is ItemSheetUi.Edit || itemState.move != null) {
+        ItemActionsHost(
+            itemState,
+            ItemActions(
+                onDismiss = items::dismiss,
+                onValueChange = items::changeValue,
+                onSave = items::save,
+                onSelectDestination = items::select,
+                onConfirmMove = items::confirmMove,
+                onCloseMove = items::closeMove,
+                onRetryDestinations = items::retryDestinations
+            )
+        )
+    }
 }

@@ -9,9 +9,11 @@ import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.AuthGatewayException
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
 import com.example.notesapp.data.notes.local.editor.AndroidDraftStore
+import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
 import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
+import com.example.notesapp.data.notes.repository.DefaultNoteSyncRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.di.AuthBindingsModule
 import com.example.notesapp.domain.auth.model.AccountProfile
@@ -19,11 +21,13 @@ import com.example.notesapp.domain.auth.model.Session
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.editor.DraftStore
+import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.ItemActionsRepository
+import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
 import com.example.notesapp.failingDraftStore
 import dagger.Binds
@@ -109,6 +113,13 @@ abstract class FakeAuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindItemActionsRepository(repository: DefaultItemActionsRepository): ItemActionsRepository
+
+    @Binds
+    abstract fun bindNoteContentCodec(codec: NoteContentJsonCodec): NoteContentCodec
+
+    @Binds
+    @Singleton
+    abstract fun bindNoteSyncRepository(repository: DefaultNoteSyncRepository): NoteSyncRepository
 
     companion object {
         @Provides

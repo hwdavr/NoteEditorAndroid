@@ -23,7 +23,40 @@ class DraftAccountIdentity internal constructor(
     override fun toString(): String = "DraftAccountIdentity(generation=$generation)"
 }
 
-class EditorDraft(val title: String, val body: String, val generation: Long) {
+// A request persisted before it is sent. title and body are the draft text it was made from.
+data class PendingSave(
+    val title: String,
+    val body: String,
+    val content: String,
+    val paragraphs: List<NoteParagraph>,
+    // Null for a create.
+    val expectedVersion: Long?,
+    val parentId: String? = null,
+    val sortKey: String? = null
+) {
+    override fun toString(): String = "PendingSave(expectedVersion=$expectedVersion)"
+}
+
+// The draft text that lost a conflict, kept apart from what is saved afterwards.
+data class KeptDraft(val title: String, val body: String) {
+    override fun toString(): String = "KeptDraft()"
+}
+
+// What the draft is based on and how far it has been synchronized.
+data class DraftSync(
+    // Null until the note exists remotely.
+    val baseVersion: Long? = null,
+    val paragraphs: List<NoteParagraph> = emptyList(),
+    val pending: PendingSave? = null,
+    val conflict: Boolean = false,
+    val kept: KeptDraft? = null,
+    // True while the draft text has not been acknowledged by the service.
+    val dirty: Boolean = true
+) {
+    override fun toString(): String = "DraftSync(baseVersion=$baseVersion, conflict=$conflict, dirty=$dirty)"
+}
+
+class EditorDraft(val title: String, val body: String, val generation: Long, val sync: DraftSync = DraftSync()) {
     override fun toString(): String = "EditorDraft(generation=$generation)"
 }
 
@@ -41,6 +74,12 @@ interface DraftStore {
     suspend fun load(identity: DraftAccountIdentity, recordId: String): EditorDraft?
 
     suspend fun persist(identity: DraftAccountIdentity, recordId: String, draft: EditorDraft)
+
+    /**
+     * Moves the record's kept conflict text to the account's local history in one write; history is never removed.
+     * Does nothing when the record is absent or keeps no conflict text.
+     */
+    suspend fun archiveKept(identity: DraftAccountIdentity, recordId: String)
 
     /** Deletes only if the stored generation matches; returns false when absent or changed. */
     suspend fun delete(identity: DraftAccountIdentity, recordId: String, generation: Long): Boolean

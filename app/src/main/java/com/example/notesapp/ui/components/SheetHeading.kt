@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.ui.theme.AppColors
+
+private const val DIMMED_ALPHA = 0.38f
 
 @Composable
 fun SheetHeading(title: String, subtitle: String, tag: String) {
@@ -45,13 +48,14 @@ fun SheetHeading(title: String, subtitle: String, tag: String) {
 }
 
 @Composable
-fun SheetCancelButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+fun SheetCancelButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier, dimmed: Boolean = false) {
+    val defaults = ButtonDefaults.buttonColors(containerColor = AppColors.SheetButton)
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier,
+        modifier = modifier.alpha(if (dimmed) DIMMED_ALPHA else 1f),
         shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AppColors.SheetButton)
+        colors = if (dimmed) defaults.copy(disabledContainerColor = AppColors.SheetButton) else defaults
     ) {
         Text(
             stringResource(R.string.folders_cancel_action),

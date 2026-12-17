@@ -109,13 +109,19 @@ fun SheetActionRow(
     onCancel: () -> Unit,
     cancelEnabled: Boolean,
     cancelTag: String,
+    dimCancel: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().padding(top = topPadding),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SheetCancelButton(onCancel, cancelEnabled, Modifier.weight(1f).height(50.dp).testTag(cancelTag))
+        SheetCancelButton(
+            onCancel,
+            cancelEnabled,
+            Modifier.weight(1f).height(50.dp).testTag(cancelTag),
+            dimmed = dimCancel
+        )
         content()
     }
 }

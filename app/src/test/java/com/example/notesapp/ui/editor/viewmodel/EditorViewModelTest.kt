@@ -1,5 +1,7 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
+import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
 import com.example.notesapp.domain.notes.editor.DraftEntry
 import com.example.notesapp.domain.notes.editor.DraftFailure
@@ -10,10 +12,15 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
+import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
+import com.example.notesapp.domain.notes.repository.NoteSyncRepository
+import com.example.notesapp.domain.notes.repository.RemoteRead
+import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
+import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -176,8 +183,7 @@ class EditorViewModelTest {
 
     @Test
     fun clearingExistingDraftDeletesOnlyItsCurrentGeneration() {
-        coEvery { store.load(identity, NOTE_ID) } returns EditorDraft("Saved", "Body", 7)
-        coEvery { store.persist(identity, NOTE_ID, any()) } returns Unit
+        storeKeepsWhatIsPersisted(EditorDraft("Saved", "Body", 7))
         coEvery { store.delete(identity, NOTE_ID, 8L) } returns true
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
@@ -190,8 +196,7 @@ class EditorViewModelTest {
 
     @Test
     fun staleDraftGenerationRefusalSurfacesDiscardFailure() {
-        coEvery { store.load(identity, NOTE_ID) } returns EditorDraft("Saved", "Body", 7)
-        coEvery { store.persist(identity, NOTE_ID, any()) } returns Unit
+        storeKeepsWhatIsPersisted(EditorDraft("Saved", "Body", 7))
         coEvery { store.delete(identity, NOTE_ID, 8L) } returns false
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
@@ -270,11 +275,29 @@ class EditorViewModelTest {
         assertFalse(remote.toString().contains("Remote body"))
     }
 
+    private fun storeKeepsWhatIsPersisted(first: EditorDraft) {
+        var current = first
+        coEvery { store.load(identity, NOTE_ID) } answers { current }
+        coEvery { store.persist(identity, NOTE_ID, any()) } answers { current = thirdArg() }
+    }
+
     private fun viewModel(initial: EditorInitialNote): EditorViewModel = EditorViewModel(
         initial,
         requireNotNull(EditorDraftUseCase(store, account).bindToCurrentSession()),
-        LoadEditorNoteUseCase(repository)
+        LoadEditorNoteUseCase(repository),
+        NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus())
     )
+
+    // The service never answers, so drafts stay on the device.
+    private class UnreachableSyncRepository : NoteSyncRepository {
+        override suspend fun create(generation: Long, noteId: String, request: PendingSave) = RemoteWrite.Unknown
+
+        override suspend fun save(generation: Long, noteId: String, request: PendingSave) = RemoteWrite.Unknown
+
+        override suspend fun read(generation: Long, noteId: String) = RemoteRead.Failed
+
+        override suspend fun nextRootSortKey(generation: Long): String? = null
+    }
 
     private companion object {
         const val NOTE_ID = "note"

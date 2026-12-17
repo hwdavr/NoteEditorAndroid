@@ -7,6 +7,7 @@ import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
+import com.example.notesapp.data.notes.remote.SaveNoteRequestDto
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
 import com.example.notesapp.domain.auth.repository.AccessSnapshot
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
@@ -86,6 +87,12 @@ class DefaultNoteTitleRepositoryTest {
 
         override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
             throw UnsupportedOperationException("not used by this test")
+
+        override suspend fun saveNote(
+            authorization: String,
+            itemId: String,
+            request: SaveNoteRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
 
         override suspend fun archiveItem(
             authorization: String,
@@ -185,6 +192,12 @@ class DefaultNoteTitleRepositoryTest {
 
             override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
                 throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun saveNote(
+                authorization: String,
+                itemId: String,
+                request: SaveNoteRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
 
             override suspend fun archiveItem(
                 authorization: String,
@@ -369,6 +382,12 @@ class DefaultNoteTitleRepositoryTest {
 
             override suspend fun createNote(authorization: String, request: CreateNoteRequestDto): NoteItemDto =
                 throw UnsupportedOperationException("not used by this test")
+
+            override suspend fun saveNote(
+                authorization: String,
+                itemId: String,
+                request: SaveNoteRequestDto
+            ): MutationResultDto = throw UnsupportedOperationException("not used by title loads")
 
             override suspend fun archiveItem(
                 authorization: String,

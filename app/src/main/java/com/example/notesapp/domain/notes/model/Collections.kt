@@ -59,7 +59,7 @@ sealed interface CollectionsResult {
 
 sealed interface CreateItemResult {
     // The server created the item; the caller reloads the account's items.
-    data object Created : CreateItemResult
+    data class Created(val id: String) : CreateItemResult
 
     // The request was not applied (HTTP error, no response, bad configuration). Nothing changed on this device.
     data object Failed : CreateItemResult

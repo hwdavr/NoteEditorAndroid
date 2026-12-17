@@ -19,13 +19,16 @@ import com.example.notesapp.domain.notes.search.TreeSearch
 import com.example.notesapp.domain.notes.search.withAncestors
 import com.example.notesapp.ui.items.viewmodel.ItemTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 // A null name renders the localized untitled label. Only a note carries a body preview.
@@ -79,7 +82,9 @@ sealed interface FoldersSheetUi {
         val parentName: String?,
         val name: String = "",
         val creating: Boolean = false,
-        val failed: Boolean = false
+        val failed: Boolean = false,
+        // Kept across Retry of the same name; a changed name is a different note.
+        val clientId: String = UUID.randomUUID().toString()
     ) : FoldersSheetUi {
         val canCreate: Boolean get() = name.isNotBlank() && !creating
     }
@@ -135,6 +140,11 @@ class FoldersViewModel @Inject constructor(
     private var searchCollapsed: Set<String> = emptySet()
     private var ownedSearch = TreeSearch(emptyList())
     private var sharedSearch = TreeSearch(emptyList())
+    private var returnExpanded: Set<String> = emptySet()
+    private val createdChannel = Channel<String>(Channel.BUFFERED)
+
+    // The ids of notes to open in the editor after they were created here.
+    val createdNotes = createdChannel.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -157,7 +167,9 @@ class FoldersViewModel @Inject constructor(
     fun onShown() {
         if (visible) return
         visible = true
-        load()
+        expanded = returnExpanded
+        returnExpanded = emptySet()
+        load(keepExpanded = true)
     }
 
     fun onHidden() {
@@ -220,7 +232,9 @@ class FoldersViewModel @Inject constructor(
     fun changeName(name: String) {
         val sheet = mutableState.value.sheet as? FoldersSheetUi.Name ?: return
         if (sheet.creating) return
-        mutableState.value = mutableState.value.copy(sheet = sheet.copy(name = name, failed = false))
+        mutableState.value = mutableState.value.copy(
+            sheet = sheet.copy(name = name, failed = false, clientId = UUID.randomUUID().toString())
+        )
     }
 
     // The same call serves Create and Retry. A blank name or a request already in flight does nothing.
@@ -232,14 +246,26 @@ class FoldersViewModel @Inject constructor(
         mutableState.value = mutableState.value.copy(sheet = sheet.copy(creating = true, failed = false))
         val sortKey = SortKeys.after(tree().filter { it.parentId == sheet.parentId }.map { it.sortKey })
         viewModelScope.launch {
-            val result = repository.createItem(forGeneration, sheet.type, sheet.parentId, name, sortKey)
+            val result = repository.createItem(
+                forGeneration,
+                sheet.type,
+                sheet.parentId,
+                name,
+                sortKey,
+                sheet.clientId
+            )
             if (generation != forGeneration || !visible) return@launch
             when (result) {
-                CreateItemResult.Created -> {
+                is CreateItemResult.Created -> {
                     // The tree shows the new item: the search ends and every folder down to it opens.
                     clearSearch()
                     sheet.parentId?.let { id -> expanded = expanded + withAncestors(parentsById(), id) }
                     load(keepExpanded = true)
+                    if (sheet.type == CollectionItemType.NOTE) {
+                        // Opening the editor leaves this tab; the folders opened for the new note stay open.
+                        returnExpanded = expanded
+                        createdChannel.send(result.id)
+                    }
                 }
                 CreateItemResult.Failed -> {
                     val current = mutableState.value.sheet
@@ -268,6 +294,7 @@ class FoldersViewModel @Inject constructor(
 
     private fun onSessionChanged(current: Long?) {
         generation = current
+        returnExpanded = emptySet()
         clearSearch()
         reset()
         if (visible) load()

@@ -16,19 +16,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,20 +34,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -89,8 +79,6 @@ import com.example.notesapp.ui.tabs.screen.AppIcon
 import com.example.notesapp.ui.tabs.screen.SheetActionRow
 import com.example.notesapp.ui.tabs.screen.SheetErrorText
 import com.example.notesapp.ui.theme.AppColors
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 
 class ItemActions(
     val onDismiss: () -> Unit = {},
@@ -116,46 +104,18 @@ fun ItemActionsHost(state: ItemActionsUiState, actions: ItemActions) {
     if (state.errorDialog) ItemFailedDialog(actions.onDismissError)
 }
 
-// The bottom sheet in the Folders-tab style: `background` fill, 28 dp top corners, a centred heading, 52 dp rows and
-// 50 dp buttons. The edit step stays open while the keyboard is shown. While a request is in flight the sheet cannot be
-// dismissed, so the answer always lands on the sheet that sent it.
-@OptIn(ExperimentalMaterial3Api::class)
+// The bottom sheet in the Folders-tab style: a centred heading, 52 dp rows and 50 dp buttons. The edit step stays open
+// while the keyboard is shown.
 @Composable
 private fun ItemSheet(sheet: ItemSheetUi, actions: ItemActions) {
-    val inFlight by rememberUpdatedState(
-        (sheet as? ItemSheetUi.Actions)?.busy != null || (sheet as? ItemSheetUi.Edit)?.saving == true
-    )
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden || !inFlight }
-    )
-    // Back hides this Material3 sheet without asking confirmValueChange, so reopen it while the request is in flight.
-    LaunchedEffect(sheetState) {
-        snapshotFlow { inFlight && sheetState.targetValue == SheetValue.Hidden }
-            .filter { it }
-            .collect { launch { sheetState.show() } }
-    }
-    ModalBottomSheet(
-        onDismissRequest = actions.onDismiss,
-        sheetState = sheetState,
-        containerColor = AppColors.Background,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = {
-            Box(
-                Modifier.padding(top = 8.dp, bottom = 13.dp).size(width = 36.dp, height = 5.dp)
-                    .background(AppColors.SheetGrabber, RoundedCornerShape(3.dp))
-            )
-        },
-        windowInsets = WindowInsets(0, 0, 0, 0),
-        modifier = Modifier.testTag(if (sheet is ItemSheetUi.Edit) "item_edit_sheet" else "item_actions_sheet")
-    ) {
+    val inFlight = (sheet as? ItemSheetUi.Actions)?.busy != null || (sheet as? ItemSheetUi.Edit)?.saving == true
+    val tag = if (sheet is ItemSheetUi.Edit) "item_edit_sheet" else "item_actions_sheet"
+    OptionsBottomSheet(inFlight, tag, actions.onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).imePadding()) {
             when (sheet) {
                 is ItemSheetUi.Actions -> ActionsSheet(sheet, actions)
                 is ItemSheetUi.Edit -> EditSheet(sheet, actions)
             }
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets(bottom = 34.dp))))
         }
     }
 }
@@ -313,37 +273,22 @@ private fun EditSheet(sheet: ItemSheetUi.Edit, actions: ItemActions) {
         topPadding = if (sheet.failed) 11.dp else 16.dp,
         onCancel = actions.onDismiss,
         cancelEnabled = !sheet.saving,
-        cancelTag = "sheet_cancel"
+        cancelTag = "sheet_cancel",
+        dimCancel = sheet.saving
     ) {
-        Button(
-            onClick = actions.onSave,
-            enabled = sheet.canSave || sheet.saving,
-            modifier = Modifier.weight(1f).height(50.dp).testTag("sheet_save"),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.Primary,
-                disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
-                disabledContentColor = AppColors.Surface
-            )
-        ) {
-            if (sheet.saving) {
-                val saving = stringResource(R.string.item_action_in_progress)
-                CircularProgressIndicator(
-                    Modifier.size(18.dp).semantics { contentDescription = saving },
-                    color = AppColors.Surface,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(
-                    stringResource(if (sheet.failed) R.string.folders_add_retry else R.string.item_save_action),
-                    color = AppColors.Surface,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+        SheetPrimaryButton(actions.onSave, sheet.canSave, Modifier.weight(1f).testTag("sheet_save")) {
+            val label = when {
+                sheet.saving -> R.string.item_saving
+                sheet.failed -> R.string.folders_add_retry
+                else -> R.string.item_save_action
             }
+            SheetPrimaryLabel(label)
         }
     }
 }
+
+private const val SAVING_ALPHA = 0.38f
+private const val CURRENT_ALPHA = 0.45f
 
 // The name field is one line (48 dp); the description field is several lines (96 dp) and allows an empty value.
 @Composable
@@ -355,6 +300,7 @@ private fun EditField(sheet: ItemSheetUi.Edit, actions: ItemActions, modifier: M
         value = sheet.value,
         onValueChange = actions.onValueChange,
         modifier = modifier.fillMaxWidth().height(fieldHeight)
+            .alpha(if (sheet.saving) SAVING_ALPHA else 1f)
             .border(1.dp, if (focused) AppColors.Primary else AppColors.Border, RoundedCornerShape(14.dp))
             .onFocusChanged { focused = it.isFocused }
             .testTag(if (rename) "sheet_rename_field" else "sheet_description_field"),
@@ -412,15 +358,12 @@ private fun MoveScreen(move: MoveUi, actions: ItemActions) {
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 27.dp)) {
             when {
-                move.loading -> Column(
-                    Modifier.fillMaxSize().testTag("move_loading"),
-                    Arrangement.Center,
-                    Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = AppColors.Primary, strokeWidth = 2.dp)
-                    Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.item_move_loading), color = AppColors.Secondary, fontSize = 13.sp)
-                }
+                move.loading -> ProgressWithCaption(
+                    stringResource(R.string.item_move_loading),
+                    10.dp,
+                    13.sp,
+                    Modifier.fillMaxSize().testTag("move_loading")
+                )
                 move.loadFailed -> Column(
                     Modifier.fillMaxSize().testTag("move_load_failed"),
                     Arrangement.Center,
@@ -451,32 +394,17 @@ private fun MoveScreen(move: MoveUi, actions: ItemActions) {
                     modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).testTag("move_error")
                 )
             }
-            Button(
-                onClick = actions.onConfirmMove,
-                enabled = move.canMove || move.moving,
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("move_confirm_button"),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.Primary,
-                    disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
-                    disabledContentColor = AppColors.Surface
-                )
+            SheetPrimaryButton(
+                actions.onConfirmMove,
+                move.canMove,
+                Modifier.fillMaxWidth().testTag("move_confirm_button")
             ) {
-                if (move.moving) {
-                    val moving = stringResource(R.string.item_action_in_progress)
-                    CircularProgressIndicator(
-                        Modifier.size(18.dp).semantics { contentDescription = moving },
-                        color = AppColors.Surface,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text(
-                        stringResource(if (move.failed) R.string.folders_add_retry else R.string.item_move_action),
-                        color = AppColors.Surface,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                val label = when {
+                    move.moving -> R.string.item_move_moving
+                    move.failed -> R.string.folders_add_retry
+                    else -> R.string.item_move_action
                 }
+                SheetPrimaryLabel(label)
             }
         }
     }
@@ -490,34 +418,49 @@ private fun DestinationRow(destination: DestinationUi, move: MoveUi, actions: It
     } else {
         destination.name ?: stringResource(R.string.folders_untitled_folder)
     }
+    // While the move runs the whole tree is dimmed; the current location is always dimmed.
+    val contentAlpha = Modifier.alpha(
+        when {
+            move.moving -> SAVING_ALPHA
+            destination.current -> CURRENT_ALPHA
+            else -> 1f
+        }
+    )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .then(
                 if (selected) Modifier.background(AppColors.SelectedRow, RoundedCornerShape(10.dp)) else Modifier
             )
-            .alpha(if (destination.current) 0.45f else 1f)
             .clickable(enabled = !destination.current && !move.moving, role = Role.Button) {
                 actions.onSelectDestination(destination.parentId)
             }
-            .padding(start = (4 + 26 * destination.depth).dp, end = 12.dp)
-            .semantics { if (destination.current) disabled() }
+            .padding(start = if (destination.root) 4.dp else (26 * destination.depth).dp, end = 12.dp)
+            .semantics { if (destination.current || move.moving) disabled() }
             .testTag(if (destination.root) "move_destination_root" else "move_destination"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         // The approved frame marks every folder row with a chevron; the tree is always fully shown.
-        if (!destination.root) AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary, Modifier.size(17.dp))
-        AppIcon(R.drawable.ic_folder, AppColors.Primary, Modifier.size(20.dp))
+        if (!destination.root) {
+            AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary, contentAlpha.size(15.dp))
+            Spacer(Modifier.width(17.dp))
+        }
+        AppIcon(R.drawable.ic_folder, AppColors.Primary, contentAlpha.size(18.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             name,
             color = AppColors.Text,
             fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = contentAlpha.weight(1f)
         )
         if (destination.current) {
-            Text(stringResource(R.string.item_move_current), color = AppColors.Secondary, fontSize = 12.sp)
+            Text(
+                stringResource(R.string.item_move_current),
+                Modifier.alpha(if (move.moving) 1f else CURRENT_ALPHA),
+                color = AppColors.Secondary,
+                fontSize = 12.sp
+            )
         } else if (selected) {
             Text(
                 stringResource(R.string.item_move_selected_mark),

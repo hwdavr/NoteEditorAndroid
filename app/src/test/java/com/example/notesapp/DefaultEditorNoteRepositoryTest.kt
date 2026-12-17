@@ -1,5 +1,6 @@
 package com.example.notesapp
 
+import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
@@ -39,7 +40,7 @@ class DefaultEditorNoteRepositoryTest {
     private val account = mockk<VerifiedDraftAccount>()
     private val session = FakeSession(original)
     private val service = mockk<NotesService>()
-    private val repository = DefaultEditorNoteRepository(Provider { service }, session, account)
+    private val repository = DefaultEditorNoteRepository(Provider { service }, session, account, NoteContentJsonCodec())
 
     init {
         every { account.currentIdentity() } returns identity
@@ -49,12 +50,12 @@ class DefaultEditorNoteRepositoryTest {
     @Test
     fun loadReturnsOriginalContentAndConservativeAccess() = runBlocking {
         coEvery { service.listNotes("Bearer original-token", "note") } returns
-            listOf(NoteItemDto("note", "Title", type = "note", content = "raw", accessRole = "full_access"))
+            listOf(NoteItemDto("note", "Title", type = "note", content = "{raw", accessRole = "full_access"))
 
         val result = repository.load("note", identity.generation)
 
         assertEquals("Title", result.title)
-        assertEquals("raw", result.rawContent)
+        assertEquals("{raw", result.rawContent)
         assertEquals(EditorContentAccess.UNSUPPORTED, result.access)
     }
 

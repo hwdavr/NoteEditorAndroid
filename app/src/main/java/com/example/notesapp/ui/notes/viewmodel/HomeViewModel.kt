@@ -105,7 +105,12 @@ class HomeViewModel @Inject constructor(
                 .collect(::onSessionChanged)
         }
         // A merged change reloads Home in place, keeping the selected folder when it still exists.
-        viewModelScope.launch { bus.changes.collect { generation?.let(::refresh) } }
+        viewModelScope.launch {
+            bus.changes.collect {
+                generation?.let(::refresh)
+                refreshDrafts()
+            }
+        }
     }
 
     fun refreshDrafts() {

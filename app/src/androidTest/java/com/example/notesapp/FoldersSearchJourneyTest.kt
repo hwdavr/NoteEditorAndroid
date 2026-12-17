@@ -1,6 +1,8 @@
 package com.example.notesapp
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -72,6 +74,11 @@ class FoldersSearchJourneyTest {
     }
 
     // Opens Folders, waits for the loaded tree, and types the query into the search field.
+    // Every text node currently in the semantics tree; used to check what the Favorites collection shows.
+    private fun favoritesTexts(): List<String> = compose.onAllNodes(
+        SemanticsMatcher("has text") { it.config.contains(SemanticsProperties.Text) }
+    ).fetchSemanticsNodes().flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+
     private fun searchFolders(query: String) {
         click(FOLDERS_TAB)
         waitFor(ROW_TRAVEL)
@@ -314,6 +321,84 @@ class FoldersSearchJourneyTest {
         waitGone("item_actions_sheet")
         compose.onNodeWithTag(SEARCH_FIELD).assertTextContains("plan")
         compose.onNodeWithTag(SEARCH_RESULTS).assertIsDisplayed()
+    }
+
+    // folders-tab#AC-059 (TC-US-2-20): rename from a result row; the query stays and the row shows the new name.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search-renamed")
+    fun renameFromTheResultsKeepsTheQueryAndShowsTheNewName() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json, case folders-search-renamed.
+        searchFolders("plan")
+        waitFor(ROW_ROADMAP)
+
+        click("folders_tree_more_roadmap")
+        click("item_action_rename")
+        waitFor("sheet_rename_field")
+        compose.onNodeWithTag("sheet_rename_field").performTextReplacement("Roadmap 2")
+        click("sheet_save")
+        waitGone("item_edit_sheet")
+
+        compose.onNodeWithTag(SEARCH_FIELD).assertTextContains("plan")
+        waitFor(SEARCH_RESULTS)
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithTag(ROW_ROADMAP).assertTextContains("Roadmap 2") }.isSuccess
+        }
+        val (sent, body) = notes.changes().single()
+        assertEquals("PATCH /v1/items/roadmap/rename", sent)
+        assertEquals("Roadmap 2", JSONObject(body).getString("name"))
+    }
+
+    // folders-tab#AC-059 (TC-US-2-20): favorite from a result row sends the new state and keeps the query and results.
+    // The favorite result is observed on the Favorites collection after the search is cleared.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search-favorited")
+    fun favoriteFromTheResultsSendsTheStateAndKeepsTheQuery() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json, case folders-search-favorited.
+        searchFolders("plan")
+        waitFor(ROW_ROADMAP)
+
+        click("folders_tree_more_roadmap")
+        click("item_action_favorite")
+        waitGone("item_actions_sheet")
+
+        compose.onNodeWithTag(SEARCH_FIELD).assertTextContains("plan")
+        waitFor(SEARCH_RESULTS)
+        compose.onAllNodesWithTag(ROW_ROADMAP).assertCountEquals(1)
+        val (sent, body) = notes.changes().single()
+        assertEquals("PATCH /v1/items/roadmap/favorite", sent)
+        assertEquals(true, JSONObject(body).getBoolean("isFavorite"))
+
+        // The favorite result: after the search is cleared, the Favorites collection lists the favorited item.
+        click("folders_search_clear")
+        waitGone(SEARCH_RESULTS)
+        click("folders_collection_favorites")
+        waitFor("collection_note_card")
+        // ComposeTimeoutException is not an Exception, so the wait is wrapped with runCatching.
+        val listed = runCatching {
+            compose.waitUntil(WAIT_MILLIS) { favoritesTexts().any { it.contains("Quarterly roadmap") } }
+        }.isSuccess
+        if (!listed) throw AssertionError("Favorites collection does not list the item; texts: ${favoritesTexts()}")
+    }
+
+    // folders-tab#AC-059 (TC-US-2-20): archive from a result row removes the row and keeps the query.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("folders-search-archived")
+    fun archiveFromTheResultsRemovesTheRowAndKeepsTheQuery() {
+        // Fixture: sharedContracts/test-scenarios/search-items.json, case folders-search-archived.
+        searchFolders("plan")
+        waitFor(ROW_ROADMAP)
+
+        click("folders_tree_more_roadmap")
+        click("item_action_archive")
+        waitGone("item_actions_sheet")
+        waitGone(ROW_ROADMAP)
+
+        compose.onNodeWithTag(SEARCH_FIELD).assertTextContains("plan")
+        val (sent, _) = notes.changes().single()
+        assertEquals("DELETE /v1/items/roadmap", sent)
     }
 
     // keyboard-open:folders_search_field

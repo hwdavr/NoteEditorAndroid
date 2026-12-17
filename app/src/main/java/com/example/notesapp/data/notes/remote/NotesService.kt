@@ -59,8 +59,13 @@ data class CreateNoteRequestDto(
     val name: String,
     val content: String,
     val sortKey: String,
-    val deviceId: String
+    val deviceId: String,
+    // A client id makes a repeated create return the existing note.
+    val id: String? = null
 )
+
+// Body of PATCH /v1/notes/{itemID}: title and body are written together, only at expectedVersion.
+data class SaveNoteRequestDto(val name: String, val content: String, val deviceId: String, val expectedVersion: Long)
 
 // Bodies of PATCH /v1/items/{itemID}/favorite, /rename, /content and /move. Each carries the item version this device
 // last synced.
@@ -121,6 +126,13 @@ interface NotesService {
         @Header("Authorization") authorization: String,
         @Body request: CreateNoteRequestDto
     ): NoteItemDto
+
+    @PATCH("v1/notes/{itemID}")
+    suspend fun saveNote(
+        @Header("Authorization") authorization: String,
+        @Path("itemID") itemId: String,
+        @Body request: SaveNoteRequestDto
+    ): MutationResultDto
 
     @PATCH("v1/items/{itemID}/favorite")
     suspend fun favoriteItem(

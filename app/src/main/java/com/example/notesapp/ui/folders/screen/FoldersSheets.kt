@@ -23,8 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -57,6 +55,7 @@ import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.folders.viewmodel.FoldersSheetUi
+import com.example.notesapp.ui.items.screen.SheetPrimaryButton
 import com.example.notesapp.ui.tabs.screen.AppIcon
 import com.example.notesapp.ui.tabs.screen.SheetActionRow
 import com.example.notesapp.ui.tabs.screen.SheetErrorText
@@ -147,17 +146,7 @@ private fun NameSheet(sheet: FoldersSheetUi.Name, actions: SheetActions) {
         cancelEnabled = true,
         cancelTag = "folders_add_cancel"
     ) {
-        Button(
-            onClick = actions.onCreate,
-            enabled = sheet.canCreate,
-            modifier = Modifier.weight(1f).height(50.dp).testTag("folders_add_create"),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AppColors.Primary,
-                disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
-                disabledContentColor = AppColors.Surface
-            )
-        ) {
+        SheetPrimaryButton(actions.onCreate, sheet.canCreate, Modifier.weight(1f).testTag("folders_add_create")) {
             if (sheet.creating) {
                 val creating = stringResource(R.string.folders_add_in_progress)
                 CircularProgressIndicator(

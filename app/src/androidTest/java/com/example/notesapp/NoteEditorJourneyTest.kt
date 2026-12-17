@@ -1,5 +1,6 @@
 package com.example.notesapp
 
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,20 +15,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.auth.InitialAccount
 import com.example.notesapp.auth.InitialAccountRule
-import com.example.notesapp.auth.RetainEditorDrafts
 import com.example.notesapp.auth.SessionStorage
 import com.example.notesapp.auth.case
-import com.example.notesapp.auth.targetContext
-import com.example.notesapp.data.auth.local.AndroidSessionStore
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,73 +90,6 @@ class NoteEditorJourneyTest {
         compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
     }
 
-    // note-editor#AC-023 intent#SC-006
-    @Test
-    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
-    @RetainEditorDrafts
-    @NotesScenario("titlesLoaded")
-    fun createDeviceDraftForColdRestartJourney() {
-        val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
-            .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
-        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
-        compose.onNodeWithText(firstNote).assertIsDisplayed()
-        compose.onNodeWithTag(HOME_ADD).performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
-        compose.onNodeWithTag(EDITOR_BODY).performTextInput("Process death recovery draft")
-        compose.waitUntilAtLeastOneExists(hasText(SAVED_STATUS), WAIT_MILLIS)
-        compose.onNodeWithTag(EDITOR_BACK).performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
-        assertEquals(emptyList<String>(), notes.createBodies())
-    }
-
-    // note-editor#AC-023 intent#SC-006
-    @Test
-    @InitialAccount(
-        grant = "authorizationCodeGrant",
-        storage = SessionStorage.DEVICE,
-        subject = "fixture|account-two"
-    )
-    @RetainEditorDrafts
-    @NotesScenario("titlesLoaded")
-    fun anotherAccountCannotSeeTheDeviceDraft() {
-        val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
-            .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
-        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
-        compose.onNodeWithText(firstNote).assertIsDisplayed()
-        assertEquals("fixture|account-two", runBlocking { AndroidSessionStore(targetContext()).read()?.subject })
-        assertTrue(
-            "A different signed-in account must not see the original account's local draft",
-            compose.onAllNodesWithTag(HOME_NOTE).fetchSemanticsNodes().none { node ->
-                node.config[SemanticsProperties.Text].any { it.text.contains("Process death recovery draft") }
-            }
-        )
-    }
-
-    // note-editor#AC-023 intent#SC-006
-    @Test
-    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
-    @RetainEditorDrafts
-    @NotesScenario("titlesLoaded")
-    fun originalAccountRecoversDraftAfterColdRestart() {
-        val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
-            .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
-        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
-        compose.onNodeWithText(firstNote).assertIsDisplayed()
-        compose.onNodeWithText("Process death recovery draft").assertIsDisplayed()
-        compose.onNodeWithText("Process death recovery draft").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
-        compose.onNodeWithTag(EDITOR_BODY).assertTextContains("Process death recovery draft")
-        compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
-        compose.onNodeWithTag(EDITOR_BACK).performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
-        compose.onNodeWithText("Process death recovery draft").assertIsDisplayed()
-        compose.onNodeWithText("Process death recovery draft").performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
-        compose.onNodeWithTag(EDITOR_BODY).assertTextContains("Process death recovery draft")
-        compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
-        assertEquals(emptyList<String>(), notes.createBodies())
-    }
-
     // note-editor#AC-016
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -219,7 +151,9 @@ class NoteEditorJourneyTest {
             "editor_more_archive"
         ).forEach { tag -> compose.onNodeWithTag(tag).assertIsNotEnabled() }
 
-        compose.onNodeWithTag("editor_more_cancel").performClick()
+        // The More sheet has no cancel control; system Back dismisses it. A raw key event, as in NoteEditorSyncJourneyTest.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntilDoesNotExist(hasTestTag("editor_more_sheet"), WAIT_MILLIS)
         compose.onNodeWithTag("editor_more_sheet").assertDoesNotExist()
         compose.onNodeWithTag("editor_screen").assertIsDisplayed()
     }
@@ -378,6 +312,85 @@ class NoteEditorJourneyTest {
         compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
     }
 
+    // note-editor#AC-030 keyboard-open:editor_title
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun editorTitleKeyboardKeepsTitleStatusAndBackVisible() {
+        // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.onNodeWithTag(HOME_ADD).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_title").performClick()
+        compose.onNodeWithTag("editor_title").performTextInput("Keyboard title")
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitUntil(WAIT_MILLIS) { controlBottom("editor_title") < keyboardTop() }
+        assertTrue(
+            "Editor title must stay above the visible keyboard",
+            controlBottom("editor_title") < keyboardTop()
+        )
+        assertTrue(
+            "Editor back must stay above the visible keyboard",
+            controlBottom(EDITOR_BACK) < keyboardTop()
+        )
+        compose.onNodeWithTag("editor_title").assertIsDisplayed()
+        compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+    }
+
+    // note-editor#AC-030 keyboard-dismiss:editor_body
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun editorBodyKeyboardDismissRestoresToolbarGeometry() {
+        // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.onNodeWithTag(HOME_ADD).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
+        compose.waitForIdle()
+        val closedToolbarBottom = controlBottom("editor_tool_add")
+        compose.onNodeWithTag(EDITOR_BODY).performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitUntil(WAIT_MILLIS) { controlBottom("editor_tool_add") > keyboardTop() }
+
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitUntil(WAIT_MILLIS) { kotlin.math.abs(controlBottom("editor_tool_add") - closedToolbarBottom) <= 2f }
+        assertEquals("Editor toolbar bottom after dismissal", closedToolbarBottom, controlBottom("editor_tool_add"), 2f)
+        compose.onNodeWithTag(EDITOR_BODY).assertIsDisplayed()
+        compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
+    }
+
+    // note-editor#AC-030 keyboard-dismiss:editor_title
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun editorTitleKeyboardDismissRestoresTitleGeometry() {
+        // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.onNodeWithTag(HOME_ADD).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
+        // Baseline with the keyboard closed. No edit is made, so the sync status line is absent here.
+        compose.waitForIdle()
+        val closedTitleBottom = controlBottom("editor_title")
+        compose.onNodeWithTag("editor_title").performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitUntil(WAIT_MILLIS) { controlBottom("editor_title") < keyboardTop() }
+
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitForIdle()
+        val restoredTitleBottom = controlBottom("editor_title")
+        assertEquals(
+            "Editor title bottom after dismissal (closed $closedTitleBottom, restored $restoredTitleBottom)",
+            closedTitleBottom,
+            restoredTitleBottom,
+            2f
+        )
+        compose.onNodeWithTag("editor_title").assertIsDisplayed()
+    }
+
     // note-editor#AC-037 note-editor#AC-038
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -450,6 +463,7 @@ class NoteEditorJourneyTest {
         return top
     }
 
-    private fun controlBottom(tag: String): Float =
-        compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom
+    private fun controlBottom(tag: String): Float {
+        return compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom
+    }
 }

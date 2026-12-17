@@ -8,6 +8,7 @@ import com.example.notesapp.data.notes.remote.MutationResultDto
 import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
+import com.example.notesapp.data.notes.remote.SaveNoteRequestDto
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
 import com.example.notesapp.domain.auth.repository.AccessSnapshot
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
@@ -101,6 +102,12 @@ class DefaultCollectionsRepositoryTest {
         override suspend fun listNotes(authorization: String, type: String?): List<NoteItemDto> =
             throw UnsupportedOperationException("not used by collections")
 
+        override suspend fun saveNote(
+            authorization: String,
+            itemId: String,
+            request: SaveNoteRequestDto
+        ): MutationResultDto = throw UnsupportedOperationException("not used by collections")
+
         override suspend fun archiveItem(
             authorization: String,
             itemId: String,
@@ -128,7 +135,7 @@ class DefaultCollectionsRepositoryTest {
         service: NotesService,
         type: CollectionItemType = CollectionItemType.FOLDER,
         session: FakeSession = FakeSession(access)
-    ) = runBlocking { repository(service, session).createItem(1, type, "parent", "Projects", "a10") }
+    ) = runBlocking { repository(service, session).createItem(1, type, "parent", "Projects", "a10", "client-id") }
 
     private fun httpError(code: Int) =
         HttpException(Response.error<Any>(code, "".toResponseBody("text/plain".toMediaType())))
@@ -262,7 +269,7 @@ class DefaultCollectionsRepositoryTest {
     @Test
     fun createBodies() {
         val folderService = ScriptedService(NoteItemDto("f", "Projects"))
-        assertEquals(CreateItemResult.Created, create(folderService))
+        assertEquals(CreateItemResult.Created("f"), create(folderService))
         val folder = folderService.createdFolders.single()
         assertEquals("parent", folder.parentId)
         assertEquals("Projects", folder.name)
@@ -270,7 +277,7 @@ class DefaultCollectionsRepositoryTest {
         assertEquals(true, folder.deviceId.isNotBlank())
 
         val noteService = ScriptedService(NoteItemDto("n", "Projects"))
-        assertEquals(CreateItemResult.Created, create(noteService, CollectionItemType.NOTE))
+        assertEquals(CreateItemResult.Created("n"), create(noteService, CollectionItemType.NOTE))
         val note = noteService.createdNotes.single()
         assertEquals("", note.content)
         assertEquals("parent", note.parentId)
@@ -288,7 +295,7 @@ class DefaultCollectionsRepositoryTest {
         val session = FakeSession(access)
         session.renewal = RenewalResult.Renewed(access)
         val service = ScriptedService(httpError(401), NoteItemDto("f", "Projects"))
-        assertEquals(CreateItemResult.Created, create(service, session = session))
+        assertEquals(CreateItemResult.Created("f"), create(service, session = session))
         assertEquals(2, service.createdFolders.size)
         assertEquals(
             CreateItemResult.SessionEnded,

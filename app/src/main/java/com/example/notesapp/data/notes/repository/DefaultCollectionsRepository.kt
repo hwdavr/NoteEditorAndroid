@@ -41,7 +41,8 @@ class DefaultCollectionsRepository @Inject constructor(
         type: CollectionItemType,
         parentId: String?,
         name: String,
-        sortKey: String
+        sortKey: String,
+        clientId: String
     ): CreateItemResult {
         val call = requests.authorized(generation, "Create item") { token ->
             val deviceId = withContext(Dispatchers.IO) { deviceIds.deviceId() }
@@ -49,11 +50,13 @@ class DefaultCollectionsRepository @Inject constructor(
                 CollectionItemType.FOLDER ->
                     service.get().createFolder(token, CreateFolderRequestDto(parentId, name, sortKey, deviceId))
                 CollectionItemType.NOTE ->
-                    service.get().createNote(token, CreateNoteRequestDto(parentId, name, "", sortKey, deviceId))
+                    service.get()
+                        .createNote(token, CreateNoteRequestDto(parentId, name, "", sortKey, deviceId, clientId))
             }
         }
         return when (call) {
-            is AuthorizedNotesRequest.Call.Answer -> CreateItemResult.Created
+            is AuthorizedNotesRequest.Call.Answer ->
+                call.value.id?.let { CreateItemResult.Created(it) } ?: CreateItemResult.Failed
             AuthorizedNotesRequest.Call.Failed -> CreateItemResult.Failed
             AuthorizedNotesRequest.Call.SessionEnded -> CreateItemResult.SessionEnded
         }

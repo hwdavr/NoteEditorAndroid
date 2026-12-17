@@ -81,8 +81,9 @@ class ItemActionsViewModelTest {
             type: CollectionItemType,
             parentId: String?,
             name: String,
-            sortKey: String
-        ): CreateItemResult = CreateItemResult.Created
+            sortKey: String,
+            clientId: String
+        ): CreateItemResult = CreateItemResult.Created("new-id")
     }
 
     private val sessions = FakeSessions()

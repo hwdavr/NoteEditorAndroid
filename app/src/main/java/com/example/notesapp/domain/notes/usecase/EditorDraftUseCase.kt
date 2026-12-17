@@ -47,6 +47,11 @@ class BoundEditorDraftUseCase internal constructor(
         store.persist(identity, recordId, draft)
     }
 
+    suspend fun archiveKept(recordId: String) {
+        requireCurrentSession()
+        store.archiveKept(identity, recordId)
+    }
+
     suspend fun delete(recordId: String, generation: Long): Boolean {
         requireCurrentSession()
         return store.delete(identity, recordId, generation)

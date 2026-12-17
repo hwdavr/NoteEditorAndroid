@@ -1,0 +1,228 @@
+package com.example.notesapp.ui.editor.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.notesapp.R
+import com.example.notesapp.ui.editor.viewmodel.ConflictUi
+import com.example.notesapp.ui.editor.viewmodel.ConflictView
+import com.example.notesapp.ui.editor.viewmodel.EditorUiState
+import com.example.notesapp.ui.items.viewmodel.BusyAction
+import com.example.notesapp.ui.theme.AppColors
+
+private data class DialogChoice(
+    val label: Int,
+    val tag: String,
+    val style: ActionStyle = ActionStyle.PRIMARY,
+    val onClick: () -> Unit
+)
+
+internal enum class ActionStyle { PRIMARY, SECONDARY, DESTRUCTIVE }
+
+// The conflict prompt has its own frame: a narrower inset, a regular title and ink-coloured message.
+
+private enum class Recovery(val title: Int, val message: Int, val tag: String) {
+    LOCAL(R.string.editor_draft_error_title, R.string.editor_draft_error_message, "editor_draft_failure_dialog"),
+    CONFLICT(R.string.editor_conflict_title, R.string.editor_conflict_message, "editor_conflict_dialog"),
+    LATEST(R.string.editor_latest_error_title, R.string.editor_draft_kept, "editor_conflict_error_dialog"),
+    SAVE(R.string.editor_save_error_title, R.string.editor_draft_kept, "editor_save_error_dialog"),
+    FAVORITE(R.string.editor_favorite_error, R.string.item_action_failed_message, "editor_action_failed_dialog"),
+    ARCHIVE(R.string.editor_archive_error, R.string.item_action_failed_message, "editor_action_failed_dialog")
+}
+
+// At most one recovery dialog is shown; the local-draft failure comes first because text is at risk.
+@Composable
+internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
+    val viewDraft = DialogChoice(R.string.editor_view_draft, "editor_view_draft", ActionStyle.SECONDARY) {
+        callbacks.recover(EditorRecovery.VIEW_DRAFT)
+    }
+    fun latest(label: Int, tag: String) = DialogChoice(label, tag) { callbacks.recover(EditorRecovery.VIEW_LATEST) }
+    when {
+        state.leaveError -> {
+            val retry = DialogChoice(R.string.editor_retry_label, "editor_draft_retry", onClick = callbacks.retryLeave)
+            val discard = DialogChoice(
+                R.string.editor_discard_label,
+                "editor_draft_discard",
+                ActionStyle.DESTRUCTIVE,
+                callbacks.discard
+            )
+            RecoveryDialog(Recovery.LOCAL, retry, discard)
+        }
+        state.conflict?.view == ConflictView.PROMPT -> RecoveryDialog(
+            Recovery.CONFLICT,
+            latest(R.string.editor_view_latest, "editor_view_latest"),
+            viewDraft,
+            onBack = callbacks.back
+        )
+        state.conflict?.view == ConflictView.ERROR -> {
+            val retry = latest(R.string.editor_retry_label, "editor_retry_latest")
+            RecoveryDialog(Recovery.LATEST, retry, viewDraft, viewDraft.onClick)
+        }
+        state.saveError -> {
+            val retry = DialogChoice(R.string.editor_retry_label, "editor_retry") {
+                callbacks.recover(EditorRecovery.RETRY_SAVE)
+            }
+            RecoveryDialog(Recovery.SAVE, retry) { callbacks.recover(EditorRecovery.LEAVE) }
+        }
+    }
+}
+
+@Composable
+internal fun EditorActionFailedDialog(action: BusyAction, onDismiss: () -> Unit) {
+    RecoveryDialog(
+        if (action == BusyAction.FAVORITE) Recovery.FAVORITE else Recovery.ARCHIVE,
+        DialogChoice(R.string.item_action_failed_ok, "editor_action_failed_ok", onClick = onDismiss),
+        onBack = onDismiss
+    )
+}
+
+// A single action sits at the end; two actions share the width equally.
+@Composable
+private fun RecoveryDialog(
+    kind: Recovery,
+    primary: DialogChoice,
+    secondary: DialogChoice? = null,
+    onBack: () -> Unit = {}
+) {
+    val prompt = kind == Recovery.CONFLICT
+    Dialog(
+        onDismissRequest = onBack,
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.padding(horizontal = if (prompt) 24.dp else 30.dp).widthIn(max = 342.dp).fillMaxWidth()
+                .background(AppColors.Surface, RoundedCornerShape(12.dp))
+                .verticalScroll(rememberScrollState()).padding(24.dp).testTag(kind.tag)
+        ) {
+            Text(
+                stringResource(kind.title),
+                color = AppColors.Text,
+                fontWeight = if (prompt) FontWeight.Normal else FontWeight.SemiBold,
+                fontSize = if (prompt) 18.sp else 20.sp
+            )
+            Text(
+                stringResource(kind.message),
+                Modifier.padding(top = if (prompt) 16.dp else 14.dp, bottom = if (prompt) 16.dp else 24.dp),
+                color = if (prompt) AppColors.Text else AppColors.Secondary,
+                fontSize = 14.sp
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End)
+            ) {
+                secondary?.let {
+                    DialogActionButton(it.onClick, it.label, it.tag, it.style, Modifier.weight(1f))
+                }
+                DialogActionButton(
+                    primary.onClick,
+                    primary.label,
+                    primary.tag,
+                    primary.style,
+                    if (secondary == null) Modifier.width(108.dp) else Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DialogActionButton(onClick: () -> Unit, label: Int, tag: String, style: ActionStyle, modifier: Modifier) {
+    val primary = style == ActionStyle.PRIMARY
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp).testTag(tag),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (primary) AppColors.Primary else AppColors.Gray)
+    ) {
+        Text(
+            stringResource(label),
+            color = when (style) {
+                ActionStyle.PRIMARY -> AppColors.Surface
+                ActionStyle.SECONDARY -> AppColors.Text
+                ActionStyle.DESTRUCTIVE -> AppColors.Error
+            },
+            fontWeight = if (primary) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+// The conflicting draft: selectable and copyable, never edited here.
+@Composable
+internal fun ConflictDraft(conflict: ConflictUi, recover: (EditorRecovery) -> Unit, modifier: Modifier) {
+    val clipboard = LocalClipboardManager.current
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(stringResource(R.string.editor_your_draft), color = AppColors.Secondary, fontSize = 14.sp)
+        SelectionContainer {
+            Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
+                Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(conflict.draftBody, color = AppColors.Text, fontSize = 14.sp)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            DialogActionButton(
+                { clipboard.setText(AnnotatedString("${conflict.draftTitle}\n${conflict.draftBody}")) },
+                R.string.editor_copy_draft,
+                "editor_copy_draft",
+                ActionStyle.PRIMARY,
+                Modifier.weight(1f)
+            )
+            DialogActionButton(
+                { recover(EditorRecovery.VIEW_LATEST) },
+                R.string.editor_view_latest,
+                "editor_view_latest",
+                ActionStyle.SECONDARY,
+                Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LatestHeading() {
+    Text(stringResource(R.string.editor_latest_version), color = AppColors.Secondary, fontSize = 14.sp)
+}
+
+@Composable
+internal fun ViewDraftButton(onClick: () -> Unit) {
+    DialogActionButton(
+        onClick,
+        R.string.editor_view_draft,
+        "editor_view_draft",
+        ActionStyle.PRIMARY,
+        Modifier.fillMaxWidth()
+    )
+}

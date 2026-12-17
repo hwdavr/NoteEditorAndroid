@@ -720,6 +720,8 @@
     <string name="item_description_error">Couldn’t save it. Check your connection and try again.</string>
     <string name="item_move_title">Move to</string>
     <string name="item_move_action">Move</string>
+    <string name="item_move_moving">Moving…</string>
+    <string name="item_saving">Saving…</string>
     <string name="item_move_current">Current</string>
     <string name="item_move_loading">Loading folders…</string>
     <string name="item_move_load_error">Couldn’t load your folders.</string>
@@ -738,8 +740,21 @@
         <item quantity="other">%d items</item>
     </plurals>
     <string name="item_move_selected_mark" translatable="false">✓</string>
+    <string name="editor_save_error_title">Couldn’t save changes</string>
+    <string name="editor_draft_kept">Your draft is kept.</string>
+    <string name="editor_conflict_title">Changes conflict</string>
+    <string name="editor_conflict_message">Your draft and the latest saved version are both kept.</string>
+    <string name="editor_view_draft">View draft</string>
+    <string name="editor_view_latest">View latest</string>
+    <string name="editor_copy_draft">Copy</string>
+    <string name="editor_your_draft">Your draft</string>
+    <string name="editor_latest_version">Latest saved version</string>
+    <string name="editor_latest_error_title">Couldn’t load latest version</string>
+    <string name="editor_favorite_error">Couldn’t update favorite</string>
+    <string name="editor_archive_error">Couldn’t archive note</string>
     <string name="editor_session_ended">Your session has ended.</string>
-    <string name="editor_load_error">Could not load note. Please try again.</string>
+    <string name="editor_load_error">Could not load note.</string>
+    <string name="editor_load_error_help">Please try again.</string>
     <string name="editor_read_only">Read-only</string>
     <string name="editor_unsupported">Editing unavailable for this note.</string>
     <string name="editor_local_writing">Saving draft locally…</string>

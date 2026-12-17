@@ -61,10 +61,20 @@ private val CREATE_PATHS = setOf("/v1/folders", "/v1/notes")
 private val CHANGE_METHODS = setOf("PATCH", "DELETE")
 private const val FAILED_STATUS = 500
 
+// Cases whose item changes (favorite, rename, move, archive) answer 500 instead of "merged".
+private val FAILING_CHANGE_CASES = setOf("sheet-actions-failing", "note-editor-action-failing")
+
 // Names the notes-authenticated-titles.json case a test drives. Read by NotesFixtureRule before the activity launches.
+// outcomes: note-editor outcome names (note-editor-sync-save.json or note-editor-create-replay.json), answered in the
+// order the note save or create requests arrive; the last one repeats. holdFirstChange holds the first answer until
+// NotesFixtureRule.releaseChange(), so a test can send a newer edit while the older save is still in flight.
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
-annotation class NotesScenario(val case: String)
+annotation class NotesScenario(
+    val case: String,
+    val outcomes: Array<String> = [],
+    val holdFirstChange: Boolean = false
+)
 
 // One request as the loopback server saw it. The credential is a redacted label (credential#n), never the token.
 data class NotesReceipt(
@@ -83,7 +93,10 @@ class NotesFixture private constructor(
     private val renewalResponses: JSONObject,
     private val server: MockWebServer,
     // Trust anchor for the test-owned client only; the shipping client keeps the system trust store.
-    val clientTrust: HandshakeCertificates
+    val clientTrust: HandshakeCertificates,
+    // Named note-editor outcomes for saves and creates, in arrival order; empty keeps the legacy answers.
+    private val outcomeQueue: List<JSONObject> = emptyList(),
+    private val holdFirstChange: Boolean = false
 ) : AutoCloseable {
     private class Step(
         val authorization: String,
@@ -105,6 +118,18 @@ class NotesFixture private constructor(
     // The JSON bodies of the creates the app sent, in arrival order.
     val createBodies = CopyOnWriteArrayList<String>()
     private val served = AtomicInteger(0)
+    private val outcomeIndex = AtomicInteger(0)
+
+    // The note the last accepted save wrote; later note-detail reads return it, as the server would.
+    @Volatile private var savedItem: JSONObject? = null
+
+    // The note the last accepted create wrote; later Folders tree reads include it, as the server would.
+    @Volatile private var createdItem: JSONObject? = null
+    private val changeReleased = CountDownLatch(1)
+
+    // Counted down once the held note answer has been returned to the server, so a test can wait for that answer itself.
+    private val changeAnswered = CountDownLatch(1)
+    private val changeIndex = AtomicInteger(0)
 
     // sheet-actions: the item changes the app sent, as "METHOD path" to JSON body, in arrival order.
     val changes = CopyOnWriteArrayList<Pair<String, String>>()
@@ -128,7 +153,14 @@ class NotesFixture private constructor(
         released.countDown()
     }
 
+    fun releaseChange() {
+        changeReleased.countDown()
+    }
+
     fun servedCount(): Int = served.get()
+
+    // True once the held note answer (holdFirstChange) has been returned; false if that did not happen in time.
+    fun awaitChangeAnswered(): Boolean = changeAnswered.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
     fun renewalCalls(): Int = renewals.get()
 
@@ -144,7 +176,11 @@ class NotesFixture private constructor(
         return renewalResult(response.getInt("status"), response.getJSONObject("body"))
     }
 
+    // A dispatch that waits on a hold keeps its connection queue active, and MockWebServer.shutdown() waits for every
+    // active queue. Releasing the holds here lets the held answers finish even when the test ended before its release.
     override fun close() {
+        releaseHeld()
+        releaseChange()
         server.shutdown()
     }
 
@@ -158,6 +194,9 @@ class NotesFixture private constructor(
             it.authorization == token && it.query == query && it.consumed.compareAndSet(false, true)
         }
         if (request.method == "POST" && path in CREATE_PATHS) return answerCreate(request, path, credential)
+        if (request.method == "PATCH" && path.startsWith("/v1/notes/") && outcomeQueue.isNotEmpty()) {
+            return answerOutcome(request, path, credential, request.body.readUtf8())
+        }
         if (request.method in CHANGE_METHODS && path.startsWith("$NOTES_PATH/")) {
             return answerChange(request, path, credential)
         }
@@ -173,22 +212,116 @@ class NotesFixture private constructor(
         served.incrementAndGet()
         val isJson = step.body.startsWith("[") || step.body.startsWith("{")
         val contentType = if (isJson) "application/json" else "text/plain"
-        return MockResponse().setResponseCode(step.status).setHeader("Content-Type", contentType).setBody(step.body)
+        return MockResponse().setResponseCode(step.status).setHeader("Content-Type", contentType)
+            .setBody(detailBody(treeBody(step.body, query), query))
     }
 
     // folders-tree: a create is recorded with its body and answered 201; the next reload serves the scripted list.
     private fun answerCreate(request: RecordedRequest, path: String, credential: String): MockResponse {
-        createBodies.add(request.body.readUtf8())
+        val body = request.body.readUtf8()
+        createBodies.add(body)
+        if (path == "/v1/notes" && outcomeQueue.isNotEmpty()) return answerOutcome(request, path, credential, body)
         record(NotesReceipt("POST", path, null, credential, CREATED_STATUS))
+        // A folder create answers with the new folder, carrying its id; the app treats an answer without one as failed.
+        // Note creates keep the empty answer: the Folders rows expect a root note create to leave the tree in place.
+        val answer = if (path == "/v1/folders") {
+            val sent = JSONObject(body)
+            treeItem(
+                id = "new",
+                type = "folder",
+                name = sent.getString("name"),
+                parent = sent.optString("parentId").takeIf { it.isNotEmpty() },
+                key = sent.getString("sortKey")
+            ).toString()
+        } else {
+            "{}"
+        }
         return MockResponse().setResponseCode(CREATED_STATUS).setHeader("Content-Type", "application/json")
-            .setBody("{}")
+            .setBody(answer)
     }
 
-    // sheet-actions: a change is answered "merged", or 500 for the failing case.
+    // A saved answer echoes the title and body the request sent at the next version, as a server would.
+    private fun answeredBody(mock: JSONObject, path: String, body: String): String {
+        val raw = mock.get("response")
+        if (raw is JSONObject && path == "/v1/notes" && mock.getInt("status") == CREATED_STATUS) {
+            // A created note keeps the client id, folder, name and body the request sent, at version 1.
+            val sent = JSONObject(body)
+            val item = JSONObject(raw.toString())
+                .put("id", sent.getString("id"))
+                .put("parentId", if (sent.isNull("parentId")) JSONObject.NULL else sent.getString("parentId"))
+                .put("name", sent.getString("name"))
+                .put("content", sent.getString("content"))
+                .put("sortKey", sent.getString("sortKey"))
+                .put("version", 1)
+            savedItem = item
+            createdItem = item
+            return item.toString()
+        }
+        if (raw !is JSONObject || !raw.has("item") || !path.startsWith("/v1/notes/") || mock.getInt("status") != 200) {
+            return raw.toString()
+        }
+        val sent = JSONObject(body)
+        val item = JSONObject(raw.getJSONObject("item").toString())
+            .put("id", path.substringAfterLast('/'))
+            .put("name", sent.getString("name"))
+            .put("content", sent.getString("content"))
+            .put("version", sent.getLong("expectedVersion") + 1)
+        savedItem = item
+        return JSONObject(raw.toString()).put("item", item).toString()
+    }
+
+    // After an accepted create, the Folders tree list (archived items included) carries the created note, as the server
+    // would, so the tree shows it under its folder once the editor returns (folders-tab AC-028, AC-060).
+    private fun treeBody(list: String, query: String?): String {
+        val created = createdItem ?: return list
+        if (query != ARCHIVED_QUERY || !list.startsWith("[")) return list
+        val items = JSONArray(list)
+        val createdId = created.getString("id")
+        if ((0 until items.length()).none { items.getJSONObject(it).getString("id") == createdId }) items.put(created)
+        return items.toString()
+    }
+
+    // After an accepted save, the note-detail list and the active-items list (Home) carry the saved note in place of the
+    // scripted one, as the server would; the Home card then shows the saved title on return (TC-US-2-02 journey).
+    private fun detailBody(list: String, query: String?): String {
+        val saved = savedItem ?: return list
+        if ((query != null && query != "type=note") || !list.startsWith("[")) return list
+        val items = JSONArray(list)
+        val savedId = saved.getString("id")
+        val index = (0 until items.length()).firstOrNull { items.getJSONObject(it).getString("id") == savedId }
+        if (index == null) items.put(saved) else items.put(index, saved)
+        return items.toString()
+    }
+
+    // note-editor: the next named outcome for a save or create. The first answer waits when the case holds it.
+    private fun answerOutcome(request: RecordedRequest, path: String, credential: String, body: String): MockResponse {
+        val index = outcomeIndex.getAndIncrement()
+        val mock = outcomeQueue[minOf(index, outcomeQueue.size - 1)]
+        val status = mock.getInt("status")
+        val response = answeredBody(mock, path, body)
+        val isJson = response.startsWith("{") || response.startsWith("[")
+        changes.add("${request.method} $path" to body)
+        record(NotesReceipt(request.method.orEmpty(), path, null, credential, status))
+        if (index == 0 && holdFirstChange && !changeReleased.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("change hold was never released")
+        }
+        served.incrementAndGet()
+        if (index == 0 && holdFirstChange) changeAnswered.countDown()
+        return MockResponse().setResponseCode(status)
+            .setHeader("Content-Type", if (isJson) "application/json" else "text/plain").setBody(response)
+    }
+
+    // sheet-actions: a change is answered "merged", or 500 for the failing cases. holdFirstChange holds the first change
+    // until releaseChange(), so a More action stays in flight while the test tries other actions and edits.
     private fun answerChange(request: RecordedRequest, path: String, credential: String): MockResponse {
         changes.add("${request.method} $path" to request.body.readUtf8())
-        val status = if (caseName == "sheet-actions-failing") FAILED_STATUS else 200
+        val index = changeIndex.getAndIncrement()
+        val status = if (caseName in FAILING_CHANGE_CASES) FAILED_STATUS else 200
         record(NotesReceipt(request.method.orEmpty(), path, null, credential, status))
+        if (index == 0 && holdFirstChange && !changeReleased.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("change hold was never released")
+        }
+        served.incrementAndGet()
         return MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json")
             .setBody("""{"status":"merged","item":null}""")
     }
@@ -247,7 +380,9 @@ class NotesFixture private constructor(
 
         // folders-search: Home loads nothing, then the Folders visit and the picker loads read the Folders entry of
         // search-items.json, archived items included. The moved case serves the roadmap under Travel Plans after a move.
-        private fun foldersSearchCase(moved: Boolean): JSONObject {
+        // edit changes the roadmap in the later reads only (rename, favorite and archive cases), as the server would
+        // after the change: the renamed name, the favorite flag, or the deletedAt of an archived item.
+        private fun foldersSearchCase(moved: Boolean, edit: ((JSONObject) -> Unit)? = null): JSONObject {
             val authorization = Auth0Scenarios.load("auth0-token-grants.json")
                 .case("authorizationCodeGrant").getJSONObject("tokens").getString("accessToken")
             val response = Auth0Scenarios.load(SEARCH_SCENARIO_FILE).getJSONArray("apiMocks").getJSONObject(1)
@@ -259,10 +394,24 @@ class NotesFixture private constructor(
                     .filter { it.getString("id") == "roadmap" }
                     .forEach { it.put("parentId", "travel") }
             }
+            if (edit != null) {
+                (0 until later.length()).map { later.getJSONObject(it) }
+                    .filter { it.getString("id") == "roadmap" }
+                    .forEach(edit)
+            }
             fun step(body: JSONArray, query: String?) = JSONObject().put("authorization", authorization)
                 .put("status", 200).put("body", body).apply { query?.let { put("query", it) } }
             val steps = JSONArray().put(step(JSONArray(), null))
-            repeat(2) { steps.put(step(base, ARCHIVED_QUERY)) }
+            // After an edit, the active-items read that follows the change serves the edited list without archived items.
+            if (edit != null) {
+                val active = JSONArray()
+                (0 until later.length()).map { later.getJSONObject(it) }
+                    .filter { it.isNull("deletedAt") }
+                    .forEach { active.put(it) }
+                steps.put(step(active, null))
+            }
+            // An edited case reads the base list once before the edit, so the first read after the edit is already later.
+            repeat(if (edit == null) 2 else 1) { steps.put(step(base, ARCHIVED_QUERY)) }
             repeat(COLLECTION_VISITS + 2) { steps.put(step(later, ARCHIVED_QUERY)) }
             return JSONObject().put("notes", steps).put("renewal", JSONObject.NULL)
         }
@@ -301,10 +450,19 @@ class NotesFixture private constructor(
         }
 
         // Starts the loopback server for one case. The server is bound to 127.0.0.1 only; any other host fails.
-        fun start(caseName: String, root: JSONObject): NotesFixture {
+        fun start(
+            caseName: String,
+            root: JSONObject,
+            outcomes: List<String> = emptyList(),
+            holdFirstChange: Boolean = false
+        ): NotesFixture {
             val case = root.getJSONObject("cases").optJSONObject(caseName)
                 ?: if (caseName == "editor-folder-tree-note") {
                     editorFolderTreeCase()
+                } else if (caseName == "note-editor-create-folder") {
+                    createInFolderCase()
+                } else if (caseName.startsWith("note-editor-")) {
+                    noteEditorCase(caseName)
                 } else if (caseName == "folders-search-error") {
                     foldersSearchErrorCase()
                 } else if (caseName == "folders-search-open-note") {
@@ -331,6 +489,12 @@ class NotesFixture private constructor(
                     treeCase()
                 } else if (caseName == "folders-search" || caseName == "folders-search-moved") {
                     foldersSearchCase(moved = caseName == "folders-search-moved")
+                } else if (caseName == "folders-search-renamed") {
+                    foldersSearchCase(moved = false) { it.put("name", "Roadmap 2") }
+                } else if (caseName == "folders-search-favorited") {
+                    foldersSearchCase(moved = false) { it.put("isFavorite", true) }
+                } else if (caseName == "folders-search-archived") {
+                    foldersSearchCase(moved = false) { it.put("deletedAt", "2026-12-16T00:00:00Z") }
                 } else if (caseName.startsWith("sheet-actions")) {
                     sheetActionsCase(caseName)
                 } else if (caseName.startsWith("folder-collections")) {
@@ -349,7 +513,134 @@ class NotesFixture private constructor(
             server.useHttps(serverHandshake.sslSocketFactory(), false)
             server.start(InetAddress.getByName(LOOPBACK_HOST), 0)
             check(server.port > 0) { "Notes fixture did not bind a loopback port" }
-            return NotesFixture(caseName, case, root.getJSONObject("renewalResponses"), server, clientTrust)
+            val queue = outcomes.map { name ->
+                noteEditorOutcomes[name] ?: throw IllegalStateException("Unknown note-editor outcome $name")
+            }
+            return NotesFixture(
+                caseName,
+                case,
+                root.getJSONObject("renewalResponses"),
+                server,
+                clientTrust,
+                queue,
+                holdFirstChange
+            )
+        }
+
+        // note-editor-create-folder: Home is empty; the Folders tree lists work before a create and after it; note
+        // detail reads return the created note once the create is answered.
+        private fun createInFolderCase(): JSONObject {
+            val tree = treeCase().getJSONArray("notes")
+            val home = tree.getJSONObject(0)
+            val first = tree.getJSONObject(1)
+            val second = tree.getJSONObject(2)
+            val notes = JSONArray()
+            repeat(NOTE_EDITOR_REPEATS) { notes.put(JSONObject(home.toString())) }
+            notes.put(JSONObject(first.toString()))
+            repeat(NOTE_EDITOR_REPEATS) { notes.put(JSONObject(second.toString())) }
+            repeat(NOTE_EDITOR_REPEATS) {
+                notes.put(
+                    JSONObject().put("authorization", home.getString("authorization")).put("status", 200)
+                        .put("body", JSONArray()).put("query", "type=note")
+                )
+            }
+            return JSONObject().put("notes", notes).put("renewal", JSONObject.NULL)
+        }
+
+        // Outcome names from note-editor-sync-save.json and note-editor-create-replay.json; names are unique across both.
+        private val noteEditorOutcomes: Map<String, JSONObject> by lazy {
+            listOf("note-editor-sync-save.json", "note-editor-create-replay.json")
+                .flatMap { file ->
+                    Auth0Scenarios.load(file).getJSONArray("apiMocks").let { mocks ->
+                        (0 until mocks.length()).map { mocks.getJSONObject(it) }
+                    }
+                }
+                .associateBy { it.getString("name") }
+        }
+
+        // Enough copies for the classification case, which opens sixteen notes in one run.
+        private const val NOTE_EDITOR_REPEATS = 40
+
+        // note-editor-document: note_001 holds a version-1 document of two paragraphs (AC-041).
+        // note-editor-classification: one Home note per stored content class in note-editor-content-classification.json.
+        private fun noteEditorHome(name: String, titles: JSONArray): JSONArray {
+            if (name == "note-editor-document") {
+                val plain = Auth0Scenarios.load("note-editor-content-classification.json").getJSONArray("cases")
+                    .let { cases -> (0 until cases.length()).map { cases.getJSONObject(it) } }
+                    .first { it.getString("name") == "plain document" }.getString("content")
+                (0 until titles.length()).map { titles.getJSONObject(it) }
+                    .filter { it.getString("id") == "note_001" }
+                    .forEach { it.put("content", plain) }
+                return titles
+            }
+            if (name != "note-editor-classification") return titles
+            val template = titles.getJSONObject(0)
+            val cases = Auth0Scenarios.load("note-editor-content-classification.json").getJSONArray("cases")
+            val out = JSONArray()
+            for (index in 0 until cases.length()) {
+                val case = cases.getJSONObject(index)
+                out.put(
+                    JSONObject(template.toString())
+                        .put("id", "cls-$index")
+                        .put("name", case.getString("name"))
+                        .put("content", case.getString("content"))
+                        .put("accessRole", "full_access")
+                        .put("sortKey", "a%02d".format(index))
+                )
+            }
+            return out
+        }
+
+        // note-editor cases read the Home titles (and Folders when named) and serve the same note list to every
+        // note-detail read. The detail variant decides what a later read sees: original, server latest, or a failure.
+        private fun noteEditorCase(name: String): JSONObject {
+            val titles = Auth0Scenarios.load(NOTES_SCENARIO_FILE).case("titlesLoaded").getJSONArray("notes")
+                .getJSONObject(0)
+            val authorization = titles.getString("authorization")
+            val home = noteEditorHome(name, JSONArray(titles.getJSONArray("body").toString()))
+            // The note-editor rows edit these notes, so each one is full access unless its case says otherwise.
+            (0 until home.length()).map { home.getJSONObject(it) }.forEach { item ->
+                if (!item.has("accessRole")) item.put("accessRole", "full_access")
+            }
+            fun step(body: JSONArray, query: String?, status: Int = 200) =
+                JSONObject().put("authorization", authorization)
+                    .put("status", status).put("body", body).apply { query?.let { put("query", it) } }
+            fun errorStep(query: String?) = JSONObject().put("authorization", authorization).put("status", 500)
+                .put("body", """{"error":"server_error"}""").put("query", query)
+            val notes = JSONArray()
+            repeat(NOTE_EDITOR_REPEATS) { notes.put(step(home, null)) }
+            val original = JSONArray(home.toString())
+            val latestItem = JSONObject(
+                Auth0Scenarios.load("note-editor-sync-save.json").getJSONArray("apiMocks").let { mocks ->
+                    (0 until mocks.length()).map {
+                        mocks.getJSONObject(
+                            it
+                        )
+                    }.first { it.getString("name") == "conflict" }
+                }.getJSONObject("response").getJSONObject("item").toString()
+            ).put("id", "note_001")
+            val latest = JSONArray(home.toString())
+            (0 until latest.length()).firstOrNull { latest.getJSONObject(it).getString("id") == "note_001" }?.let {
+                latest.put(it, latestItem)
+            }
+            fun detailSteps(detail: JSONArray) {
+                repeat(NOTE_EDITOR_REPEATS) { notes.put(step(detail, "type=note")) }
+            }
+            when (name) {
+                "note-editor-home", "note-editor-document", "note-editor-classification",
+                "note-editor-action-failing" -> detailSteps(original)
+                "note-editor-conflict-latest" -> {
+                    notes.put(step(original, "type=note"))
+                    repeat(NOTE_EDITOR_REPEATS) { notes.put(step(latest, "type=note")) }
+                }
+                "note-editor-conflict-latest-fails" -> {
+                    notes.put(step(original, "type=note"))
+                    notes.put(errorStep("type=note"))
+                    repeat(NOTE_EDITOR_REPEATS) { notes.put(step(latest, "type=note")) }
+                }
+                else -> throw IllegalStateException("Unknown note-editor Notes scenario $name")
+            }
+            return JSONObject().put("notes", notes).put("renewal", JSONObject.NULL)
         }
 
         private fun editorFolderCase(): JSONObject {
@@ -445,18 +736,23 @@ object NotesFixtureRegistry {
 // The case comes from the test's @NotesScenario annotation, which is read before the rule chain runs.
 class NotesFixtureRule : ExternalResource() {
     private var caseName: String? = null
+    private var outcomes: List<String> = emptyList()
+    private var holdFirstChange = false
     private var fixture: NotesFixture? = null
 
     override fun apply(base: Statement, description: Description): Statement {
-        caseName = description.getAnnotation(NotesScenario::class.java)?.case
+        val annotation = description.getAnnotation(NotesScenario::class.java)
             ?: throw IllegalStateException("${description.methodName} needs @NotesScenario for the Notes fixture")
+        caseName = annotation.case
+        outcomes = annotation.outcomes.toList()
+        holdFirstChange = annotation.holdFirstChange
         return super.apply(base, description)
     }
 
     override fun before() {
         val name = checkNotNull(caseName) { "NotesFixtureRule applied without a scenario" }
         val root = Auth0Scenarios.load(NOTES_SCENARIO_FILE)
-        val started = NotesFixture.start(name, root)
+        val started = NotesFixture.start(name, root, outcomes, holdFirstChange)
         fixture = started
         NotesFixtureRegistry.active = started
     }
@@ -483,7 +779,15 @@ class NotesFixtureRule : ExternalResource() {
         checkNotNull(fixture) { "Notes fixture is not running" }.releaseHeld()
     }
 
+    // Releases the first held save or create answer (NotesScenario.holdFirstChange).
+    fun releaseChange() {
+        checkNotNull(fixture) { "Notes fixture is not running" }.releaseChange()
+    }
+
     fun servedCount(): Int = checkNotNull(fixture) { "Notes fixture is not running" }.servedCount()
+
+    // Waits until the held note answer (NotesScenario.holdFirstChange) has been returned after releaseChange().
+    fun awaitChangeAnswered(): Boolean = checkNotNull(fixture) { "Notes fixture is not running" }.awaitChangeAnswered()
 }
 
 // For classes that mix tests with and without Notes data: only a test annotated with @NotesScenario gets a fixture.

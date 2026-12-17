@@ -12,6 +12,7 @@ import com.example.notesapp.data.notes.remote.NoteItemDto
 import com.example.notesapp.data.notes.remote.NotesConfigurationException
 import com.example.notesapp.data.notes.remote.NotesService
 import com.example.notesapp.data.notes.remote.RenameItemRequestDto
+import com.example.notesapp.data.notes.remote.SaveNoteRequestDto
 import com.example.notesapp.data.notes.remote.UpdateItemContentRequestDto
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.domain.auth.repository.AccessSnapshot
@@ -103,6 +104,9 @@ class DefaultItemActionsRepositoryTest {
 
         override suspend fun moveItem(authorization: String, itemId: String, request: MoveItemRequestDto) =
             next("move $itemId ${request.parentId} v${request.lastSyncedVersion}", authorization)
+
+        override suspend fun saveNote(authorization: String, itemId: String, request: SaveNoteRequestDto) =
+            next("save $itemId", authorization)
 
         override suspend fun archiveItem(authorization: String, itemId: String, request: DeleteItemRequestDto) =
             next("archive $itemId v${request.lastSyncedVersion}", authorization)

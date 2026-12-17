@@ -26,11 +26,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -54,7 +58,7 @@ class FoldersViewModelTest {
         var next: suspend () -> CollectionsResult = { CollectionsResult.Loaded(sample) }
 
         val creates = mutableListOf<List<Any?>>()
-        var createNext: suspend () -> CreateItemResult = { CreateItemResult.Created }
+        var createNext: suspend () -> CreateItemResult = { CreateItemResult.Created("new-id") }
 
         override suspend fun loadCollections(generation: Long): CollectionsResult {
             calls.add(generation)
@@ -66,7 +70,8 @@ class FoldersViewModelTest {
             type: CollectionItemType,
             parentId: String?,
             name: String,
-            sortKey: String
+            sortKey: String,
+            clientId: String
         ): CreateItemResult {
             creates.add(listOf(generation, type, parentId, name, sortKey))
             return createNext()
@@ -289,7 +294,7 @@ class FoldersViewModelTest {
         assertEquals(false, sheet.creating)
         assertEquals(1, repository.calls.size)
 
-        repository.createNext = { CreateItemResult.Created }
+        repository.createNext = { CreateItemResult.Created("new-id") }
         model.create()
         assertEquals(2, repository.creates.size)
         assertEquals(null, model.uiState.value.sheet)
@@ -308,6 +313,42 @@ class FoldersViewModelTest {
         sessions.flow.value = SessionState.SignedOut()
 
         assertEquals(FoldersUiState(), model.uiState.value)
+    }
+
+    // folders-tab#AC-030
+    @Test
+    fun sessionChangeWhileFolderCreateIsHeldDiscardsLateResult() {
+        assertSessionChangeDiscardsLateCreate(CollectionItemType.FOLDER)
+    }
+
+    // folders-tab#AC-030
+    @Test
+    fun sessionChangeWhileNoteCreateIsHeldOpensNothingLate() {
+        assertSessionChangeDiscardsLateCreate(CollectionItemType.NOTE)
+    }
+
+    // Holds a create, changes the session, then releases the response: the sheet and the old tree stay gone and the
+    // late note id is never sent to the editor.
+    private fun assertSessionChangeDiscardsLateCreate(type: CollectionItemType) {
+        val model = treeModel()
+        model.openAdd(null)
+        model.chooseKind(type)
+        model.changeName("Packing")
+        val held = CompletableDeferred<CreateItemResult>()
+        repository.createNext = { held.await() }
+        model.create()
+        assertEquals(true, (model.uiState.value.sheet as FoldersSheetUi.Name).creating)
+
+        repository.next = { CompletableDeferred<CollectionsResult>().await() }
+        sessions.flow.value = SessionState.SignedIn(2, AccountProfile(null, null))
+        assertEquals(FoldersUiState(), model.uiState.value)
+
+        held.complete(CreateItemResult.Created("late-id"))
+
+        assertEquals(FoldersUiState(), model.uiState.value)
+        assertEquals(listOf(1L, 2L), repository.calls)
+        assertEquals(1, repository.creates.size)
+        assertNull(runBlocking { withTimeoutOrNull(200) { model.createdNotes.first() } })
     }
 
     @Test

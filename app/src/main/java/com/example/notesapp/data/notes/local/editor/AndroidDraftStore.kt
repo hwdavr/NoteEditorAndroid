@@ -45,6 +45,11 @@ private const val MAX_CONTAINER_BYTES = 16 * 1024 * 1024
 private const val MAX_RECORDS = 1024
 private const val MAX_ID_LENGTH = 1024
 
+// Marks a container entry as a conflict draft in local history; history is retained and never listed.
+private const val HISTORY = "history"
+
+private class Container(val records: LinkedHashMap<String, EditorDraft>, val history: MutableList<JSONObject>)
+
 /** Account containers are atomically replaced; each record also authenticates its own identity. */
 @Singleton
 class AndroidDraftStore @Inject constructor(
@@ -55,14 +60,14 @@ class AndroidDraftStore @Inject constructor(
     private val mutex = Mutex()
 
     override suspend fun list(identity: DraftAccountIdentity): List<DraftEntry> = operation(identity) { subject, file ->
-        readAll(subject, file).map { (id, draft) -> DraftEntry(id, draft) }
+        read(subject, file).records.map { (id, draft) -> DraftEntry(id, draft) }
     }
 
     override suspend fun load(identity: DraftAccountIdentity, recordId: String): EditorDraft? = operation(
         identity
     ) { subject, file ->
         validateId(recordId)
-        readAll(subject, file)[recordId]
+        read(subject, file).records[recordId]
     }
 
     override suspend fun persist(identity: DraftAccountIdentity, recordId: String, draft: EditorDraft) = operation(
@@ -70,7 +75,8 @@ class AndroidDraftStore @Inject constructor(
     ) { subject, file ->
         validateId(recordId)
         if (draft.generation < 0) invalidInput()
-        val records = readAll(subject, file)
+        val container = read(subject, file)
+        val records = container.records
         val existing = records[recordId]
         if (existing != null && existing.generation >= draft.generation) {
             if (existing == draft) {
@@ -80,7 +86,21 @@ class AndroidDraftStore @Inject constructor(
         }
         if (existing == null && records.size >= MAX_RECORDS) invalidInput()
         records[recordId] = draft
-        writeAll(subject, file, records)
+        write(subject, file, container)
+    }
+
+    override suspend fun archiveKept(identity: DraftAccountIdentity, recordId: String) = operation(
+        identity
+    ) { subject, file ->
+        validateId(recordId)
+        val container = read(subject, file)
+        val draft = container.records[recordId]
+        val kept = draft?.sync?.kept ?: return@operation
+        val plain = JSONObject().put("title", kept.title).put("body", kept.body)
+        container.history.add(seal(subject, recordId, plain).put(HISTORY, true))
+        container.records[recordId] =
+            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null))
+        write(subject, file, container)
     }
 
     override suspend fun delete(identity: DraftAccountIdentity, recordId: String, generation: Long): Boolean =
@@ -88,10 +108,10 @@ class AndroidDraftStore @Inject constructor(
             identity
         ) { subject, file ->
             validateId(recordId)
-            val records = readAll(subject, file)
-            if (records[recordId]?.generation != generation) return@operation false
-            records.remove(recordId)
-            writeAll(subject, file, records)
+            val container = read(subject, file)
+            if (container.records[recordId]?.generation != generation) return@operation false
+            container.records.remove(recordId)
+            write(subject, file, container)
             true
         }
 
@@ -128,18 +148,22 @@ class AndroidDraftStore @Inject constructor(
         if (recordId.isBlank() || recordId.length > MAX_ID_LENGTH) invalidInput()
     }
 
-    private fun readAll(subject: String, file: AtomicFile): LinkedHashMap<String, EditorDraft> {
+    private fun read(subject: String, file: AtomicFile): Container {
         val backup = File(file.baseFile.path + ".bak")
-        if (!file.baseFile.exists() && !backup.exists()) return linkedMapOf()
+        if (!file.baseFile.exists() && !backup.exists()) return Container(linkedMapOf(), mutableListOf())
         if ((if (backup.exists()) backup else file.baseFile).length() > MAX_CONTAINER_BYTES) {
             corrupt()
         }
         val plain = decrypt(subject, "", file.readFully(), MAX_CONTAINER_BYTES)
         val array = JSONArray(String(plain, Charsets.UTF_8))
-        if (array.length() > MAX_RECORDS) corrupt()
+        val history = mutableListOf<JSONObject>()
         val records = linkedMapOf<String, EditorDraft>()
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
+            if (item.optBoolean(HISTORY)) {
+                history.add(item)
+                continue
+            }
             val id = item.getString("id")
             if (id.isBlank() || id.length > MAX_ID_LENGTH || records.containsKey(id)) {
                 corrupt()
@@ -148,19 +172,31 @@ class AndroidDraftStore @Inject constructor(
             val record = JSONObject(String(decrypt(subject, id, bytes, MAX_RECORD_BYTES + 64), Charsets.UTF_8))
             val generation = record.getLong("generation")
             if (generation < 0) corrupt()
-            records[id] = EditorDraft(record.getString("title"), record.getString("body"), generation)
+            records[id] = EditorDraft(
+                record.getString("title"),
+                record.getString("body"),
+                generation,
+                DraftSyncJson.read(record)
+            )
         }
-        return records
+        if (records.size > MAX_RECORDS) corrupt()
+        return Container(records, history)
     }
 
-    private fun writeAll(subject: String, file: AtomicFile, records: Map<String, EditorDraft>) {
+    private fun seal(subject: String, id: String, record: JSONObject): JSONObject {
+        val plain = record.toString().toByteArray(Charsets.UTF_8)
+        if (plain.size > MAX_RECORD_BYTES) invalidInput()
+        val payload = Base64.encodeToString(encrypt(subject, id, plain), Base64.NO_WRAP)
+        return JSONObject().put("id", id).put("payload", payload)
+    }
+
+    private fun write(subject: String, file: AtomicFile, container: Container) {
         val array = JSONArray()
-        records.forEach { (id, draft) ->
-            val plain = JSONObject().put("title", draft.title).put("body", draft.body)
-                .put("generation", draft.generation).toString().toByteArray(Charsets.UTF_8)
-            if (plain.size > MAX_RECORD_BYTES) invalidInput()
-            val payload = Base64.encodeToString(encrypt(subject, id, plain), Base64.NO_WRAP)
-            array.put(JSONObject().put("id", id).put("payload", payload))
+        container.history.forEach { array.put(it) }
+        container.records.forEach { (id, draft) ->
+            val record = JSONObject().put("title", draft.title).put("body", draft.body)
+                .put("generation", draft.generation)
+            array.put(seal(subject, id, DraftSyncJson.write(record, draft.sync)))
         }
         val plain = array.toString().toByteArray(Charsets.UTF_8)
         if (plain.size > MAX_CONTAINER_BYTES - 64) invalidInput()

@@ -27,6 +27,7 @@ import androidx.navigation.navArgument
 import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
+import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
 import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var loadEditorNote: LoadEditorNoteUseCase
 
+    @Inject lateinit var syncNote: NoteSyncUseCase
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Edge-to-edge: the screens paint their background behind the transparent status bar,
@@ -64,7 +67,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
-        setContent { MaterialTheme { AppHost(editorDrafts, loadEditorNote) } }
+        setContent { MaterialTheme { AppHost(editorDrafts, EditorUseCases(loadEditorNote, syncNote)) } }
     }
 }
 
@@ -74,7 +77,7 @@ private fun SignedInHome(
     sessionKey: Long,
     onSignOut: () -> Unit,
     editorDrafts: EditorDraftUseCase,
-    loadEditorNote: LoadEditorNoteUseCase
+    editorUseCases: EditorUseCases
 ) {
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
@@ -121,6 +124,10 @@ private fun SignedInHome(
             onDismissSheet = folders::dismissSheet,
             onSearchQueryChange = folders::updateSearchQuery
         )
+    }
+    // A note created from Folders opens in the editor.
+    LaunchedEffect(folders, navController) {
+        folders.createdNotes.collect { id -> navController.navigate(NoteEditorRoutes.editor(id, false, false)) }
     }
     NavHost(
         navController = navController,
@@ -172,25 +179,32 @@ private fun SignedInHome(
             val isNew = entry.arguments?.getBoolean(NoteEditorRoutes.NEW_NOTE) == true
             val isLocalDraft = entry.arguments?.getBoolean(NoteEditorRoutes.LOCAL_DRAFT) == true
             val bound = remember(entry, editorDrafts) { editorDrafts.bindToCurrentSession() }
+            // A note saved while this entry was open is read from the service if the process is recreated.
+            val wasSynced = remember(entry) { entry.savedStateHandle.get<Boolean>(NoteEditorRoutes.SYNCED) == true }
+            val fromDevice = (isNew || isLocalDraft) && !wasSynced
             if (bound == null) {
                 LaunchedEffect(entry) { navController.popBackStack() }
                 RestoringScreen()
             } else {
                 val initial = EditorInitialNote(
                     id = noteId,
-                    access = if (isNew || isLocalDraft) EditorAccess.EDITABLE else EditorAccess.READ_ONLY,
+                    access = if (fromDevice) EditorAccess.EDITABLE else EditorAccess.READ_ONLY,
                     isNew = isNew,
-                    source = if (isNew || isLocalDraft) EditorSource.LOCAL else EditorSource.REMOTE
+                    source = if (fromDevice) EditorSource.LOCAL else EditorSource.REMOTE
                 )
-                val factory = remember(initial, bound, loadEditorNote) {
-                    EditorViewModelFactory(initial, bound, loadEditorNote)
+                val factory = remember(initial, bound, editorUseCases) {
+                    EditorViewModelFactory(initial, bound, editorUseCases)
                 }
                 val editor: EditorViewModel = viewModel(
                     viewModelStoreOwner = entry,
                     key = "editor_$noteId",
                     factory = factory
                 )
-                EditorScreen(editor) {
+                val editorState by editor.state.collectAsStateWithLifecycle()
+                LaunchedEffect(editorState.synced) {
+                    if (editorState.synced) entry.savedStateHandle[NoteEditorRoutes.SYNCED] = true
+                }
+                EditorScreen(editor, hiltViewModel()) {
                     navController.popBackStack()
                     home.refreshDrafts()
                 }
@@ -201,7 +215,7 @@ private fun SignedInHome(
 
 // Signed-in screens exist only while a session does, so back from Home can never reveal onboarding.
 @Composable
-private fun AppHost(editorDrafts: EditorDraftUseCase, loadEditorNote: LoadEditorNoteUseCase) {
+private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseCases) {
     AuthRoot { state, onSignIn, onSignOut ->
         when (state.screen) {
             AppScreen.RESTORING -> RestoringScreen()
@@ -211,11 +225,13 @@ private fun AppHost(editorDrafts: EditorDraftUseCase, loadEditorNote: LoadEditor
                 state.sessionKey,
                 onSignOut,
                 editorDrafts,
-                loadEditorNote
+                editorUseCases
             )
         }
     }
 }
+
+private class EditorUseCases(val load: LoadEditorNoteUseCase, val sync: NoteSyncUseCase)
 
 private object NoteEditorRoutes {
     const val TABS = "note_tabs"
@@ -223,6 +239,7 @@ private object NoteEditorRoutes {
     const val NOTE_ID = "noteId"
     const val NEW_NOTE = "newNote"
     const val LOCAL_DRAFT = "localDraft"
+    const val SYNCED = "synced"
 
     fun editor(noteId: String, isNew: Boolean, isLocalDraft: Boolean): String =
         "note_editor/${Uri.encode(noteId)}?newNote=$isNew&localDraft=$isLocalDraft"
@@ -231,8 +248,8 @@ private object NoteEditorRoutes {
 private class EditorViewModelFactory(
     private val initial: EditorInitialNote,
     private val drafts: BoundEditorDraftUseCase,
-    private val loadNote: LoadEditorNoteUseCase
+    private val useCases: EditorUseCases
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        modelClass.cast(EditorViewModel(initial, drafts, loadNote))
+        modelClass.cast(EditorViewModel(initial, drafts, useCases.load, useCases.sync))
 }

@@ -13,6 +13,7 @@ import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
+import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.squareup.moshi.JsonDataException
@@ -31,7 +32,8 @@ private const val MAX_NOTE_ID_LENGTH = 1024
 class DefaultEditorNoteRepository @Inject constructor(
     private val service: Provider<NotesService>,
     private val session: ProtectedRequestSession,
-    private val account: VerifiedDraftAccount
+    private val account: VerifiedDraftAccount,
+    private val codec: NoteContentCodec
 ) : EditorNoteRepository {
     override suspend fun load(noteId: String, sessionGeneration: Long): EditorNote {
         if (noteId.isBlank() || noteId.length > MAX_NOTE_ID_LENGTH) {
@@ -87,13 +89,22 @@ class DefaultEditorNoteRepository @Inject constructor(
         val matches = items.filter { it.id == noteId && it.deletedAt == null && it.type == "note" }
         if (matches.size != 1) throw EditorNoteLoadException(EditorNoteLoadFailure.NOT_FOUND)
         val item = matches.single()
-        // The service only exposes content as an untyped string. Permission alone cannot prove a lossless format.
-        val access = if (item.accessRole == FULL_ACCESS_ROLE) {
-            EditorContentAccess.UNSUPPORTED
-        } else {
-            EditorContentAccess.READ_ONLY
+        val paragraphs = codec.read(item.content)
+        val access = when {
+            item.accessRole != FULL_ACCESS_ROLE -> EditorContentAccess.READ_ONLY
+            paragraphs == null || item.version == null -> EditorContentAccess.UNSUPPORTED
+            else -> EditorContentAccess.EDITABLE
         }
-        return EditorNote(id = noteId, title = item.name, rawContent = item.content, access = access)
+        return EditorNote(
+            id = noteId,
+            title = item.name,
+            rawContent = item.content,
+            access = access,
+            version = item.version,
+            isFavorite = item.isFavorite == true,
+            parentId = item.parentId,
+            paragraphs = paragraphs.orEmpty()
+        )
     }
 
     private suspend fun request(access: AccessSnapshot): Outcome = try {

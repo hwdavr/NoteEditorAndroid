@@ -16,8 +16,11 @@ import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -98,15 +101,27 @@ data class ItemActionsUiState(
 @HiltViewModel
 class ItemActionsViewModel @Inject constructor(
     sessions: SessionRepository,
-    private val items: ItemActionsRepository,
+    private val repository: ItemActionsRepository,
     private val collections: CollectionsRepository,
     private val bus: ItemChangeBus
 ) : ViewModel() {
+    // Reports each merged change before the state that closes its sheet or screen.
+    private val items = object : ItemActionsRepository {
+        override suspend fun change(generation: Long, itemId: String, version: Long, change: ItemChange) =
+            repository.change(generation, itemId, version, change).also {
+                if (it == ItemChangeResult.Applied) mutableApplied.tryEmit(change)
+            }
+    }
+
     private val mutableState = MutableStateFlow(ItemActionsUiState())
     val uiState: StateFlow<ItemActionsUiState> = mutableState.asStateFlow()
 
     private var generation: Long? = null
     private var job: Job? = null
+
+    // Every merged change this owner made, so an open editor can tell success apart from dismissal.
+    private val mutableApplied = MutableSharedFlow<ItemChange>(extraBufferCapacity = 1)
+    val applied: SharedFlow<ItemChange> = mutableApplied.asSharedFlow()
 
     init {
         viewModelScope.launch {
