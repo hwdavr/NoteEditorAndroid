@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -335,7 +336,7 @@ class NoteEditorJourneyTest {
         )
         compose.onNodeWithTag("editor_title").assertIsDisplayed()
         compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
-        Espresso.closeSoftKeyboard()
+        hideKeyboard()
         compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
     }
 
@@ -439,6 +440,17 @@ class NoteEditorJourneyTest {
             assertEquals(emptyList<String>(), notes.createBodies())
         } finally {
             EditorDraftFailureRegistry.failNextWrites(0)
+        }
+    }
+
+    // Hides the keyboard through the window's own insets controller. Espresso.closeSoftKeyboard needs the window to
+    // hold input focus, and the combined run showed it lacking that focus while the keyboard was shown (a
+    // RootViewWithoutFocusException that crashed the process). The title test asserts keyboard geometry only, so it
+    // dismisses the keyboard without depending on window focus.
+    private fun hideKeyboard() {
+        compose.runOnUiThread {
+            val window = compose.activity.window
+            WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
         }
     }
 

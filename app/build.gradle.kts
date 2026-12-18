@@ -137,6 +137,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { test ->
+                // The common harness repository holds this app as a subdirectory unless the variable says otherwise.
+                if (System.getenv("HARNESS_COMMON_ROOT") == null) {
+                    test.environment("HARNESS_COMMON_ROOT", rootDir.parentFile.absolutePath)
+                }
+            }
         }
     }
 }

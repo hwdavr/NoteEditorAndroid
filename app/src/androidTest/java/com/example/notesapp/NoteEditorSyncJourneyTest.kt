@@ -44,7 +44,6 @@ import org.junit.Rule
 import org.junit.Test
 
 private const val WAIT_MILLIS = 10_000L
-private const val SETTLE_MILLIS = 1_000L
 private const val HOME_ADD = "home_floating_add"
 private const val HOME_NOTE = "notes_title_card"
 private const val EDITOR_TITLE = "editor_title"
@@ -150,12 +149,16 @@ class NoteEditorSyncJourneyTest {
         openNote(GROCERIES)
         compose.onNodeWithTag(EDITOR_TITLE).performTextReplacement("Groceries list")
         appendBody(" today")
-        awaitSaved(1)
+        // The title edit autosaves 800 ms after it, so a slow body edit can be sent as a second save: wait for the
+        // save that carries both edits instead of assuming the first save does.
+        compose.waitUntil(WAIT_MILLIS) {
+            val last = notes.changes().lastOrNull()?.second
+            last != null && JSONObject(last).getString("content").contains("$GROCERIES_BODY today")
+        }
         compose.waitForIdle()
 
         val patch = JSONObject(notes.changes().last().second)
         assertEquals("Groceries list", patch.getString("name"))
-        assertTrue(patch.getString("content").contains("$GROCERIES_BODY today"))
 
         compose.onNodeWithTag(EDITOR_BACK).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
@@ -335,8 +338,9 @@ class NoteEditorSyncJourneyTest {
         compose.onNodeWithTag("editor_conflict_dialog").assertIsDisplayed()
         compose.onNodeWithTag("editor_view_latest").assertIsDisplayed()
         compose.onNodeWithTag("editor_view_draft").assertIsDisplayed()
-        // Waits for any overwrite the app might send after the 409; none may arrive.
-        Thread.sleep(SETTLE_MILLIS)
+        // The sync loop ends with the 409 and a new request needs a new trigger, so an overwrite would already be
+        // recorded once the dialog shows.
+        compose.waitForIdle()
         assertEquals("No overwrite request after the 409", 1, notes.changes().size)
         assertEquals(0, notes.createBodies().size)
     }
@@ -484,9 +488,11 @@ class NoteEditorSyncJourneyTest {
         compose.waitUntil(WAIT_MILLIS) { notes.changes().isNotEmpty() }
         MORE_MUTATION_TAGS.drop(1).forEach { compose.onNodeWithTag(it).assertIsNotEnabled() }
 
+        val bodyBefore = bodyText()
         appendBody(" typed during action")
         compose.waitForIdle()
         assertEquals("Only the held action is sent while it runs", 1, notes.changes().size)
+        assertEquals("An edit made while the action runs changed the text", bodyBefore, bodyText())
 
         notes.releaseChange()
         // A merged action closes the More sheet and reloads the note; the sheet reopens with its actions enabled again.
@@ -502,6 +508,7 @@ class NoteEditorSyncJourneyTest {
             runCatching { MORE_MUTATION_TAGS.forEach { compose.onNodeWithTag(it).assertIsEnabled() } }.isSuccess
         }
         assertEquals("The blocked edit never reaches a save", 1, notes.changes().size)
+        assertEquals("The editor text changed across the action", bodyBefore, bodyText())
         assertEquals(0, notes.createBodies().size)
     }
 
@@ -593,10 +600,11 @@ class NoteEditorSyncJourneyTest {
     }
 
     // Appends to the editor body at its end: reads the current text and replaces it, so the cursor position does not matter.
+    private fun bodyText(): String =
+        compose.onNodeWithTag(EDITOR_BODY).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
     private fun appendBody(suffix: String) {
-        val node = compose.onNodeWithTag(EDITOR_BODY)
-        val current = node.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
-        node.performTextReplacement(current + suffix)
+        compose.onNodeWithTag(EDITOR_BODY).performTextReplacement(bodyText() + suffix)
     }
 
     private fun openFolders() {
