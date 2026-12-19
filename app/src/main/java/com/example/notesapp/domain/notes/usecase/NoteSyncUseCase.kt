@@ -10,6 +10,8 @@ import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.reconcileParagraphs
+import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
@@ -25,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+private const val KEPT_SEPARATOR = "\n\n"
 
 sealed interface SyncOutcome {
     // Nothing is waiting to be sent. sync is what the next edit is based on, when it is known.
@@ -54,22 +58,27 @@ class NoteSyncUseCase @Inject constructor(
     private val acknowledged = ConcurrentHashMap<String, DraftSync>()
 
     // Persists the edited text. seed describes the loaded note and applies only while no record says otherwise.
-    suspend fun write(drafts: BoundEditorDraftUseCase, noteId: String, title: String, body: String, seed: DraftSync) =
-        locked(drafts, noteId) {
-            val current = drafts.load(noteId)
-            val known = acknowledged[key(drafts, noteId)]?.takeIf { (it.baseVersion ?: 0) >= (seed.baseVersion ?: 0) }
-            val sync = current?.sync ?: known ?: seed
-            val blankNewNote = sync.baseVersion == null && sync.pending == null && title.isBlank() && body.isBlank()
-            if (blankNewNote) {
-                if (current != null && !drafts.discard(noteId, current.generation)) {
-                    throw DraftStoreException(DraftFailure.INVALID_INPUT)
-                }
-                false
-            } else {
-                drafts.persist(noteId, next(current, title, body, sync.copy(dirty = true)))
-                true
+    suspend fun write(
+        drafts: BoundEditorDraftUseCase,
+        noteId: String,
+        title: String,
+        body: StyledText,
+        seed: DraftSync
+    ) = locked(drafts, noteId) {
+        val current = drafts.load(noteId)
+        val known = acknowledged[key(drafts, noteId)]?.takeIf { (it.baseVersion ?: 0) >= (seed.baseVersion ?: 0) }
+        val sync = current?.sync ?: known ?: seed
+        val blankNewNote = sync.baseVersion == null && sync.pending == null && title.isBlank() && body.text.isBlank()
+        if (blankNewNote) {
+            if (current != null && !drafts.discard(noteId, current.generation)) {
+                throw DraftStoreException(DraftFailure.INVALID_INPUT)
             }
+            false
+        } else {
+            drafts.persist(noteId, next(current, title, body, sync.copy(dirty = true)))
+            true
         }
+    }
 
     fun sync(drafts: BoundEditorDraftUseCase, noteId: String): Deferred<SyncOutcome> = scope.async {
         sendLocks.getOrPut(key(drafts, noteId)) { Mutex() }.withLock {
@@ -94,7 +103,7 @@ class NoteSyncUseCase @Inject constructor(
         drafts: BoundEditorDraftUseCase,
         noteId: String,
         title: String,
-        body: String,
+        body: StyledText,
         latest: RemoteNote
     ) = locked(drafts, noteId) {
         val current = drafts.load(noteId)
@@ -102,7 +111,7 @@ class NoteSyncUseCase @Inject constructor(
         val kept = if (current == null || (earlier != null && !current.sync.conflict)) {
             earlier
         } else {
-            KeptDraft(current.title, listOfNotNull(earlier?.body, current.body).joinToString("\n\n"))
+            keptTogether(earlier, current)
         }
         val sync = DraftSync(latest.version, codec.read(latest.content).orEmpty(), kept = kept)
         drafts.persist(noteId, next(current, title, body, sync))
@@ -136,16 +145,19 @@ class NoteSyncUseCase @Inject constructor(
         }
         val request = locked(drafts, noteId) {
             val current = drafts.load(noteId) ?: return@locked null
-            val paragraphs = reconcileParagraphs(current.sync.paragraphs, current.body) { UUID.randomUUID().toString() }
+            val paragraphs = reconcileParagraphs(current.sync.paragraphs, current.styledBody) {
+                UUID.randomUUID().toString()
+            }
             val pending = PendingSave(
                 title = current.title,
                 body = current.body,
                 content = codec.write(paragraphs),
                 paragraphs = paragraphs,
                 expectedVersion = current.sync.baseVersion,
-                sortKey = sortKey
+                sortKey = sortKey,
+                bodyMarks = current.bodyMarks
             )
-            drafts.persist(noteId, next(current, current.title, current.body, current.sync.copy(pending = pending)))
+            drafts.persist(noteId, resync(current, current.sync.copy(pending = pending)))
             pending
         }
         return request?.let { send(drafts, noteId, it) }
@@ -198,11 +210,14 @@ class NoteSyncUseCase @Inject constructor(
             val current = drafts.load(noteId)
             val saved = DraftSync(note.version, request.paragraphs, dirty = false)
             acknowledged[key(drafts, noteId)] = saved
-            val newer = current != null && (current.title != request.title || current.body != request.body)
+            val newer = current != null && (
+                current.title != request.title || current.body != request.body ||
+                    current.bodyMarks != request.bodyMarks
+                )
             when {
                 current == null -> Unit
                 !newer -> drafts.delete(noteId, current.generation)
-                else -> drafts.persist(noteId, next(current, current.title, current.body, saved.copy(dirty = newer)))
+                else -> drafts.persist(noteId, resync(current, saved.copy(dirty = newer)))
             }
             if (newer) null else SyncOutcome.Saved(saved)
         }
@@ -217,11 +232,23 @@ class NoteSyncUseCase @Inject constructor(
 
     private suspend fun update(drafts: BoundEditorDraftUseCase, noteId: String, change: (DraftSync) -> DraftSync) =
         locked(drafts, noteId) {
-            drafts.load(noteId)?.let { drafts.persist(noteId, next(it, it.title, it.body, change(it.sync))) }
+            drafts.load(noteId)?.let { drafts.persist(noteId, resync(it, change(it.sync))) }
         }
 
-    private fun next(current: EditorDraft?, title: String, body: String, sync: DraftSync) =
-        EditorDraft(title, body, (current?.generation ?: 0) + 1, sync)
+    private fun next(current: EditorDraft?, title: String, body: StyledText, sync: DraftSync) =
+        EditorDraft(title, body.text, (current?.generation ?: 0) + 1, sync, body.spans)
+
+    // The same text and formatting under newer synchronization state.
+    private fun resync(current: EditorDraft, sync: DraftSync) =
+        EditorDraft(current.title, current.body, current.generation + 1, sync, current.bodyMarks)
+
+    // The earlier kept text and the conflicting draft, one after the other, each with its own formatting.
+    private fun keptTogether(earlier: KeptDraft?, current: EditorDraft): KeptDraft {
+        if (earlier == null) return KeptDraft(current.title, current.body, current.bodyMarks)
+        val shift = earlier.body.length + KEPT_SEPARATOR.length
+        val marks = earlier.bodyMarks + current.bodyMarks.map { MarkSpan(it.start + shift, it.end + shift, it.marks) }
+        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks)
+    }
 
     private suspend fun <T> locked(drafts: BoundEditorDraftUseCase, noteId: String, block: suspend () -> T): T =
         storeLocks.getOrPut(key(drafts, noteId)) { Mutex() }.withLock { block() }

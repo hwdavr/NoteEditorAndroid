@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.ui.editor.screen.EditorCallbacks
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
@@ -28,7 +29,9 @@ class NoteEditorMotionAllowedTest {
         val message = "Run with animator_duration_scale 1; ValueAnimator reports animators disabled"
         assertTrue(message, ValueAnimator.areAnimatorsEnabled())
         compose.mainClock.autoAdvance = false
-        compose.setContent { EditorScreenContent(EditorUiState(title = "", body = "", loading = true), callbacks) }
+        compose.setContent {
+            EditorScreenContent(EditorUiState(title = "", body = StyledText.plain(""), loading = true), callbacks)
+        }
         val first = pixelsOf("editor_loading_skeleton")
         compose.mainClock.advanceTimeBy(700)
         compose.waitForIdle()
@@ -38,7 +41,7 @@ class NoteEditorMotionAllowedTest {
 
     private val callbacks = EditorCallbacks(
         title = {},
-        body = {},
+        body = { _, _ -> },
         back = {},
         more = {},
         dismissMore = {},

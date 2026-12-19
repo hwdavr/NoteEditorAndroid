@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -42,6 +43,9 @@ private const val SAVED_STATUS = "Pending sync"
 private const val EDITOR_BACK = "editor_back"
 private const val HOME_NOTE = "notes_title_card"
 private const val EDITOR_SKELETON = "editor_loading_skeleton"
+
+// 6 dp of rail inset below the toolbar plus a pixel of rounding, on a 2.6x emulator density.
+private const val TOOLBAR_GAP_PX = 6f * 3f + 2f
 
 @HiltAndroidTest
 @OptIn(ExperimentalTestApi::class)
@@ -113,7 +117,7 @@ class NoteEditorJourneyTest {
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
-    fun deferredToolbarActionsStayDisabled() {
+    fun onlyFormatIsEnabledAndTheOtherEightToolsStayDisabled() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
@@ -121,7 +125,6 @@ class NoteEditorJourneyTest {
 
         listOf(
             "editor_tool_add",
-            "editor_tool_format",
             "editor_tool_checklist",
             "editor_tool_link",
             "editor_tool_mention",
@@ -130,6 +133,7 @@ class NoteEditorJourneyTest {
             "editor_tool_undo",
             "editor_tool_redo"
         ).forEach { tag -> compose.onNodeWithTag(tag).assertIsNotEnabled() }
+        compose.onNodeWithTag("editor_tool_format").assertIsEnabled()
     }
 
     // note-editor#AC-031 note-editor#AC-033 note-editor#AC-036
@@ -315,7 +319,7 @@ class NoteEditorJourneyTest {
         compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
         val originalContent = """{"version":1,"blocks":[
                         {"id":"block-one","type":"paragraph","children":[
-                            {"text":"Original rich text","marks":["bold"]}
+                            {"text":"Original rich text","marks":["highlight"]}
                         ],"checked":false}
                     ]}"""
         compose.onNodeWithTag(EDITOR_BODY).assertTextContains(originalContent)
@@ -324,25 +328,26 @@ class NoteEditorJourneyTest {
         assertTrue(notes.changes().isEmpty())
     }
 
-    // note-editor#AC-030 keyboard-open:editor_body
+    // note-editor#AC-030 keyboard-open:editor_body state:UI-21
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
-    fun editorKeyboardHidesToolbarAndRestoresItAfterDismissal() {
+    fun editorKeyboardKeepsTheToolbarDirectlyAboveItWhileTheBodyIsFocusedAndDismissesItForTheTitle() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.onNodeWithTag(EDITOR_BODY).performClick()
         compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitUntil(WAIT_MILLIS) { gapAboveKeyboard("editor_tool_add") in 0f..TOOLBAR_GAP_PX }
 
-        compose.waitUntil(WAIT_MILLIS) { controlBottom("editor_tool_add") > keyboardTop() }
-        assertTrue(
-            "Editor toolbar must be behind the visible keyboard",
-            controlBottom("editor_tool_add") > keyboardTop()
-        )
+        compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
+        assertTrue("Toolbar directly above the keyboard", gapAboveKeyboard("editor_tool_add") in 0f..TOOLBAR_GAP_PX)
+        compose.onNodeWithTag("editor_title").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithTag("editor_tool_add").fetchSemanticsNodes().isEmpty() }
         Espresso.closeSoftKeyboard()
         compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_tool_add"), WAIT_MILLIS)
         compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
     }
 
@@ -387,7 +392,7 @@ class NoteEditorJourneyTest {
         val closedToolbarBottom = controlBottom("editor_tool_add")
         compose.onNodeWithTag(EDITOR_BODY).performClick()
         compose.waitUntil(WAIT_MILLIS) { imeVisible() }
-        compose.waitUntil(WAIT_MILLIS) { controlBottom("editor_tool_add") > keyboardTop() }
+        compose.waitUntil(WAIT_MILLIS) { gapAboveKeyboard("editor_tool_add") in 0f..TOOLBAR_GAP_PX }
 
         Espresso.closeSoftKeyboard()
         compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
@@ -510,6 +515,9 @@ class NoteEditorJourneyTest {
         }
         return top
     }
+
+    // The distance from a control's bottom edge up to the keyboard top: the 6 dp inset below the rail and no more.
+    private fun gapAboveKeyboard(tag: String): Float = keyboardTop() - controlBottom(tag)
 
     private fun controlBottom(tag: String): Float {
         return compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom

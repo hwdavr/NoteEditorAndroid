@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -40,20 +42,29 @@ import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorStatus
@@ -66,13 +77,19 @@ import com.example.notesapp.ui.theme.AppColors
 @Composable
 internal fun EditorScreenContent(state: EditorUiState, callbacks: EditorCallbacks, busy: BusyAction? = null) {
     val display = state.display
-    Column(Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().testTag("editor_screen")) {
+    // The toolbar follows the body's focus while the keyboard is open: the body keeps it, the title dismisses it.
+    var bodyFocused by remember { mutableStateOf(false) }
+    // The insets keep the whole screen, and so the toolbar at its bottom, directly above the keyboard.
+    Column(
+        Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().navigationBarsPadding()
+            .imePadding().testTag("editor_screen")
+    ) {
         EditorTopBar(state, display.status, callbacks)
         if (display.showBanner) DraftBanner({ callbacks.recover(EditorRecovery.RETRY_SAVE) })
         // The skeleton sits on the screen background; the note page on the surface.
         val pageColor = if (state.loading) AppColors.Background else AppColors.Surface
         Column(Modifier.weight(1f).fillMaxWidth().background(pageColor)) {
-            EditorBody(state, callbacks)
+            EditorBody(state, callbacks, bodyFocused) { bodyFocused = it }
         }
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
@@ -116,7 +133,12 @@ private fun EditorTopBar(state: EditorUiState, status: EditorStatus, callbacks: 
 }
 
 @Composable
-private fun ColumnScope.EditorBody(state: EditorUiState, callbacks: EditorCallbacks) {
+private fun ColumnScope.EditorBody(
+    state: EditorUiState,
+    callbacks: EditorCallbacks,
+    bodyFocused: Boolean,
+    onBodyFocus: (Boolean) -> Unit
+) {
     when {
         state.sessionEnded -> Text(
             stringResource(R.string.editor_session_ended),
@@ -131,8 +153,10 @@ private fun ColumnScope.EditorBody(state: EditorUiState, callbacks: EditorCallba
             Modifier.weight(1f)
         )
         else -> {
-            NotePage(state, callbacks, Modifier.weight(1f))
-            if (!isKeyboardShown() && state.conflict?.view != ConflictView.ERROR) EditorToolbar()
+            NotePage(state, callbacks, onBodyFocus, Modifier.weight(1f))
+            if (state.conflict?.view != ConflictView.ERROR && (!isKeyboardShown() || bodyFocused)) {
+                EditorToolbar(state, callbacks)
+            }
         }
     }
 }
@@ -160,7 +184,12 @@ private fun LoadErrorContent(retry: () -> Unit, modifier: Modifier) {
 
 // The title box is 48 dp with its 29 dp line centred, so the 3 dp gaps draw the approved 12 dp between texts.
 @Composable
-private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier: Modifier) {
+private fun NotePage(
+    state: EditorUiState,
+    callbacks: EditorCallbacks,
+    onBodyFocus: (Boolean) -> Unit,
+    modifier: Modifier
+) {
     val latest = state.conflict?.view == ConflictView.LATEST
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -172,25 +201,9 @@ private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier:
         }
         val editable = state.access == EditorAccess.EDITABLE && !state.actionRunning &&
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
-        EditorField(
-            state.title,
-            callbacks.title,
-            R.string.editor_title_placeholder,
-            "editor_title",
-            editable,
-            TextStyle(color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold),
-            true
-        )
+        TitleField(state.title, callbacks.title, editable)
         Spacer(Modifier.height(3.dp))
-        EditorField(
-            state.body,
-            callbacks.body,
-            R.string.editor_start_writing,
-            "editor_body",
-            editable,
-            TextStyle(color = AppColors.Text, fontSize = 14.sp),
-            false
-        )
+        BodyField(state, callbacks.body, editable, onBodyFocus)
         if (latest) {
             Spacer(Modifier.height(12.dp))
             ViewDraftButton { callbacks.recover(EditorRecovery.VIEW_DRAFT) }
@@ -199,23 +212,66 @@ private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier:
 }
 
 @Composable
-private fun EditorField(
-    value: String,
-    onChange: (String) -> Unit,
-    hint: Int,
-    tag: String,
-    editable: Boolean,
-    style: TextStyle,
-    singleLine: Boolean
-) {
+private fun TitleField(value: String, onChange: (String) -> Unit, editable: Boolean) {
+    val style = TextStyle(color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     BasicTextField(
-        value = value, onValueChange = onChange, readOnly = !editable, singleLine = singleLine,
+        value = value, onValueChange = onChange, readOnly = !editable, singleLine = true,
         textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
-        keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Next else ImeAction.Default),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_title"),
         decorationBox = { inner ->
-            Box(Modifier.heightIn(min = 48.dp), if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-                if (value.isEmpty()) Text(stringResource(hint), style = style.copy(color = AppColors.Secondary))
+            Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(
+                        stringResource(R.string.editor_title_placeholder),
+                        style = style.copy(color = AppColors.Secondary)
+                    )
+                }
+                inner()
+            }
+        }
+    )
+}
+
+// The body is edited through the platform's own text input. The field holds the text, the selection and the input
+// method's composing range; the model owns the marks, which a visual transformation draws over the same text without
+// moving a character. A change from the user is reported with its text and selection, and the field is reset only when
+// the model replaces the text itself (replaceToken). Pasted text arrives as plain text: only its characters are kept.
+@Composable
+private fun BodyField(
+    state: EditorUiState,
+    onEdit: (String, TextSelection) -> Unit,
+    editable: Boolean,
+    onFocus: (Boolean) -> Unit
+) {
+    val style = TextStyle(color = AppColors.Text, fontSize = 14.sp)
+    var field by remember(state.replaceToken) {
+        mutableStateOf(TextFieldValue(state.body.text, TextRange(state.selection.start, state.selection.end)))
+    }
+    val marks = remember(state.body) { StyledTextTransformation(state.body) }
+    BasicTextField(
+        value = field,
+        onValueChange = { next ->
+            val previous = field
+            field = if (next.annotatedString.spanStyles.isEmpty()) next else next.copy(AnnotatedString(next.text))
+            // A change of only the composing range is neither a text change nor a selection change.
+            if (next.text != previous.text || next.selection != previous.selection) {
+                onEdit(next.text, TextSelection(next.selection.start, next.selection.end))
+            }
+        },
+        readOnly = !editable, singleLine = false, textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
+        visualTransformation = marks,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
+            .onFocusChanged { onFocus(it.isFocused) },
+        decorationBox = { inner ->
+            Box(Modifier.heightIn(min = 48.dp), Alignment.TopStart) {
+                if (field.text.isEmpty()) {
+                    Text(
+                        stringResource(R.string.editor_start_writing),
+                        style = style.copy(color = AppColors.Secondary)
+                    )
+                }
                 inner()
             }
         }

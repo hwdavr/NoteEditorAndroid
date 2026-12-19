@@ -15,12 +15,14 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
+import com.example.notesapp.typed
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -78,13 +80,13 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.Unknown }
         val model = open()
 
-        model.bodyChanged("Edited")
+        model.typed("Edited")
 
         assertTrue(model.state.value.saveError)
         assertFalse(model.state.value.synced)
         assertNull(model.state.value.actionTarget)
 
-        model.bodyChanged("Edited more")
+        model.typed("Edited more")
         assertEquals(1, remote.saves.size)
 
         remote.onSave = { remote.saved(it, checkNotNull(it.expectedVersion) + 1) }
@@ -123,30 +125,30 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.Conflict }
         val model = open()
 
-        model.bodyChanged("Mine")
+        model.typed("Mine")
 
-        assertEquals(ConflictUi(ConflictView.PROMPT, "Plan", "Mine"), model.state.value.conflict)
+        assertEquals(ConflictUi(ConflictView.PROMPT, "Plan", StyledText.plain("Mine")), model.state.value.conflict)
         assertNull(model.state.value.actionTarget)
 
         model.viewDraft()
         assertEquals(ConflictView.DRAFT, model.state.value.conflict?.view)
-        model.bodyChanged("Ignored while viewing the draft")
-        assertEquals("Mine", model.state.value.body)
+        model.typed("Ignored while viewing the draft")
+        assertEquals("Mine", model.state.value.body.text)
 
         model.viewLatest()
         assertEquals(ConflictView.ERROR, model.state.value.conflict?.view)
-        assertEquals("Mine", model.state.value.conflict?.draftBody)
+        assertEquals("Mine", model.state.value.conflict?.draftBody?.text)
 
         remote.onRead = { RemoteRead.Found(latest) }
         model.viewLatest()
         assertEquals(ConflictView.LATEST, model.state.value.conflict?.view)
-        assertEquals("Their body", model.state.value.body)
+        assertEquals("Their body", model.state.value.body.text)
         assertEquals("Theirs", model.state.value.title)
         assertEquals(EditorAccess.EDITABLE, model.state.value.access)
         assertEquals(1, remote.saves.size)
 
         remote.onSave = { remote.saved(it, 6) }
-        model.bodyChanged("Their body and mine")
+        model.typed("Their body and mine")
 
         assertNull(model.state.value.conflict)
         assertEquals("Mine", store.history.single().body)
@@ -159,17 +161,17 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.Conflict }
         remote.onRead = { RemoteRead.Found(latest) }
         val model = open()
-        model.bodyChanged("Mine")
+        model.typed("Mine")
         model.viewLatest()
         remote.onSave = { RemoteWrite.Unknown }
-        model.bodyChanged("Combined")
+        model.typed("Combined")
 
         model.viewDraft()
-        assertEquals("Mine", model.state.value.conflict?.draftBody)
+        assertEquals("Mine", model.state.value.conflict?.draftBody?.text)
         model.viewLatest()
 
         assertEquals(ConflictView.LATEST, model.state.value.conflict?.view)
-        assertEquals("Combined", model.state.value.body)
+        assertEquals("Combined", model.state.value.body.text)
     }
 
     @Test
@@ -178,7 +180,7 @@ class EditorViewModelSyncTest {
 
         val model = open()
 
-        assertEquals(ConflictUi(ConflictView.PROMPT, "Plan", "Mine"), model.state.value.conflict)
+        assertEquals(ConflictUi(ConflictView.PROMPT, "Plan", StyledText.plain("Mine")), model.state.value.conflict)
         assertTrue(remote.saves.isEmpty())
     }
 
@@ -189,7 +191,7 @@ class EditorViewModelSyncTest {
 
         val model = open()
 
-        assertEquals(ConflictUi(ConflictView.LATEST, "Plan", "Mine"), model.state.value.conflict)
+        assertEquals(ConflictUi(ConflictView.LATEST, "Plan", StyledText.plain("Mine")), model.state.value.conflict)
     }
 
     @Test
@@ -197,13 +199,13 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.Conflict }
         remote.onRead = { RemoteRead.Found(RemoteNote("Theirs", "{broken", 5)) }
         val model = open()
-        model.bodyChanged("Mine")
+        model.typed("Mine")
 
         model.viewLatest()
-        model.bodyChanged("Overwrite")
+        model.typed("Overwrite")
 
         assertEquals(EditorAccess.UNSUPPORTED, model.state.value.access)
-        assertEquals("{broken", model.state.value.body)
+        assertEquals("{broken", model.state.value.body.text)
         assertEquals("Mine", store.records.getValue(ID).body)
     }
 
@@ -214,13 +216,13 @@ class EditorViewModelSyncTest {
             RemoteWrite.Conflict
         }
         val model = open()
-        model.bodyChanged("Mine")
+        model.typed("Mine")
 
         store.loadFailure = DraftFailure.STORAGE
         model.viewLatest()
 
         assertEquals(ConflictView.ERROR, model.state.value.conflict?.view)
-        assertEquals("Mine", model.state.value.conflict?.draftBody)
+        assertEquals("Mine", model.state.value.conflict?.draftBody?.text)
     }
 
     @Test
@@ -228,12 +230,12 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.Conflict }
         remote.onRead = { RemoteRead.SessionEnded }
         val model = open()
-        model.bodyChanged("Mine")
+        model.typed("Mine")
 
         model.viewLatest()
 
         assertTrue(model.state.value.sessionEnded)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
         assertNull(model.state.value.conflict)
     }
 
@@ -242,7 +244,7 @@ class EditorViewModelSyncTest {
         remote.onSave = { RemoteWrite.SessionEnded }
         val model = open()
 
-        model.bodyChanged("Mine")
+        model.typed("Mine")
 
         assertTrue(model.state.value.sessionEnded)
         assertEquals("", model.state.value.title)
@@ -253,8 +255,8 @@ class EditorViewModelSyncTest {
         val model = open()
         model.showMore()
         model.actionRunning(true)
-        model.bodyChanged("Ignored while an action runs")
-        assertEquals("Saved body", model.state.value.body)
+        model.typed("Ignored while an action runs")
+        assertEquals("Saved body", model.state.value.body.text)
         coEvery { repository.load(ID, 1) } returns note(9, favorite = true)
 
         model.actionApplied()
@@ -285,7 +287,7 @@ class EditorViewModelSyncTest {
     fun leavingWithAFailingStoreKeepsTheEditorOpen() = runBlocking {
         val model = open()
         store.writeFailure = DraftFailure.STORAGE
-        model.bodyChanged("Unsaved")
+        model.typed("Unsaved")
 
         model.retryLeave()
 

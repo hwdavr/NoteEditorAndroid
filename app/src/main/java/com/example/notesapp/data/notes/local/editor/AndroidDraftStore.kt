@@ -40,7 +40,6 @@ private const val KEYSTORE = "AndroidKeyStore"
 private const val FORMAT: Byte = 1
 private const val IV_SIZE = 12
 private const val TAG_BITS = 128
-private const val MAX_RECORD_BYTES = 4 * 1024 * 1024
 private const val MAX_CONTAINER_BYTES = 16 * 1024 * 1024
 private const val MAX_RECORDS = 1024
 private const val MAX_ID_LENGTH = 1024
@@ -96,10 +95,9 @@ class AndroidDraftStore @Inject constructor(
         val container = read(subject, file)
         val draft = container.records[recordId]
         val kept = draft?.sync?.kept ?: return@operation
-        val plain = JSONObject().put("title", kept.title).put("body", kept.body)
-        container.history.add(seal(subject, recordId, plain).put(HISTORY, true))
+        container.history.add(seal(subject, recordId, DraftRecordJson.encodeKept(kept)).put(HISTORY, true))
         container.records[recordId] =
-            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null))
+            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null), draft.bodyMarks)
         write(subject, file, container)
     }
 
@@ -170,22 +168,16 @@ class AndroidDraftStore @Inject constructor(
             }
             val bytes = Base64.decode(item.getString("payload"), Base64.NO_WRAP)
             val record = JSONObject(String(decrypt(subject, id, bytes, MAX_RECORD_BYTES + 64), Charsets.UTF_8))
-            val generation = record.getLong("generation")
-            if (generation < 0) corrupt()
-            records[id] = EditorDraft(
-                record.getString("title"),
-                record.getString("body"),
-                generation,
-                DraftSyncJson.read(record)
-            )
+            val draft = DraftRecordJson.decode(record)
+            if (draft.generation < 0) corrupt()
+            records[id] = draft
         }
         if (records.size > MAX_RECORDS) corrupt()
         return Container(records, history)
     }
 
     private fun seal(subject: String, id: String, record: JSONObject): JSONObject {
-        val plain = record.toString().toByteArray(Charsets.UTF_8)
-        if (plain.size > MAX_RECORD_BYTES) invalidInput()
+        val plain = DraftRecordJson.bytes(record)
         val payload = Base64.encodeToString(encrypt(subject, id, plain), Base64.NO_WRAP)
         return JSONObject().put("id", id).put("payload", payload)
     }
@@ -194,9 +186,7 @@ class AndroidDraftStore @Inject constructor(
         val array = JSONArray()
         container.history.forEach { array.put(it) }
         container.records.forEach { (id, draft) ->
-            val record = JSONObject().put("title", draft.title).put("body", draft.body)
-                .put("generation", draft.generation)
-            array.put(seal(subject, id, DraftSyncJson.write(record, draft.sync)))
+            array.put(seal(subject, id, DraftRecordJson.encode(draft)))
         }
         val plain = array.toString().toByteArray(Charsets.UTF_8)
         if (plain.size > MAX_CONTAINER_BYTES - 64) invalidInput()

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.ui.editor.screen.EditorActionFailedDialog
 import com.example.notesapp.ui.editor.screen.EditorCallbacks
@@ -66,7 +67,7 @@ private val HONG_KONG = ItemTarget("note_003", CollectionItemType.NOTE, "Hong Ko
 
 private val NO_OP = EditorCallbacks(
     title = {},
-    body = {},
+    body = { _, _ -> },
     back = {},
     more = {},
     dismissMore = {},
@@ -112,7 +113,7 @@ private fun page(
     isFavorite: Boolean = false
 ): EditorUiState = EditorUiState(
     title = title,
-    body = body,
+    body = StyledText.plain(body),
     access = access,
     loading = loading,
     loadError = loadError,
@@ -235,19 +236,28 @@ private fun NoteEditorReviewContent(id: String) {
             EditorScreenContent(page(access = EditorAccess.UNSUPPORTED, target = null), NO_OP)
         }
         "editor-conflict" -> {
-            EditorScreenContent(page(conflict = ConflictUi(ConflictView.PROMPT, LATEST_TITLE, DRAFT_BODY)), NO_OP)
+            EditorScreenContent(
+                page(conflict = ConflictUi(ConflictView.PROMPT, LATEST_TITLE, StyledText.plain(DRAFT_BODY))),
+                NO_OP
+            )
         }
         "editor-conflict-draft" -> {
-            EditorScreenContent(page(conflict = ConflictUi(ConflictView.DRAFT, LATEST_TITLE, DRAFT_BODY)), NO_OP)
+            EditorScreenContent(
+                page(conflict = ConflictUi(ConflictView.DRAFT, LATEST_TITLE, StyledText.plain(DRAFT_BODY))),
+                NO_OP
+            )
         }
         "editor-conflict-latest" -> {
-            EditorScreenContent(page(conflict = ConflictUi(ConflictView.LATEST, LATEST_TITLE, DRAFT_BODY)), NO_OP)
+            EditorScreenContent(
+                page(conflict = ConflictUi(ConflictView.LATEST, LATEST_TITLE, StyledText.plain(DRAFT_BODY))),
+                NO_OP
+            )
         }
         "editor-conflict-error" -> {
             EditorScreenContent(
                 page(
                     body = DRAFT_BODY,
-                    conflict = ConflictUi(ConflictView.ERROR, LATEST_TITLE, DRAFT_BODY),
+                    conflict = ConflictUi(ConflictView.ERROR, LATEST_TITLE, StyledText.plain(DRAFT_BODY)),
                     target = null
                 ),
                 NO_OP

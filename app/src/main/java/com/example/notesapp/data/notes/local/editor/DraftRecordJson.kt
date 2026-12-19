@@ -1,0 +1,49 @@
+package com.example.notesapp.data.notes.local.editor
+
+import android.util.Log
+import com.example.notesapp.domain.notes.editor.DraftFailure
+import com.example.notesapp.domain.notes.editor.DraftStoreException
+import com.example.notesapp.domain.notes.editor.EditorDraft
+import com.example.notesapp.domain.notes.editor.KeptDraft
+import org.json.JSONObject
+
+private const val TAG = "NotesApp/DraftRecord"
+
+internal const val MAX_RECORD_BYTES = 4 * 1024 * 1024
+
+// The plain JSON of one draft record, before it is encrypted (data-model.md section 5).
+internal object DraftRecordJson {
+    fun encode(draft: EditorDraft): JSONObject {
+        val record = JSONObject().put("title", draft.title).put("body", draft.body).put("generation", draft.generation)
+        DraftMarksJson.put(record, "bodyMarks", draft.bodyMarks)
+        return DraftSyncJson.write(record, draft.sync)
+    }
+
+    fun encodeKept(kept: KeptDraft): JSONObject {
+        val record = JSONObject().put("title", kept.title).put("body", kept.body)
+        DraftMarksJson.put(record, "bodyMarks", kept.bodyMarks)
+        return record
+    }
+
+    // The bytes to encrypt. A record over the cap cannot be stored; the failure is the one every write failure uses.
+    fun bytes(record: JSONObject): ByteArray {
+        val plain = record.toString().toByteArray(Charsets.UTF_8)
+        if (plain.size > MAX_RECORD_BYTES) throw DraftStoreException(DraftFailure.INVALID_INPUT)
+        return plain
+    }
+
+    // Marks that do not hold up are dropped with one content-free diagnostic; any other malformed field throws.
+    fun decode(record: JSONObject): EditorDraft {
+        val marks = DraftMarksReader()
+        val body = record.getString("body")
+        val draft = EditorDraft(
+            record.getString("title"),
+            body,
+            record.getLong("generation"),
+            DraftSyncJson.read(record, marks),
+            marks.read(record, "bodyMarks", body)
+        )
+        if (marks.dropped) Log.w(TAG, "Dropped unreadable formatting from a stored draft; the text is kept")
+        return draft
+    }
+}

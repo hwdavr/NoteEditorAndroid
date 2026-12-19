@@ -9,12 +9,14 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
+import com.example.notesapp.ui.editor.viewmodel.EditorViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 
 internal class FakeDraftAccount : VerifiedDraftAccount {
@@ -49,7 +51,8 @@ internal class InMemoryDraftStore : DraftStore {
         val draft = records[recordId] ?: return
         val kept = draft.sync.kept ?: return
         history.add(kept)
-        records[recordId] = EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null))
+        records[recordId] =
+            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null), draft.bodyMarks)
     }
 
     override suspend fun delete(identity: DraftAccountIdentity, recordId: String, generation: Long): Boolean {
@@ -93,3 +96,9 @@ internal class ScriptedSyncRepository : NoteSyncRepository {
     fun saved(request: PendingSave, version: Long): RemoteWrite =
         RemoteWrite.Saved(RemoteNote(request.title.trim(), request.content, version))
 }
+
+// Types the whole text as the body field would, with the cursor at its end.
+internal fun EditorViewModel.typed(text: String) = bodyEdited(text, TextSelection.cursor(text.length))
+
+// Moves the cursor or selection without changing the text.
+internal fun EditorViewModel.moveTo(selection: TextSelection) = bodyEdited(state.value.body.text, selection)

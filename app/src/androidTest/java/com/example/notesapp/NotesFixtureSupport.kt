@@ -567,8 +567,8 @@ class NotesFixture private constructor(
                 .associateBy { it.getString("name") }
         }
 
-        // Enough copies for the classification case, which opens sixteen notes in one run.
-        private const val NOTE_EDITOR_REPEATS = 40
+        // Enough copies for the classification case, which opens one note per scenario case (37) in one run.
+        private const val NOTE_EDITOR_REPEATS = 120
 
         // note-editor-document: note_001 holds a version-1 document of two paragraphs (AC-041).
         // note-editor-classification: one Home note per stored content class in note-editor-content-classification.json.
@@ -691,7 +691,7 @@ class NotesFixture private constructor(
                     "content",
                     """{"version":1,"blocks":[
                         {"id":"block-one","type":"paragraph","children":[
-                            {"text":"Original rich text","marks":["bold"]}
+                            {"text":"Original rich text","marks":["highlight"]}
                         ],"checked":false}
                     ]}"""
                 ).put("accessRole", "full_access")

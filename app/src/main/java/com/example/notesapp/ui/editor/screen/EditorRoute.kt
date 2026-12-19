@@ -59,7 +59,7 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
         state,
         EditorCallbacks(
             viewModel::titleChanged,
-            viewModel::bodyChanged,
+            viewModel::bodyEdited,
             viewModel::back,
             {
                 focusManager.clearFocus()
@@ -96,7 +96,10 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
                     EditorRecovery.VIEW_DRAFT -> viewModel.viewDraft()
                     EditorRecovery.VIEW_LATEST -> viewModel.viewLatest()
                 }
-            }
+            },
+            viewModel::toggleMark,
+            viewModel::clearFormatting,
+            viewModel::setFormatRowOpen
         ),
         busy
     )

@@ -1,7 +1,13 @@
 package com.example.notesapp.domain.notes.editor
 
-// One line of an unformatted note. The id survives edits so anything attached to the block stays attached.
-data class NoteParagraph(val id: String, val text: String)
+import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
+
+// One line of a note. The id survives edits so anything attached to the block stays attached. spans are marks over
+// this line's own text (offsets start at 0); no spans means plain text.
+data class NoteParagraph(val id: String, val text: String, val spans: List<MarkSpan> = emptyList()) {
+    override fun toString(): String = "NoteParagraph(length=${text.length}, spans=${spans.size})"
+}
 
 interface NoteContentCodec {
     // The editable paragraphs of stored content, or null when the content must stay read-only.
@@ -10,11 +16,23 @@ interface NoteContentCodec {
     fun write(paragraphs: List<NoteParagraph>): String
 }
 
+// The lines of a note as one text, with each line's marks moved to where the line sits in it.
+fun List<NoteParagraph>.toStyledText(): StyledText {
+    val spans = ArrayList<MarkSpan>()
+    var offset = 0
+    forEach { paragraph ->
+        paragraph.spans.forEach { spans.add(MarkSpan(it.start + offset, it.end + offset, it.marks)) }
+        offset += paragraph.text.length + 1
+    }
+    return StyledText.of(joinToString("\n") { it.text }, spans)
+}
+
 private const val MAX_COMPARED_CELLS = 4_000_000
 
 // Unchanged lines keep their id, edited lines keep it by position, new lines get new ids, removed lines drop theirs.
-fun reconcileParagraphs(previous: List<NoteParagraph>, body: String, newId: () -> String): List<NoteParagraph> {
-    val lines = body.split("\n")
+fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: () -> String): List<NoteParagraph> {
+    val lines = body.text.split("\n")
+    val lineSpans = splitSpans(body, lines)
     val anchors = unchangedPairs(previous.map { it.text }, lines) + (previous.size to lines.size)
     val result = ArrayList<NoteParagraph>(lines.size)
     var oldStart = 0
@@ -22,11 +40,27 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: String, newId: () -
     anchors.forEach { (oldAnchor, newAnchor) ->
         for (offset in 0 until newAnchor - newStart) {
             val old = previous.getOrNull(oldStart + offset).takeIf { oldStart + offset < oldAnchor }
-            result.add(NoteParagraph(old?.id ?: newId(), lines[newStart + offset]))
+            result.add(NoteParagraph(old?.id ?: newId(), lines[newStart + offset], lineSpans[newStart + offset]))
         }
-        if (newAnchor < lines.size) result.add(NoteParagraph(previous[oldAnchor].id, lines[newAnchor]))
+        if (newAnchor < lines.size) {
+            result.add(
+                NoteParagraph(previous[oldAnchor].id, lines[newAnchor], lineSpans[newAnchor])
+            )
+        }
         oldStart = oldAnchor + 1
         newStart = newAnchor + 1
+    }
+    return result
+}
+
+// The marks of each line, with offsets inside the line. Spans never cross a line break.
+private fun splitSpans(body: StyledText, lines: List<String>): List<List<MarkSpan>> {
+    val result = List(lines.size) { ArrayList<MarkSpan>() }
+    var line = 0
+    var lineStart = 0
+    body.spans.forEach { span ->
+        while (span.start >= lineStart + lines[line].length + 1) lineStart += lines[line++].length + 1
+        result[line].add(MarkSpan(span.start - lineStart, span.end - lineStart, span.marks))
     }
     return result
 }

@@ -771,4 +771,13 @@
     <string name="editor_status_pending_sync">Pending sync</string>
     <string name="editor_status_pending_sync_description">Saved on this device, pending sync</string>
     <string name="editor_status_editing_unavailable">Editing unavailable</string>
+    <string name="editor_format_bold_description">Bold</string>
+    <string name="editor_format_italic_description">Italic</string>
+    <string name="editor_format_underline_description">Underline</string>
+    <string name="editor_format_strikethrough_description">Strikethrough</string>
+    <string name="editor_format_code_description">Inline code</string>
+    <string name="editor_format_link_description">Link</string>
+    <string name="editor_format_body_description">Body, remove formatting</string>
+    <string name="editor_format_state_active">active</string>
+    <string name="editor_format_state_inactive">inactive</string>
 </resources>

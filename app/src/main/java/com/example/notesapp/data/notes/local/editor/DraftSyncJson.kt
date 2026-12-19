@@ -7,48 +7,59 @@ import com.example.notesapp.domain.notes.editor.PendingSave
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Optional keys of an encrypted draft record; a record written before synchronization reads as a new, unsent draft.
+// Optional keys of an encrypted draft record; a record written before synchronization reads as a new, unsent draft,
+// and one written before formatting reads without marks.
 internal object DraftSyncJson {
     fun write(record: JSONObject, sync: DraftSync): JSONObject {
         record.put("baseVersion", sync.baseVersion).put("paragraphs", paragraphs(sync.paragraphs))
             .put("conflict", sync.conflict).put("dirty", sync.dirty)
-        sync.kept?.let { record.put("kept", JSONObject().put("title", it.title).put("body", it.body)) }
+        sync.kept?.let { record.put("kept", DraftRecordJson.encodeKept(it)) }
         sync.pending?.let {
-            record.put(
-                "pending",
-                JSONObject().put("title", it.title).put("body", it.body).put("content", it.content)
-                    .put("paragraphs", paragraphs(it.paragraphs)).put("expectedVersion", it.expectedVersion)
-                    .put("parentId", it.parentId).put("sortKey", it.sortKey)
-            )
+            val pending = JSONObject().put("title", it.title).put("body", it.body).put("content", it.content)
+                .put("paragraphs", paragraphs(it.paragraphs)).put("expectedVersion", it.expectedVersion)
+                .put("parentId", it.parentId).put("sortKey", it.sortKey)
+            DraftMarksJson.put(pending, "bodyMarks", it.bodyMarks)
+            record.put("pending", pending)
         }
         return record
     }
 
-    fun read(record: JSONObject): DraftSync = DraftSync(
+    fun read(record: JSONObject, marks: DraftMarksReader = DraftMarksReader()): DraftSync = DraftSync(
         baseVersion = record.optionalLong("baseVersion"),
-        paragraphs = record.optJSONArray("paragraphs")?.let(::paragraphs).orEmpty(),
+        paragraphs = record.optJSONArray("paragraphs")?.let { paragraphs(it, marks) }.orEmpty(),
         pending = record.optJSONObject("pending")?.let {
+            val body = it.getString("body")
             PendingSave(
                 title = it.getString("title"),
-                body = it.getString("body"),
+                body = body,
                 content = it.getString("content"),
-                paragraphs = paragraphs(it.getJSONArray("paragraphs")),
+                paragraphs = paragraphs(it.getJSONArray("paragraphs"), marks),
                 expectedVersion = it.optionalLong("expectedVersion"),
                 parentId = it.optionalString("parentId"),
-                sortKey = it.optionalString("sortKey")
+                sortKey = it.optionalString("sortKey"),
+                bodyMarks = marks.read(it, "bodyMarks", body)
             )
         },
         conflict = record.optBoolean("conflict", false),
-        kept = record.optJSONObject("kept")?.let { KeptDraft(it.getString("title"), it.getString("body")) },
+        kept = record.optJSONObject("kept")?.let {
+            val body = it.getString("body")
+            KeptDraft(it.getString("title"), body, marks.read(it, "bodyMarks", body))
+        },
         dirty = record.optBoolean("dirty", true)
     )
 
-    private fun paragraphs(values: List<NoteParagraph>): JSONArray =
-        JSONArray().apply { values.forEach { put(JSONObject().put("id", it.id).put("text", it.text)) } }
+    private fun paragraphs(values: List<NoteParagraph>): JSONArray = JSONArray().apply {
+        values.forEach {
+            val item = JSONObject().put("id", it.id).put("text", it.text)
+            DraftMarksJson.put(item, "marks", it.spans)
+            put(item)
+        }
+    }
 
-    private fun paragraphs(array: JSONArray): List<NoteParagraph> = List(array.length()) {
+    private fun paragraphs(array: JSONArray, marks: DraftMarksReader): List<NoteParagraph> = List(array.length()) {
         val item = array.getJSONObject(it)
-        NoteParagraph(item.getString("id"), item.getString("text"))
+        val text = item.getString("text")
+        NoteParagraph(item.getString("id"), text, marks.read(item, "marks", text))
     }
 
     private fun JSONObject.optionalLong(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null

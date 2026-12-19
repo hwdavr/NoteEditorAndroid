@@ -10,6 +10,10 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.richtext.Mark
+import com.example.notesapp.domain.notes.editor.richtext.MarkSet
+import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.repository.RemoteWrite
@@ -55,9 +59,9 @@ class NoteSyncUseCaseTest {
 
     @Test
     fun blankNewNoteIsNeverStoredOrSent() = runBlocking {
-        assertFalse(syncer.write(drafts, ID, "", " ", DraftSync()))
-        assertTrue(syncer.write(drafts, ID, "Typed", "", DraftSync()))
-        assertFalse(syncer.write(drafts, ID, "", "", DraftSync()))
+        assertFalse(syncer.write(drafts, ID, "", StyledText.plain(" "), DraftSync()))
+        assertTrue(syncer.write(drafts, ID, "Typed", StyledText.plain(""), DraftSync()))
+        assertFalse(syncer.write(drafts, ID, "", StyledText.plain(""), DraftSync()))
 
         assertTrue(store.records.isEmpty())
         assertEquals(SyncOutcome.Saved(null), syncer.sync(drafts, ID).await())
@@ -67,7 +71,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun newNoteIsCreatedOnceAndItsDraftRemoved() = runBlocking {
         val changes = async(start = CoroutineStart.UNDISPATCHED) { bus.changes.first() }
-        syncer.write(drafts, ID, "Plan", "First\nSecond", DraftSync())
+        syncer.write(drafts, ID, "Plan", StyledText.plain("First\nSecond"), DraftSync())
 
         val outcome = syncer.sync(drafts, ID).await() as SyncOutcome.Saved
 
@@ -81,7 +85,7 @@ class NoteSyncUseCaseTest {
 
     @Test
     fun blankTitleStaysAPendingLocalDraft() = runBlocking {
-        syncer.write(drafts, ID, " ", "Body only", DraftSync())
+        syncer.write(drafts, ID, " ", StyledText.plain("Body only"), DraftSync())
 
         assertEquals(SyncOutcome.Held, syncer.sync(drafts, ID).await())
 
@@ -93,7 +97,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun missingSortKeyFailsAndKeepsTheDraft() = runBlocking {
         remote.sortKey = null
-        syncer.write(drafts, ID, "Plan", "", DraftSync())
+        syncer.write(drafts, ID, "Plan", StyledText.plain(""), DraftSync())
 
         assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
 
@@ -104,7 +108,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun createWithUnknownOutcomeReplaysTheIdenticalRequest() = runBlocking {
         remote.onCreate = { RemoteWrite.Unknown }
-        syncer.write(drafts, ID, "Plan", "Body", DraftSync())
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Body"), DraftSync())
         assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
 
         remote.sortKey = "b0"
@@ -121,10 +125,10 @@ class NoteSyncUseCaseTest {
     fun editDuringSaveIsKeptAndSentNext() = runBlocking {
         val first = CompletableDeferred<RemoteWrite>()
         remote.onSave = { if (remote.saves.size == 1) first.await() else remote.saved(it, 3) }
-        syncer.write(drafts, ID, "Plan", "One", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("One"), loaded)
         val running = syncer.sync(drafts, ID)
 
-        syncer.write(drafts, ID, "Plan", "One\nTwo", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("One\nTwo"), loaded)
         first.complete(remote.saved(remote.saves.single(), 2))
         val outcome = running.await() as SyncOutcome.Saved
 
@@ -136,7 +140,7 @@ class NoteSyncUseCaseTest {
 
     @Test
     fun savesKeepTheIdentityOfRemainingParagraphs() = runBlocking {
-        syncer.write(drafts, ID, "Plan", "Saved body\nAdded", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Saved body\nAdded"), loaded)
 
         syncer.sync(drafts, ID).await()
 
@@ -200,7 +204,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun refusedSaveDropsTheRequestButKeepsTheText() = runBlocking {
         remote.onSave = { RemoteWrite.Rejected }
-        syncer.write(drafts, ID, "Plan", "Edited", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Edited"), loaded)
 
         assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
 
@@ -211,7 +215,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun endedSessionIsReportedForWritesAndStorage() = runBlocking {
         remote.onSave = { RemoteWrite.SessionEnded }
-        syncer.write(drafts, ID, "Plan", "Edited", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Edited"), loaded)
         assertEquals(SyncOutcome.SessionEnded, syncer.sync(drafts, ID).await())
 
         store.loadFailure = DraftFailure.STORAGE
@@ -234,7 +238,7 @@ class NoteSyncUseCaseTest {
         conflictedDraft("Mine")
         val latest = RemoteNote("Theirs", "Their body", 5)
 
-        val kept = syncer.editLatest(drafts, ID, "Theirs", "Their body and mine", latest)
+        val kept = syncer.editLatest(drafts, ID, "Theirs", StyledText.plain("Their body and mine"), latest)
 
         assertEquals("Plan", kept?.title)
         assertEquals("Mine", kept?.body)
@@ -252,7 +256,13 @@ class NoteSyncUseCaseTest {
         val earlier = KeptDraft("Plan", "First loss")
         store.records[ID] = EditorDraft("Plan", "Second loss", 1, DraftSync(1, conflict = true, kept = earlier))
 
-        val kept = syncer.editLatest(drafts, ID, "Theirs", "New", RemoteNote("Theirs", "Their body", 5))
+        val kept = syncer.editLatest(
+            drafts,
+            ID,
+            "Theirs",
+            StyledText.plain("New"),
+            RemoteNote("Theirs", "Their body", 5)
+        )
 
         assertEquals("First loss\n\nSecond loss", kept?.body)
     }
@@ -262,7 +272,13 @@ class NoteSyncUseCaseTest {
         val earlier = KeptDraft("Plan", "First loss")
         store.records[ID] = EditorDraft("Theirs", "Edit", 1, DraftSync(5, kept = earlier))
 
-        val kept = syncer.editLatest(drafts, ID, "Theirs", "Edit 2", RemoteNote("Theirs", "Their body", 5))
+        val kept = syncer.editLatest(
+            drafts,
+            ID,
+            "Theirs",
+            StyledText.plain("Edit 2"),
+            RemoteNote("Theirs", "Their body", 5)
+        )
 
         assertEquals("First loss", kept?.body)
     }
@@ -270,7 +286,7 @@ class NoteSyncUseCaseTest {
     @Test
     fun failureToMoveTheKeptDraftToHistoryLeavesTheRequestPending() = runBlocking {
         conflictedDraft("Mine")
-        syncer.editLatest(drafts, ID, "Theirs", "Merged", RemoteNote("Theirs", "Their body", 5))
+        syncer.editLatest(drafts, ID, "Theirs", StyledText.plain("Merged"), RemoteNote("Theirs", "Their body", 5))
         store.archiveFailure = DraftFailure.STORAGE
 
         assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
@@ -279,13 +295,68 @@ class NoteSyncUseCaseTest {
         assertEquals("Merged", store.records.getValue(ID).sync.pending?.body)
     }
 
+    // note-editor#AC-072
+    @Test
+    fun aFormattedDraftIsSentWithItsMarksAndTheParagraphsKeepTheirIds() = runBlocking {
+        val body = StyledText.of("Saved body", listOf(MarkSpan(0, 5, MarkSet.of(Mark.BOLD))))
+
+        syncer.write(drafts, ID, "Plan", body, loaded)
+        syncer.sync(drafts, ID).await()
+
+        val request = remote.saves.single()
+        assertEquals(listOf("p1"), request.paragraphs.map { it.id })
+        assertEquals(body.spans, request.paragraphs.single().spans)
+        assertEquals(body.spans, request.bodyMarks)
+        assertTrue(request.content.contains("\"marks\":[\"bold\"]"))
+        assertTrue(store.records.isEmpty())
+    }
+
+    // note-editor#AC-072
+    @Test
+    fun aFormattingOnlyChangeMadeWhileSendingIsStillSentAfterwards() = runBlocking {
+        val formatted = StyledText.of("Saved body", listOf(MarkSpan(0, 5, MarkSet.of(Mark.BOLD))))
+        remote.onSave = {
+            if (remote.saves.size == 1) syncer.write(drafts, ID, "Plan", formatted, loaded)
+            remote.saved(it, checkNotNull(it.expectedVersion) + 1)
+        }
+
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Saved body"), loaded)
+        syncer.sync(drafts, ID).await()
+
+        assertEquals(2, remote.saves.size)
+        assertTrue(remote.saves.first().bodyMarks.isEmpty())
+        assertEquals(formatted.spans, remote.saves.last().bodyMarks)
+        assertTrue(store.records.isEmpty())
+    }
+
+    // note-editor#AC-079
+    @Test
+    fun keptDraftsKeepTheirOwnFormattingWhenTwoAreCombined() = runBlocking {
+        val first = MarkSpan(0, 5, MarkSet.of(Mark.BOLD))
+        val second = MarkSpan(0, 6, MarkSet.of(Mark.ITALIC))
+        val earlier = KeptDraft("Plan", "First loss", listOf(first))
+        val sync = DraftSync(1, conflict = true, kept = earlier)
+        store.records[ID] = EditorDraft("Plan", "Second loss", 1, sync, listOf(second))
+
+        val kept = syncer.editLatest(
+            drafts,
+            ID,
+            "Theirs",
+            StyledText.plain("New"),
+            RemoteNote("Theirs", "Their body", 5)
+        )
+
+        assertEquals("First loss\n\nSecond loss", kept?.body)
+        assertEquals(listOf(first, MarkSpan(12, 18, MarkSet.of(Mark.ITALIC))), kept?.bodyMarks)
+    }
+
     @Test
     fun discardRefusedForAStaleRecordIsReported() = runBlocking {
         store.records[ID] = EditorDraft("Typed", "", 1, DraftSync())
         store.writeFailure = DraftFailure.STORAGE
 
         val error = assertThrows(DraftStoreException::class.java) {
-            runBlocking { syncer.write(drafts, ID, "", "", DraftSync()) }
+            runBlocking { syncer.write(drafts, ID, "", StyledText.plain(""), DraftSync()) }
         }
 
         assertEquals(DraftFailure.STORAGE, error.failure)
@@ -297,7 +368,7 @@ class NoteSyncUseCaseTest {
 
     private suspend fun interruptedSave(): PendingSave {
         remote.onSave = { RemoteWrite.Unknown }
-        syncer.write(drafts, ID, "Plan", "Edited", loaded)
+        syncer.write(drafts, ID, "Plan", StyledText.plain("Edited"), loaded)
         assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
         return remote.saves.single()
     }

@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -44,7 +45,7 @@ class EditorStatusDerivationTest {
             state(loading = true, status = DraftStatus.WRITING),
             state(loadError = true, status = DraftStatus.ERROR),
             state(sessionEnded = true, status = DraftStatus.SAVED),
-            state(conflict = ConflictUi(ConflictView.PROMPT, "t", "b"), status = DraftStatus.ERROR),
+            state(conflict = ConflictUi(ConflictView.PROMPT, "t", StyledText.plain("b")), status = DraftStatus.ERROR),
             state(leaveError = true, status = DraftStatus.ERROR),
             state(saveError = true, status = DraftStatus.ERROR),
             state(actionFailureShown = true, status = DraftStatus.ERROR)

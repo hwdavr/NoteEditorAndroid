@@ -1,5 +1,7 @@
 package com.example.notesapp.domain.notes.editor
 
+import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import kotlinx.coroutines.flow.StateFlow
 
 /** Supplies the identity of the currently verified session, or null when signed out. */
@@ -23,7 +25,7 @@ class DraftAccountIdentity internal constructor(
     override fun toString(): String = "DraftAccountIdentity(generation=$generation)"
 }
 
-// A request persisted before it is sent. title and body are the draft text it was made from.
+// A request persisted before it is sent. title and body (with its marks) are the draft text it was made from.
 data class PendingSave(
     val title: String,
     val body: String,
@@ -32,14 +34,18 @@ data class PendingSave(
     // Null for a create.
     val expectedVersion: Long?,
     val parentId: String? = null,
-    val sortKey: String? = null
+    val sortKey: String? = null,
+    val bodyMarks: List<MarkSpan> = emptyList()
 ) {
     override fun toString(): String = "PendingSave(expectedVersion=$expectedVersion)"
 }
 
 // The draft text that lost a conflict, kept apart from what is saved afterwards.
-data class KeptDraft(val title: String, val body: String) {
+data class KeptDraft(val title: String, val body: String, val bodyMarks: List<MarkSpan> = emptyList()) {
     override fun toString(): String = "KeptDraft()"
+
+    // The text with its formatting.
+    val styledBody: StyledText get() = StyledText.of(body, bodyMarks)
 }
 
 // What the draft is based on and how far it has been synchronized.
@@ -56,8 +62,18 @@ data class DraftSync(
     override fun toString(): String = "DraftSync(baseVersion=$baseVersion, conflict=$conflict, dirty=$dirty)"
 }
 
-class EditorDraft(val title: String, val body: String, val generation: Long, val sync: DraftSync = DraftSync()) {
+// body is always the plain text, so an older build still reads it; bodyMarks are the marks over it.
+class EditorDraft(
+    val title: String,
+    val body: String,
+    val generation: Long,
+    val sync: DraftSync = DraftSync(),
+    val bodyMarks: List<MarkSpan> = emptyList()
+) {
     override fun toString(): String = "EditorDraft(generation=$generation)"
+
+    // The text with its formatting.
+    val styledBody: StyledText get() = StyledText.of(body, bodyMarks)
 }
 
 class DraftEntry(val recordId: String, val draft: EditorDraft) {

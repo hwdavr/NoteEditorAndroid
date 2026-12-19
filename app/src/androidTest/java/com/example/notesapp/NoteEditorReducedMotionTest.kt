@@ -10,6 +10,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.ui.components.Shimmer
 import com.example.notesapp.ui.components.ShimmerBlock
 import com.example.notesapp.ui.editor.screen.EditorCallbacks
@@ -67,7 +68,7 @@ class NoteEditorReducedMotionTest {
 
     private val callbacks = EditorCallbacks(
         title = {},
-        body = {},
+        body = { _, _ -> },
         back = {},
         more = {},
         dismissMore = {},
@@ -76,7 +77,7 @@ class NoteEditorReducedMotionTest {
         discard = {}
     )
 
-    private fun loadingState() = EditorUiState(title = "", body = "", loading = true)
+    private fun loadingState() = EditorUiState(title = "", body = StyledText.plain(""), loading = true)
 
     private fun pixelsOf(tag: String): IntArray {
         val bitmap: Bitmap = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()

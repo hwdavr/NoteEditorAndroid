@@ -21,6 +21,7 @@ import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
+import com.example.notesapp.typed
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -74,13 +75,13 @@ class EditorStatusViewModelTest {
 
         assertTrue(model.state.value.loading)
         assertEquals("", model.state.value.title)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
 
         arrival.complete(EditorNote(NOTE_ID, "Meeting notes", "Discuss the roadmap", EditorContentAccess.EDITABLE))
 
         assertFalse(model.state.value.loading)
         assertEquals("Meeting notes", model.state.value.title)
-        assertEquals("Discuss the roadmap", model.state.value.body)
+        assertEquals("Discuss the roadmap", model.state.value.body.text)
     }
 
     // note-editor#AC-087
@@ -94,7 +95,7 @@ class EditorStatusViewModelTest {
         assertFalse(model.state.value.loading)
         assertTrue(model.state.value.loadError)
         assertEquals("", model.state.value.title)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
         assertEquals(EditorStatusDisplay(EditorStatus.NONE, false), model.state.value.display)
     }
 
@@ -105,10 +106,10 @@ class EditorStatusViewModelTest {
             EditorNote(NOTE_ID, "Server title", "Server body", EditorContentAccess.READ_ONLY)
 
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.READ_ONLY, isNew = false))
-        model.bodyChanged("Attempted change")
+        model.typed("Attempted change")
 
         assertEquals(EditorStatusDisplay(EditorStatus.READ_ONLY, false), model.state.value.display)
-        assertEquals("Server body", model.state.value.body)
+        assertEquals("Server body", model.state.value.body.text)
     }
 
     // note-editor#AC-095
@@ -141,10 +142,10 @@ class EditorStatusViewModelTest {
         coEvery { store.persist(identity, NOTE_ID, any()) } throws DraftStoreException(DraftFailure.STORAGE)
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
-        model.bodyChanged("Unsaved text")
+        model.typed("Unsaved text")
 
         assertEquals(EditorStatusDisplay(EditorStatus.NONE, true), model.state.value.display)
-        assertEquals("Unsaved text", model.state.value.body)
+        assertEquals("Unsaved text", model.state.value.body.text)
     }
 
     // note-editor#AC-024

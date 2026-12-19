@@ -21,6 +21,7 @@ import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
+import com.example.notesapp.typed
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -89,13 +90,13 @@ class EditorViewModelTest {
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = false))
 
         assertEquals("Draft title", model.state.value.title)
-        assertEquals("Draft body", model.state.value.body)
+        assertEquals("Draft body", model.state.value.body.text)
         assertEquals(EditorAccess.READ_ONLY, model.state.value.access)
         assertEquals(DraftStatus.SAVED, model.state.value.status)
 
-        model.bodyChanged("Attempted change")
+        model.typed("Attempted change")
 
-        assertEquals("Draft body", model.state.value.body)
+        assertEquals("Draft body", model.state.value.body.text)
     }
 
     @Test
@@ -135,7 +136,7 @@ class EditorViewModelTest {
 
         assertFalse(model.state.value.loadError)
         assertEquals("Initial title", model.state.value.title)
-        assertEquals("Initial body", model.state.value.body)
+        assertEquals("Initial body", model.state.value.body.text)
     }
 
     @Test
@@ -156,7 +157,7 @@ class EditorViewModelTest {
 
         assertTrue(model.state.value.sessionEnded)
         assertEquals("", model.state.value.title)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
         assertFalse(model.state.value.loadError)
     }
 
@@ -167,9 +168,9 @@ class EditorViewModelTest {
             DraftStoreException(DraftFailure.STORAGE) andThen Unit
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
-        model.bodyChanged("Unsaved text")
+        model.typed("Unsaved text")
 
-        assertEquals("Unsaved text", model.state.value.body)
+        assertEquals("Unsaved text", model.state.value.body.text)
         assertEquals(DraftStatus.ERROR, model.state.value.status)
 
         model.back()
@@ -188,7 +189,7 @@ class EditorViewModelTest {
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
         model.titleChanged("")
-        model.bodyChanged("")
+        model.typed("")
 
         coVerify(exactly = 1) { store.delete(identity, NOTE_ID, 8L) }
         assertEquals(DraftStatus.NONE, model.state.value.status)
@@ -201,12 +202,12 @@ class EditorViewModelTest {
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
 
         model.titleChanged("")
-        model.bodyChanged("")
+        model.typed("")
 
         coVerify(exactly = 1) { store.delete(identity, NOTE_ID, 8L) }
         assertEquals(DraftStatus.ERROR, model.state.value.status)
         assertEquals("", model.state.value.title)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
     }
 
     @Test
@@ -225,7 +226,7 @@ class EditorViewModelTest {
 
         assertTrue(model.state.value.sessionEnded)
         assertEquals("", model.state.value.title)
-        assertEquals("", model.state.value.body)
+        assertEquals("", model.state.value.body.text)
 
         model.titleChanged("Should be ignored")
         model.back()
@@ -238,7 +239,7 @@ class EditorViewModelTest {
     fun persistenceFailureCanBeExplicitlyDiscardedBeforeLeaving() = runBlocking {
         coEvery { store.persist(identity, NOTE_ID, any()) } throws DraftStoreException(DraftFailure.STORAGE)
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.EDITABLE, isNew = true))
-        model.bodyChanged("Unsaved text")
+        model.typed("Unsaved text")
 
         model.back()
         assertTrue(model.state.value.leaveError)
@@ -247,7 +248,7 @@ class EditorViewModelTest {
 
         assertEquals(Unit, model.backEvents.first())
         assertFalse(model.state.value.leaveError)
-        assertEquals("Unsaved text", model.state.value.body)
+        assertEquals("Unsaved text", model.state.value.body.text)
     }
 
     @Test

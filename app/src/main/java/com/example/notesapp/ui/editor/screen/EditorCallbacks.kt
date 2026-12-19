@@ -1,8 +1,12 @@
 package com.example.notesapp.ui.editor.screen
 
+import com.example.notesapp.domain.notes.editor.richtext.Mark
+import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+
 internal data class EditorCallbacks(
     val title: (String) -> Unit,
-    val body: (String) -> Unit,
+    // The body field's text and selection after each change the user makes.
+    val body: (String, TextSelection) -> Unit,
     val back: () -> Unit,
     val more: () -> Unit,
     val dismissMore: () -> Unit,
@@ -10,7 +14,10 @@ internal data class EditorCallbacks(
     val retryLoad: () -> Unit,
     val retryLeave: () -> Unit,
     val discard: () -> Unit,
-    val recover: (EditorRecovery) -> Unit = {}
+    val recover: (EditorRecovery) -> Unit = {},
+    val toggleMark: (Mark) -> Unit = {},
+    val clearFormatting: () -> Unit = {},
+    val formatRow: (Boolean) -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.

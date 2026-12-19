@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.ui.editor.screen.EditorCallbacks
 import com.example.notesapp.ui.editor.screen.EditorRecovery
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
@@ -67,7 +68,7 @@ class NoteEditorStatusLoadingTest {
     private val recovered = mutableListOf<EditorRecovery>()
     private val callbacks = EditorCallbacks(
         title = {},
-        body = {},
+        body = { _, _ -> },
         back = {},
         more = {},
         dismissMore = {},
@@ -264,7 +265,7 @@ class NoteEditorStatusLoadingTest {
         saveError: Boolean = false
     ) = EditorUiState(
         title = "Meeting notes",
-        body = body,
+        body = StyledText.plain(body),
         access = access,
         loading = loading,
         status = status,

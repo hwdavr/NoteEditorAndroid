@@ -189,12 +189,12 @@ internal fun ConflictDraft(conflict: ConflictUi, recover: (EditorRecovery) -> Un
         SelectionContainer {
             Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
                 Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text(conflict.draftBody, color = AppColors.Text, fontSize = 14.sp)
+                Text(conflict.draftBody.toAnnotatedString(), color = AppColors.Text, fontSize = 14.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             DialogActionButton(
-                { clipboard.setText(AnnotatedString("${conflict.draftTitle}\n${conflict.draftBody}")) },
+                { clipboard.setText(AnnotatedString(conflict.copyText)) },
                 R.string.editor_copy_draft,
                 "editor_copy_draft",
                 ActionStyle.PRIMARY,
