@@ -757,9 +757,6 @@
     <string name="editor_load_error_help">Please try again.</string>
     <string name="editor_read_only">Read-only</string>
     <string name="editor_unsupported">Editing unavailable for this note.</string>
-    <string name="editor_local_writing">Saving draft locally…</string>
-    <string name="editor_local_saved">Saved on this device · Pending sync</string>
-    <string name="editor_local_error">Draft not saved locally</string>
     <string name="editor_start_writing">Start writing</string>
     <string name="editor_view_comments">View comments</string>
     <string name="editor_draft_error_title">Draft not saved locally</string>
@@ -770,5 +767,8 @@
     <string name="editor_tool_format">Format</string>
     <string name="editor_tool_checklist">Checklist</string>
     <string name="editor_loading">Loading note…</string>
-    <string name="editor_document_outline">Document outline</string>
+    <string name="editor_status_saving">Saving…</string>
+    <string name="editor_status_pending_sync">Pending sync</string>
+    <string name="editor_status_pending_sync_description">Saved on this device, pending sync</string>
+    <string name="editor_status_editing_unavailable">Editing unavailable</string>
 </resources>

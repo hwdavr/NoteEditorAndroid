@@ -33,7 +33,7 @@ private const val WAIT_MILLIS = 10_000L
 private const val HOME_ADD = "home_floating_add"
 private const val EDITOR_BODY = "editor_body"
 private const val EDITOR_STATUS = "editor_sync_status"
-private const val SAVED_STATUS = "Saved on this device · Pending sync"
+private const val SAVED_STATUS = "Pending sync"
 private const val EDITOR_BACK = "editor_back"
 private const val HOME_NOTE = "notes_title_card"
 
@@ -59,6 +59,7 @@ class ColdRestartDraftJourneyTest {
     @RetainEditorDrafts
     @NotesScenario("titlesLoaded")
     fun createDeviceDraftForColdRestartJourney() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         // Retained drafts survive from earlier runs; the first step of the sequence starts from an empty draft store.
         targetContext().noBackupFilesDir.resolve("editor-drafts-v2").deleteRecursively()
         val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
@@ -84,6 +85,7 @@ class ColdRestartDraftJourneyTest {
     @RetainEditorDrafts
     @NotesScenario("titlesLoaded")
     fun anotherAccountCannotSeeTheDeviceDraft() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
             .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
@@ -103,6 +105,7 @@ class ColdRestartDraftJourneyTest {
     @RetainEditorDrafts
     @NotesScenario("titlesLoaded")
     fun originalAccountRecoversDraftAfterColdRestart() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         val firstNote = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
             .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)

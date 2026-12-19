@@ -60,6 +60,7 @@ private const val CREATED_STATUS = 201
 private val CREATE_PATHS = setOf("/v1/folders", "/v1/notes")
 private val CHANGE_METHODS = setOf("PATCH", "DELETE")
 private const val FAILED_STATUS = 500
+private const val NOTE_DETAIL_QUERY = "type=note"
 
 // Cases whose item changes (favorite, rename, move, archive) answer 500 instead of "merged".
 private val FAILING_CHANGE_CASES = setOf("sheet-actions-failing", "note-editor-action-failing")
@@ -68,12 +69,15 @@ private val FAILING_CHANGE_CASES = setOf("sheet-actions-failing", "note-editor-a
 // outcomes: note-editor outcome names (note-editor-sync-save.json or note-editor-create-replay.json), answered in the
 // order the note save or create requests arrive; the last one repeats. holdFirstChange holds the first answer until
 // NotesFixtureRule.releaseChange(), so a test can send a newer edit while the older save is still in flight.
+// holdNoteLoad holds the first note-detail read (GET /v1/items?type=note, the editor's load) until
+// NotesFixtureRule.releaseHeld(), so a test can act while the editor shows its loading skeleton.
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 annotation class NotesScenario(
     val case: String,
     val outcomes: Array<String> = [],
-    val holdFirstChange: Boolean = false
+    val holdFirstChange: Boolean = false,
+    val holdNoteLoad: Boolean = false
 )
 
 // One request as the loopback server saw it. The credential is a redacted label (credential#n), never the token.
@@ -96,7 +100,8 @@ class NotesFixture private constructor(
     val clientTrust: HandshakeCertificates,
     // Named note-editor outcomes for saves and creates, in arrival order; empty keeps the legacy answers.
     private val outcomeQueue: List<JSONObject> = emptyList(),
-    private val holdFirstChange: Boolean = false
+    private val holdFirstChange: Boolean = false,
+    private val holdNoteLoad: Boolean = false
 ) : AutoCloseable {
     private class Step(
         val authorization: String,
@@ -114,6 +119,7 @@ class NotesFixture private constructor(
     private val history = CopyOnWriteArrayList<NotesReceipt>()
     private val released = CountDownLatch(1)
     private val renewals = AtomicInteger(0)
+    private val noteLoadHeld = AtomicBoolean(false)
 
     // The JSON bodies of the creates the app sent, in arrival order.
     val createBodies = CopyOnWriteArrayList<String>()
@@ -206,7 +212,8 @@ class NotesFixture private constructor(
             return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("unmatched fixture request")
         }
         record(NotesReceipt(request.method.orEmpty(), path, query, credential, step.status))
-        if (step.hold && !released.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+        val holds = step.hold || (holdNoteLoad && query == NOTE_DETAIL_QUERY && noteLoadHeld.compareAndSet(false, true))
+        if (holds && !released.await(HOLD_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             return MockResponse().setResponseCode(UNMATCHED_STATUS).setBody("hold was never released")
         }
         served.incrementAndGet()
@@ -454,7 +461,8 @@ class NotesFixture private constructor(
             caseName: String,
             root: JSONObject,
             outcomes: List<String> = emptyList(),
-            holdFirstChange: Boolean = false
+            holdFirstChange: Boolean = false,
+            holdNoteLoad: Boolean = false
         ): NotesFixture {
             val case = root.getJSONObject("cases").optJSONObject(caseName)
                 ?: if (caseName == "editor-folder-tree-note") {
@@ -523,7 +531,8 @@ class NotesFixture private constructor(
                 server,
                 clientTrust,
                 queue,
-                holdFirstChange
+                holdFirstChange,
+                holdNoteLoad
             )
         }
 
@@ -738,6 +747,7 @@ class NotesFixtureRule : ExternalResource() {
     private var caseName: String? = null
     private var outcomes: List<String> = emptyList()
     private var holdFirstChange = false
+    private var holdNoteLoad = false
     private var fixture: NotesFixture? = null
 
     override fun apply(base: Statement, description: Description): Statement {
@@ -746,13 +756,14 @@ class NotesFixtureRule : ExternalResource() {
         caseName = annotation.case
         outcomes = annotation.outcomes.toList()
         holdFirstChange = annotation.holdFirstChange
+        holdNoteLoad = annotation.holdNoteLoad
         return super.apply(base, description)
     }
 
     override fun before() {
         val name = checkNotNull(caseName) { "NotesFixtureRule applied without a scenario" }
         val root = Auth0Scenarios.load(NOTES_SCENARIO_FILE)
-        val started = NotesFixture.start(name, root, outcomes, holdFirstChange)
+        val started = NotesFixture.start(name, root, outcomes, holdFirstChange, holdNoteLoad)
         fixture = started
         NotesFixtureRegistry.active = started
     }

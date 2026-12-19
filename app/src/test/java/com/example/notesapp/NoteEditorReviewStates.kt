@@ -135,7 +135,7 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
     state("editor-load-error", CHROME_TOP_TAGS + "editor_retry"),
     state("editor-save-error", CHROME_TOP_TAGS + BODY_TAGS + "editor_save_error_dialog", scrim = true),
     state("editor-readonly", CHROME_TOP_TAGS + BODY_TAGS + "editor_sync_status"),
-    state("editor-unsupported", CHROME_TOP_TAGS + "editor_document_outline" + "editor_body"),
+    state("editor-unsupported", CHROME_TOP_TAGS + BODY_TAGS + "editor_sync_status"),
     state(
         "editor-conflict",
         CHROME_TOP_TAGS + listOf("editor_conflict_dialog", "editor_view_latest", "editor_view_draft"),

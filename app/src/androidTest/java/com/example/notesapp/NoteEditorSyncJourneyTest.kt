@@ -49,7 +49,7 @@ private const val HOME_NOTE = "notes_title_card"
 private const val EDITOR_TITLE = "editor_title"
 private const val EDITOR_BODY = "editor_body"
 private const val EDITOR_BACK = "editor_back"
-private const val SAVED_LOCAL = "Saved on this device · Pending sync"
+private const val SAVED_LOCAL = "Pending sync"
 private const val GROCERIES = "Groceries"
 private const val GROCERIES_BODY = "Milk, eggs, bread"
 private const val GROCERIES_NOTE_ID = "note_001"
@@ -551,15 +551,15 @@ class NoteEditorSyncJourneyTest {
             compose.onNodeWithText(name).performScrollTo().performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
             if (case.getBoolean("editable")) {
-                compose.onAllNodesWithTag("editor_document_outline").assertCountEquals(0)
+                compose.onAllNodesWithText("Editing unavailable").assertCountEquals(0)
                 val lines = JSONArray(case.getJSONArray("lines").toString())
                 for (line in 0 until lines.length()) {
                     val text = lines.getString(line)
                     if (text.isNotEmpty()) compose.onNodeWithTag(EDITOR_BODY).assertTextContains(text, substring = true)
                 }
             } else {
-                compose.onNodeWithTag("editor_document_outline").assertIsDisplayed()
-                compose.onNodeWithText("Editing unavailable for this note.").assertIsDisplayed()
+                compose.onNodeWithTag("editor_sync_status").assertIsDisplayed()
+                compose.onNodeWithText("Editing unavailable").assertIsDisplayed()
                 compose.onNodeWithTag(EDITOR_BODY).assertTextContains(case.getString("content"))
             }
             compose.onNodeWithTag(EDITOR_BACK).performClick()

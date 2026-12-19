@@ -29,6 +29,7 @@ import com.example.notesapp.auth.case
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,9 +38,10 @@ private const val WAIT_MILLIS = 10_000L
 private const val HOME_ADD = "home_floating_add"
 private const val EDITOR_BODY = "editor_body"
 private const val EDITOR_STATUS = "editor_sync_status"
-private const val SAVED_STATUS = "Saved on this device · Pending sync"
+private const val SAVED_STATUS = "Pending sync"
 private const val EDITOR_BACK = "editor_back"
 private const val HOME_NOTE = "notes_title_card"
+private const val EDITOR_SKELETON = "editor_loading_skeleton"
 
 @HiltAndroidTest
 @OptIn(ExperimentalTestApi::class)
@@ -61,6 +63,7 @@ class NoteEditorJourneyTest {
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
     fun homeDraftPersistsAcrossEditorReturnAndReopen() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
@@ -164,6 +167,7 @@ class NoteEditorJourneyTest {
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("editor-existing-note")
     fun existingHomeNoteOpensWithItsContentAndReturnsToHome() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
         compose.onNodeWithText("Groceries").performClick()
@@ -176,6 +180,34 @@ class NoteEditorJourneyTest {
         compose.onNodeWithText("Groceries").assertIsDisplayed()
         assertEquals(emptyList<String>(), notes.createBodies())
         assertTrue(notes.changes().isEmpty())
+    }
+
+    // note-editor#AC-012
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario(case = "note-editor-home", holdNoteLoad = true)
+    fun backDuringHeldLoadReturnsToHomeWithoutReopeningOrSaving() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base, note-editor-home with the note-detail read held)
+        Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        assertNull(notes.takeRequest().query)
+        compose.onNodeWithText("Groceries").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_SKELETON), WAIT_MILLIS)
+        assertEquals("type=note", notes.takeRequest().query)
+
+        compose.onNodeWithTag(EDITOR_BACK).performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithTag(EDITOR_SKELETON).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.onNodeWithTag(HOME_ADD).assertIsDisplayed()
+        compose.onNodeWithText("Groceries").assertIsDisplayed()
+        assertTrue("The editor must not reopen", compose.onAllNodesWithTag(EDITOR_BODY).fetchSemanticsNodes().isEmpty())
+        assertTrue(notes.receivedRequests().none { it.method != "GET" })
+        assertEquals(emptyList<String>(), notes.createBodies())
+        assertTrue(notes.changes().isEmpty())
+
+        notes.releaseHeld()
+        compose.waitForIdle()
+        assertTrue(notes.receivedRequests().none { it.method != "GET" })
     }
 
     // folders-tab#AC-021
@@ -236,6 +268,7 @@ class NoteEditorJourneyTest {
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("editor-load-failure")
     fun selectedNoteLoadFailureCanRetryWithoutChangingTheNote() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         val expectedTitle = Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
             .getJSONArray("notes").getJSONObject(0).getJSONArray("body").getJSONObject(0).getString("name")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
@@ -278,8 +311,8 @@ class NoteEditorJourneyTest {
         compose.onNodeWithText("Groceries").performClick()
         compose.waitUntil(WAIT_MILLIS) { notes.receivedRequests().size >= 2 }
         assertTrue(notes.receivedRequests().toString(), notes.receivedRequests().all { it.status == 200 })
-        compose.waitUntilAtLeastOneExists(hasTestTag("editor_document_outline"), WAIT_MILLIS)
-        compose.onNodeWithText("Editing unavailable for this note.").assertIsDisplayed()
+        compose.waitUntilAtLeastOneExists(hasText("Editing unavailable"), WAIT_MILLIS)
+        compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
         val originalContent = """{"version":1,"blocks":[
                         {"id":"block-one","type":"paragraph","children":[
                             {"text":"Original rich text","marks":["bold"]}
@@ -334,8 +367,9 @@ class NoteEditorJourneyTest {
             "Editor back must stay above the visible keyboard",
             controlBottom(EDITOR_BACK) < keyboardTop()
         )
+        // The top-bar status is transient (it clears once the draft is acknowledged), so AC-096 is asserted with a
+        // status on screen in NoteEditorStatusPlatformTest; this test keeps the title and Back geometry.
         compose.onNodeWithTag("editor_title").assertIsDisplayed()
-        compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
         hideKeyboard()
         compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
     }
@@ -397,6 +431,7 @@ class NoteEditorJourneyTest {
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
     fun localDraftWriteFailureCanRetryAndLeaveWithTheDraft() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         EditorDraftFailureRegistry.failNextWrites(2)
         try {
@@ -423,6 +458,7 @@ class NoteEditorJourneyTest {
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
     fun localDraftWriteFailureCanBeDiscardedWithoutCreatingANote() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         EditorDraftFailureRegistry.failNextWrites(2)
         try {

@@ -41,6 +41,7 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
             items.dismissError()
         }
     }
+    LaunchedEffect(viewModel, failedChange) { viewModel.actionFailureShown(failedChange != null) }
     val busy = (itemState.sheet as? ItemSheetUi.Actions)?.busy
     BackHandler {
         when {

@@ -1,15 +1,7 @@
 package com.example.notesapp.ui.tabs.screen
 
-import android.animation.ValueAnimator
 import android.icu.text.CompactDecimalFormat
 import android.icu.text.NumberFormat
-import android.os.Build
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
@@ -56,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.FolderPreview
 import com.example.notesapp.ui.components.CompactActionButton
+import com.example.notesapp.ui.components.rememberShimmerBrush
 import com.example.notesapp.ui.notes.viewmodel.HomeNoteUi
 import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.theme.AppColors
@@ -147,20 +137,7 @@ fun HomeScreen(
 
 @Composable
 private fun HomeLoading() {
-    val motionEnabled = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
-    val transition = rememberInfiniteTransition(label = "folder shimmer")
-    val animated by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 600f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
-        label = "folder shimmer position"
-    )
-    val offset = if (motionEnabled) animated else 120f
-    val brush = Brush.linearGradient(
-        colors = listOf(AppColors.Purple, AppColors.Surface, AppColors.Purple),
-        start = Offset(offset - 180f, 0f),
-        end = Offset(offset, 180f)
-    )
+    val brush = rememberShimmerBrush(AppColors.Purple, AppColors.Surface)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp)) {
             AppSectionTitle(R.string.sample_recent)

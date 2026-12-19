@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,15 +42,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -60,10 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
-import com.example.notesapp.ui.editor.viewmodel.DraftStatus
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
+import com.example.notesapp.ui.editor.viewmodel.EditorStatus
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
-import com.example.notesapp.ui.items.screen.ProgressWithCaption
 import com.example.notesapp.ui.items.viewmodel.BusyAction
 import com.example.notesapp.ui.tabs.screen.AppIcon
 import com.example.notesapp.ui.tabs.screen.isKeyboardShown
@@ -71,9 +65,13 @@ import com.example.notesapp.ui.theme.AppColors
 
 @Composable
 internal fun EditorScreenContent(state: EditorUiState, callbacks: EditorCallbacks, busy: BusyAction? = null) {
+    val display = state.display
     Column(Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().testTag("editor_screen")) {
-        EditorTopBar(state.sessionEnded, callbacks)
-        Column(Modifier.weight(1f).fillMaxWidth().background(AppColors.Surface)) {
+        EditorTopBar(state, display.status, callbacks)
+        if (display.showBanner) DraftBanner({ callbacks.recover(EditorRecovery.RETRY_SAVE) })
+        // The skeleton sits on the screen background; the note page on the surface.
+        val pageColor = if (state.loading) AppColors.Background else AppColors.Surface
+        Column(Modifier.weight(1f).fillMaxWidth().background(pageColor)) {
             EditorBody(state, callbacks)
         }
     }
@@ -81,11 +79,12 @@ internal fun EditorScreenContent(state: EditorUiState, callbacks: EditorCallback
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
 }
 
+// Back and More keep their 48 dp boxes at the edges; the status takes the space between and may be empty.
 @Composable
-private fun EditorTopBar(sessionEnded: Boolean, callbacks: EditorCallbacks) {
+private fun EditorTopBar(state: EditorUiState, status: EditorStatus, callbacks: EditorCallbacks) {
     Row(
         Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, top = 4.dp, bottom = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
         val backLabel = stringResource(R.string.editor_back_description)
         IconButton(onClick = callbacks.back, modifier = Modifier.size(48.dp).testTag("editor_back")) {
@@ -97,8 +96,14 @@ private fun EditorTopBar(sessionEnded: Boolean, callbacks: EditorCallbacks) {
                 }
             )
         }
-        if (!sessionEnded) {
-            IconButton(onClick = callbacks.more, modifier = Modifier.size(48.dp).testTag("editor_more")) {
+        Box(Modifier.weight(1f).height(48.dp)) { EditorSyncStatus(status) }
+        if (!state.sessionEnded) {
+            // More is visible but inert while the note loads.
+            IconButton(
+                onClick = callbacks.more,
+                modifier = Modifier.size(48.dp).testTag("editor_more"),
+                enabled = !state.loading
+            ) {
                 val moreLabel = stringResource(R.string.editor_more_description)
                 AppIcon(
                     R.drawable.ic_more_horizontal,
@@ -118,7 +123,7 @@ private fun ColumnScope.EditorBody(state: EditorUiState, callbacks: EditorCallba
             Modifier.padding(24.dp),
             color = AppColors.Text
         )
-        state.loading -> LoadingContent(Modifier.weight(1f))
+        state.loading -> EditorSkeleton()
         state.loadError -> LoadErrorContent(callbacks.retryLoad, Modifier.weight(1f))
         state.conflict?.view == ConflictView.DRAFT -> ConflictDraft(
             state.conflict,
@@ -130,17 +135,6 @@ private fun ColumnScope.EditorBody(state: EditorUiState, callbacks: EditorCallba
             if (!isKeyboardShown() && state.conflict?.view != ConflictView.ERROR) EditorToolbar()
         }
     }
-}
-
-// The 15 and 22 dp bottom paddings place the centred groups where the approved frames draw them.
-@Composable
-private fun LoadingContent(modifier: Modifier) {
-    ProgressWithCaption(
-        stringResource(R.string.editor_loading),
-        16.dp,
-        14.sp,
-        modifier.fillMaxWidth().padding(bottom = 22.dp).semantics { liveRegion = LiveRegionMode.Polite }
-    )
 }
 
 @Composable
@@ -168,22 +162,14 @@ private fun LoadErrorContent(retry: () -> Unit, modifier: Modifier) {
 @Composable
 private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier: Modifier) {
     val latest = state.conflict?.view == ConflictView.LATEST
-    val status = when {
-        state.access != EditorAccess.EDITABLE -> null
-        state.status == DraftStatus.WRITING -> R.string.editor_local_writing
-        state.status == DraftStatus.SAVED -> R.string.editor_local_saved
-        state.status == DraftStatus.ERROR -> R.string.editor_local_error
-        else -> null
-    }
-    val headed = latest || status != null || state.access != EditorAccess.EDITABLE
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = if (headed) 20.dp else 10.dp, bottom = 24.dp)
+            .padding(start = 16.dp, end = 16.dp, top = if (latest) 20.dp else 10.dp, bottom = 24.dp)
     ) {
-        if (latest) LatestHeading()
-        if (latest && status != null) Spacer(Modifier.height(12.dp))
-        PageHeader(state.access, status)
-        if (headed) Spacer(Modifier.height(3.dp))
+        if (latest) {
+            LatestHeading()
+            Spacer(Modifier.height(3.dp))
+        }
         val editable = state.access == EditorAccess.EDITABLE && !state.actionRunning &&
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
         EditorField(
@@ -196,10 +182,6 @@ private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier:
             true
         )
         Spacer(Modifier.height(3.dp))
-        if (state.access == EditorAccess.UNSUPPORTED) {
-            DocumentOutline()
-            Spacer(Modifier.height(12.dp))
-        }
         EditorField(
             state.body,
             callbacks.body,
@@ -213,51 +195,6 @@ private fun NotePage(state: EditorUiState, callbacks: EditorCallbacks, modifier:
             Spacer(Modifier.height(12.dp))
             ViewDraftButton { callbacks.recover(EditorRecovery.VIEW_DRAFT) }
         }
-    }
-}
-
-// The read-only badge, the unsupported-content notice, or the local draft status above the title.
-@Composable
-private fun PageHeader(access: EditorAccess, status: Int?) {
-    val announced = Modifier.testTag("editor_sync_status").semantics { liveRegion = LiveRegionMode.Polite }
-    when {
-        access == EditorAccess.READ_ONLY -> Text(
-            stringResource(R.string.editor_read_only),
-            Modifier.background(AppColors.Gray, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp).then(announced),
-            color = AppColors.Secondary,
-            fontSize = 12.sp
-        )
-        access == EditorAccess.UNSUPPORTED -> Column(
-            Modifier.fillMaxWidth().heightIn(min = 82.dp)
-                .background(AppColors.Background, RoundedCornerShape(8.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(stringResource(R.string.editor_read_only), color = AppColors.Text, fontSize = 14.sp)
-            Text(
-                stringResource(R.string.editor_unsupported),
-                announced,
-                color = AppColors.Secondary,
-                fontSize = 13.sp
-            )
-        }
-        status != null -> Text(stringResource(status), announced, color = AppColors.Secondary, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun DocumentOutline() {
-    Row(
-        Modifier.fillMaxWidth().alpha(DISABLED_CONTENT_ALPHA).heightIn(min = 36.dp)
-            .background(AppColors.Background, RoundedCornerShape(8.dp))
-            .testTag("editor_document_outline").semantics(mergeDescendants = true) { disabled() }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        AppIcon(R.drawable.ic_list_tree, AppColors.Text, Modifier.size(16.dp))
-        Text(stringResource(R.string.editor_document_outline), color = AppColors.Text, fontSize = 13.sp)
     }
 }
 

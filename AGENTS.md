@@ -1,7 +1,7 @@
 # AGENTS.md — Android
 Platform index. Read the common `AGENTS.md` (mobile-harness-engineering root) first; this adds only Android specifics.
 
-**Stack**: Kotlin · Jetpack Compose · Material 3 · Navigation Compose · Room · Hilt · KSP · Java 17 · minSdk 24 / targetSdk 34. Module: `app/`.
+**Stack**: Kotlin · Jetpack Compose · Material 3 · Navigation Compose · Room · Hilt · KSP · Java 17 · minSdk 29 / targetSdk 34. Module: `app/`.
 
 **Load**: L1 rule `ARCH`; UI work rule `SUI`; SEC triggers rule `SEC` (resolve IDs with the common `.agents/project-rules.yml`). This repo's `.agents/rules/` and `.agents/skills/` (`android-*`, `ui-verification`, `security-and-hardening`) hold the Android detail behind the common ones; `harness/scripts/` holds the Android gates.
 

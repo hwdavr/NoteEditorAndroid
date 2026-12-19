@@ -60,8 +60,13 @@ data class EditorUiState(
     val isFavorite: Boolean = false,
     val actionRunning: Boolean = false,
     // True once the note is known to exist remotely with nothing waiting to be sent.
-    val synced: Boolean = false
-)
+    val synced: Boolean = false,
+    // True while the favorite or archive failure dialog is up; like any dialog it hides the passive status.
+    val actionFailureShown: Boolean = false
+) {
+    // The top-bar status and the draft banner, derived from the fields above.
+    val display: EditorStatusDisplay get() = deriveEditorStatus(this)
+}
 
 // PROMPT is the dialog, DRAFT the conflicting text, LATEST the saved version, ERROR a failed load of that version.
 enum class ConflictView { PROMPT, DRAFT, LATEST, ERROR }
@@ -149,7 +154,8 @@ class EditorViewModel(
             loading = false,
             status = if (unsent != null) DraftStatus.SAVED else DraftStatus.NONE,
             conflict = conflict,
-            isFavorite = remote?.isFavorite == true
+            isFavorite = remote?.isFavorite == true,
+            actionFailureShown = mutableState.value.actionFailureShown
         )
         publishTarget()
         if (unsent != null && !unsent.sync.conflict && access == EditorAccess.EDITABLE) synchronize()
@@ -273,7 +279,12 @@ class EditorViewModel(
     }
 
     fun retrySave() {
-        mutableState.value = mutableState.value.copy(saveError = false)
+        // A failed draft write shows as saving again, so a repeated failure shows (and is announced) again.
+        val current = mutableState.value
+        mutableState.value = current.copy(
+            saveError = false,
+            status = if (current.status == DraftStatus.ERROR) DraftStatus.WRITING else current.status
+        )
         viewModelScope.launch { if (persistPending()) synchronize() }
     }
 
@@ -366,6 +377,10 @@ class EditorViewModel(
                 null
             }
         )
+    }
+
+    fun actionFailureShown(shown: Boolean) {
+        mutableState.value = mutableState.value.copy(actionFailureShown = shown)
     }
 
     fun actionRunning(running: Boolean) {
