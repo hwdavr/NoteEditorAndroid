@@ -120,6 +120,35 @@ class EditorViewModelFormatGuardTest {
         assertTrue(model.state.value.formatRowOpen)
     }
 
+    // note-editor#AC-083
+    @Test
+    fun historyIsDisabledAndInertForReadOnlyNotesAndDuringRecovery() {
+        coEvery { repository.load(ID, 1) } returns note(EditorContentAccess.READ_ONLY)
+        val readOnly = open(EditorAccess.READ_ONLY)
+        readOnly.bodyEdited("Attempt", TextSelection.cursor(7))
+        readOnly.replayHistory(forward = false)
+        readOnly.replayHistory(forward = true)
+        assertEquals("Saved body", readOnly.state.value.body.text)
+        assertFalse(readOnly.state.value.canUndo)
+        assertFalse(readOnly.state.value.canRedo)
+        assertTrue(store.records.isEmpty())
+
+        coEvery { repository.load(ID, 1) } returns note(EditorContentAccess.EDITABLE)
+        remote.onSave = { RemoteWrite.Conflict }
+        remote.onRead = { RemoteRead.Found(RemoteNote("Theirs", "Their body", 5)) }
+        val model = open(EditorAccess.EDITABLE)
+        model.bodyEdited("First", TextSelection.cursor(5))
+        assertEquals(ConflictView.PROMPT, model.state.value.conflict?.view)
+        val saves = remote.saves.size
+
+        model.replayHistory(forward = false)
+        model.replayHistory(forward = true)
+
+        assertEquals("First", model.state.value.body.text)
+        assertFalse(model.state.value.formatEnabled)
+        assertEquals(saves, remote.saves.size)
+    }
+
     // note-editor#AC-078 note-editor#AC-077
     @Test
     fun theConflictingDraftKeepsItsMarksAndCopyDraftCopiesPlainText() {

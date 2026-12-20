@@ -255,10 +255,10 @@ class EditorViewModelTest {
     fun moreSheetCanBeShownAndDismissed() {
         val model = viewModel(EditorInitialNote(NOTE_ID, access = EditorAccess.READ_ONLY, isNew = true))
 
-        model.showMore()
+        model.setMore(true)
         assertTrue(model.state.value.more)
 
-        model.dismissMore()
+        model.setMore(false)
         assertFalse(model.state.value.more)
     }
 

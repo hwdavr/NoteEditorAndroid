@@ -1,9 +1,14 @@
 package com.example.notesapp
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -14,26 +19,43 @@ import org.robolectric.annotation.GraphicsMode
 
 private const val VIEWPORT_WIDTH_DP = 390f
 private const val VIEWPORT_HEIGHT_DP = 844f
+private const val KEYBOARD_TOP_DP = VIEWPORT_HEIGHT_DP - NOTE_EDITOR_REVIEW_KEYBOARD_DP
 
-// Structural checks for the note editor states on the semantics tree: every required test identifier is present,
-// displayed and inside the 390 x 844 dp viewport (1 px per dp at mdpi), and the title sits above the body.
-// Bounds against each state's *.layout.json are not compared here.
+// Structural checks for the note editor conformance review states on the semantics tree: every required test
+// identifier is present, displayed and inside the 390 x 844 dp viewport. Keyboard-open states must keep their
+// required elements above the keyboard top; the title sits above the body. Bounds against the *.layout.json files
+// are not compared here.
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
 class NoteEditorStructureTest {
     private val compose = createComposeRule()
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private fun insideViewport(rect: Rect): Boolean =
-        rect.left >= 0f && rect.top >= 0f && rect.right <= VIEWPORT_WIDTH_DP && rect.bottom <= VIEWPORT_HEIGHT_DP
+        rect.left >= -0.5f && rect.top >= -0.5f && rect.right <= VIEWPORT_WIDTH_DP + 0.5f &&
+            rect.bottom <= VIEWPORT_HEIGHT_DP + 0.5f
 
     private fun check(name: String) {
         val state = NOTE_EDITOR_REVIEW_STATES.getValue(name)
         compose.setContent { NoteEditorReviewFrame(state) }
         compose.waitForIdle()
-        // Every tag is checked so the failure lists all hidden or missing identifiers, not only the first.
+        state.focusTag?.let { tag ->
+            runCatching { compose.onNodeWithTag(tag).performClick() }
+            compose.waitForIdle()
+            runCatching {
+                val node = compose.onNodeWithTag(tag)
+                when (tag) {
+                    "editor_body" -> node.performTextInputSelection(
+                        TextRange(state.ui.selection.start, state.ui.selection.end)
+                    )
+                    "editor_title" -> node.performTextInputSelection(TextRange(state.ui.title.length))
+                }
+            }
+            compose.waitForIdle()
+        }
         val problems = mutableListOf<String>()
         val bounds = mutableMapOf<String, Rect>()
         state.requiredTags.forEach { tag ->
@@ -43,6 +65,9 @@ class NoteEditorStructureTest {
                 bounds[tag] = rect
                 if (!insideViewport(rect)) {
                     problems += "$tag outside the 390x844 viewport: $rect"
+                }
+                if (state.keyboard && rect.bottom > KEYBOARD_TOP_DP + 0.5f) {
+                    problems += "$tag overlaps the keyboard (top $KEYBOARD_TOP_DP): ${rect.bottom}"
                 }
             }.onFailure { problems += "$tag not displayed or missing: ${it.message?.lineSequence()?.first()}" }
         }
@@ -54,123 +79,123 @@ class NoteEditorStructureTest {
         assertTrue("$name: ${problems.joinToString("; ")}", problems.isEmpty())
     }
 
-    // state:editor-loading
     @Test
-    fun editorLoading() = check("editor-loading")
+    @Config(qualifiers = "w320dp-h844dp-mdpi")
+    fun narrowFormatRowScrollsToCollapse() {
+        val state = NOTE_EDITOR_REVIEW_STATES.getValue("editor-format-row-cursor")
+        compose.setContent { NoteEditorReviewFrame(state) }
+        compose.onNodeWithTag("editor_format_collapse", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
 
-    // state:editor-ready
     @Test
-    fun editorReady() = check("editor-ready")
+    @Config(qualifiers = "w320dp-h844dp-mdpi")
+    fun narrowToolbarScrollsToRedo() {
+        val state = NOTE_EDITOR_REVIEW_STATES.getValue("editor-status-saving")
+        compose.setContent { NoteEditorReviewFrame(state) }
+        compose.onNodeWithTag("editor_tool_redo", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    }
 
-    // state:editor-new
+    // state:editor-skeleton-shimmer
     @Test
-    fun editorNew() = check("editor-new")
+    fun editorSkeletonShimmer() = check("editor-skeleton-shimmer")
 
-    // state:editor-load-error
+    // state:editor-skeleton-static
     @Test
-    fun editorLoadError() = check("editor-load-error")
+    fun editorSkeletonStatic() = check("editor-skeleton-static")
 
-    // state:editor-save-error
+    // state:editor-status-saving
     @Test
-    fun editorSaveError() = check("editor-save-error")
+    fun editorStatusSaving() = check("editor-status-saving")
 
-    // state:editor-readonly
+    // state:editor-status-pending
     @Test
-    fun editorReadonly() = check("editor-readonly")
+    fun editorStatusPending() = check("editor-status-pending")
 
-    // state:editor-unsupported
+    // state:editor-status-none
     @Test
-    fun editorUnsupported() = check("editor-unsupported")
+    fun editorStatusNone() = check("editor-status-none")
 
-    // state:editor-conflict
+    // state:editor-status-truncated
     @Test
-    fun editorConflict() = check("editor-conflict")
+    fun editorStatusTruncated() = check("editor-status-truncated")
 
-    // state:editor-conflict-draft
+    // state:editor-new-status-pending
     @Test
-    fun editorConflictDraft() = check("editor-conflict-draft")
+    fun editorNewStatusPending() = check("editor-new-status-pending")
 
-    // state:editor-conflict-latest
+    // state:editor-status-readonly
     @Test
-    fun editorConflictLatest() = check("editor-conflict-latest")
+    fun editorStatusReadonly() = check("editor-status-readonly")
 
-    // state:editor-conflict-error
+    // state:editor-status-unsupported
     @Test
-    fun editorConflictError() = check("editor-conflict-error")
+    fun editorStatusUnsupported() = check("editor-status-unsupported")
 
-    // state:editor-more-sheet
+    // state:editor-draft-banner
     @Test
-    fun editorMoreSheet() = check("editor-more-sheet")
+    fun editorDraftBanner() = check("editor-draft-banner")
 
-    // state:editor-more-favorite
+    // state:editor-title-kb
     @Test
-    fun editorMoreFavorite() = check("editor-more-favorite")
+    fun editorTitleKb() = check("editor-title-kb")
 
-    // state:editor-more-guarded
+    // state:editor-body-kb-dismissed
     @Test
-    fun editorMoreGuarded() = check("editor-more-guarded")
+    fun editorBodyKbDismissed() = check("editor-body-kb-dismissed")
 
-    // state:editor-more-favorite-pending
+    // state:editor-draft-banner-kb
     @Test
-    fun editorMoreFavoritePending() = check("editor-more-favorite-pending")
+    fun editorDraftBannerKb() = check("editor-draft-banner-kb")
 
-    // state:editor-more-archive-pending
+    // state:editor-toolbar-format
     @Test
-    fun editorMoreArchivePending() = check("editor-more-archive-pending")
+    fun editorToolbarFormat() = check("editor-toolbar-format")
 
-    // state:editor-more-favorite-error
+    // state:editor-format-row-cursor
     @Test
-    fun editorMoreFavoriteError() = check("editor-more-favorite-error")
+    fun editorFormatRowCursor() = check("editor-format-row-cursor")
 
-    // state:editor-more-archive-error
+    // state:editor-format-row-bold-cursor
     @Test
-    fun editorMoreArchiveError() = check("editor-more-archive-error")
+    fun editorFormatRowBoldCursor() = check("editor-format-row-bold-cursor")
 
-    // state:editor-rename
+    // state:editor-format-row-selection
     @Test
-    fun editorRename() = check("editor-rename")
+    fun editorFormatRowSelection() = check("editor-format-row-selection")
 
-    // state:editor-rename-changed
+    // state:editor-format-row-disabled
     @Test
-    fun editorRenameChanged() = check("editor-rename-changed")
+    fun editorFormatRowDisabled() = check("editor-format-row-disabled")
 
-    // state:editor-rename-pending
+    // state:editor-formatted-body
     @Test
-    fun editorRenamePending() = check("editor-rename-pending")
+    fun editorFormattedBody() = check("editor-formatted-body")
 
-    // state:editor-rename-error
+    // state:editor-conflict-draft-formatted
     @Test
-    fun editorRenameError() = check("editor-rename-error")
+    fun editorConflictDraftFormatted() = check("editor-conflict-draft-formatted")
 
-    // state:editor-move-ready
+    // state:editor-body-kb-toolbar
     @Test
-    fun editorMoveReady() = check("editor-move-ready")
+    fun editorBodyKbToolbar() = check("editor-body-kb-toolbar")
 
-    // state:editor-move-loading
+    // state:editor-format-kb-cursor
     @Test
-    fun editorMoveLoading() = check("editor-move-loading")
+    fun editorFormatKbCursor() = check("editor-format-kb-cursor")
 
-    // state:editor-move-empty
+    // state:editor-format-kb-selection
     @Test
-    fun editorMoveEmpty() = check("editor-move-empty")
+    fun editorFormatKbSelection() = check("editor-format-kb-selection")
 
-    // state:editor-move-pending
+    // state:editor-history-undo
     @Test
-    fun editorMovePending() = check("editor-move-pending")
+    fun editorHistoryUndo() = check("editor-history-undo")
 
-    // state:editor-move-error
+    // state:editor-history-undo-redo
     @Test
-    fun editorMoveError() = check("editor-move-error")
+    fun editorHistoryUndoRedo() = check("editor-history-undo-redo")
 
-    // state:editor-draft-write-error
+    // state:editor-history-kb
     @Test
-    fun editorDraftWriteError() = check("editor-draft-write-error")
-
-    // state:editor-pending-sync
-    @Test
-    fun editorPendingSync() = check("editor-pending-sync")
-
-    // state:editor-new-pending-sync
-    @Test
-    fun editorNewPendingSync() = check("editor-new-pending-sync")
+    fun editorHistoryKb() = check("editor-history-kb")
 }

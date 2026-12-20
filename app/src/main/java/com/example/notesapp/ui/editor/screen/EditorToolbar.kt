@@ -2,6 +2,7 @@ package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,17 +58,30 @@ internal fun Modifier.toolTarget(tag: String, description: String, enabled: Bool
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }
 
-// Nine tools share the rail equally. Only Format acts: it opens the format row on an editable note. The other six and
-// Undo and Redo are visible and disabled until their own slices.
+@Composable
+internal fun Modifier.scrollableEditorRail(height: Int): Modifier =
+    fillMaxWidth().height(height.dp).background(AppColors.Surface, RoundedCornerShape(16.dp))
+        .horizontalScroll(rememberScrollState()).widthIn(min = 358.dp)
+
+private val DisabledEditorTool: () -> Unit = {}
+
 @Composable
 private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(AppColors.Surface, RoundedCornerShape(16.dp)),
+        Modifier.scrollableEditorRail(48),
         verticalAlignment = Alignment.CenterVertically
     ) {
         EditorActions.toolbar.forEach { action ->
-            val format = action.tag == FORMAT_TOOL_TAG
-            ToolTile(action, format && state.formatEnabled) { callbacks.formatRow(true) }
+            when (action.tag) {
+                FORMAT_TOOL_TAG -> ToolTile(action, state.formatEnabled) { callbacks.formatRow(true) }
+                "editor_tool_undo" -> ToolTile(action, state.formatEnabled && state.canUndo) {
+                    callbacks.history(false)
+                }
+                "editor_tool_redo" -> ToolTile(action, state.formatEnabled && state.canRedo) {
+                    callbacks.history(true)
+                }
+                else -> ToolTile(action, false, DisabledEditorTool)
+            }
         }
     }
 }
@@ -83,8 +100,24 @@ private fun RowScope.ToolTile(action: EditorAction, enabled: Boolean, onClick: (
                 fontWeight = FontWeight.Normal,
                 maxLines = 1
             )
+        } else if (action.tag in toolbarDesignIcons) {
+            Icon(
+                painterResource(toolbarDesignIcons.getValue(action.tag)),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = AppColors.Text
+            )
         } else {
             Icon(action.icon, contentDescription = null, modifier = Modifier.size(21.dp), tint = AppColors.Text)
         }
     }
 }
+
+private val toolbarDesignIcons = mapOf(
+    "editor_tool_add" to R.drawable.editor_tool_add,
+    "editor_tool_checklist" to R.drawable.editor_tool_checklist,
+    "editor_tool_link" to R.drawable.editor_tool_link,
+    "editor_tool_comment" to R.drawable.editor_tool_comment,
+    "editor_tool_undo" to R.drawable.editor_tool_undo,
+    "editor_tool_redo" to R.drawable.editor_tool_redo
+)

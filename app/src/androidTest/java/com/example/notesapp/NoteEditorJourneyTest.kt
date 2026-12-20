@@ -1,5 +1,6 @@
 package com.example.notesapp
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -96,6 +97,56 @@ class NoteEditorJourneyTest {
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.onNodeWithTag(EDITOR_BODY).assertTextContains("Local recovery draft")
         compose.onNodeWithTag(EDITOR_STATUS).assertIsDisplayed()
+    }
+
+    // note-editor#AC-009 note-editor#AC-010 state:UI-24 state:UI-25 state:UI-26
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun undoRedoShortcutsAndToolbarRoundTripThenReopenWithFreshHistory() {
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.onNodeWithTag(HOME_ADD).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
+        val body = compose.onNodeWithTag(EDITOR_BODY)
+        val undo = compose.onNodeWithTag("editor_tool_undo")
+        val redo = compose.onNodeWithTag("editor_tool_redo")
+        body.performClick().performTextInput("History original")
+        undo.assertIsEnabled()
+        // Hardware shortcuts go to the focused app window; close the soft IME so it cannot consume the key first.
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        body.performClick()
+        Espresso.closeSoftKeyboard()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        sendHistoryKey(KeyEvent.KEYCODE_Z)
+        assertEquals("", body.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        sendHistoryKey(KeyEvent.KEYCODE_Y)
+        body.assertTextContains("History original")
+        sendHistoryKey(KeyEvent.KEYCODE_Z)
+        sendHistoryKey(KeyEvent.KEYCODE_Z, KeyEvent.META_SHIFT_ON)
+        body.assertTextContains("History original")
+        compose.onNodeWithTag("editor_title").performTextInput("History title")
+        body.performClick()
+        undo.performClick()
+        redo.assertIsEnabled().performClick()
+        body.assertTextContains("History original")
+        undo.performClick()
+        compose.onNodeWithTag(EDITOR_BACK).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("History title"), WAIT_MILLIS)
+        compose.onNodeWithText("History title").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
+        assertEquals("", body.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        undo.assertIsNotEnabled()
+        redo.assertIsNotEnabled()
+    }
+
+    private fun sendHistoryKey(code: Int, modifiers: Int = 0) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val time = SystemClock.uptimeMillis()
+        val meta = KeyEvent.META_CTRL_ON or modifiers
+        instrumentation.sendKeySync(KeyEvent(time, time, KeyEvent.ACTION_DOWN, code, 0, meta))
+        instrumentation.sendKeySync(KeyEvent(time, time, KeyEvent.ACTION_UP, code, 0, meta))
+        compose.waitForIdle()
     }
 
     // note-editor#AC-016
@@ -342,7 +393,8 @@ class NoteEditorJourneyTest {
         compose.waitUntil(WAIT_MILLIS) { gapAboveKeyboard("editor_tool_add") in 0f..TOOLBAR_GAP_PX }
 
         compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
-        assertTrue("Toolbar directly above the keyboard", gapAboveKeyboard("editor_tool_add") in 0f..TOOLBAR_GAP_PX)
+        assertTrue("Toolbar is not below the keyboard top", gapAboveKeyboard("editor_tool_add") >= 0f)
+        assertTrue("Toolbar is above the keyboard", gapAboveKeyboard("editor_tool_add") <= TOOLBAR_GAP_PX)
         compose.onNodeWithTag("editor_title").performClick()
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithTag("editor_tool_add").fetchSemanticsNodes().isEmpty() }
         Espresso.closeSoftKeyboard()

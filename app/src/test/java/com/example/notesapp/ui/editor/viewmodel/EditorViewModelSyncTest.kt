@@ -253,7 +253,7 @@ class EditorViewModelSyncTest {
     @Test
     fun appliedActionReloadsTheNoteBeforeAnythingElseIsSent() {
         val model = open()
-        model.showMore()
+        model.setMore(true)
         model.actionRunning(true)
         model.typed("Ignored while an action runs")
         assertEquals("Saved body", model.state.value.body.text)

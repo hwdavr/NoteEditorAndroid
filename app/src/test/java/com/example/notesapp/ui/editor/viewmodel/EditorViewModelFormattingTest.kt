@@ -61,6 +61,69 @@ class EditorViewModelFormattingTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    // note-editor#AC-052 note-editor#AC-053 note-editor#AC-054 note-editor#AC-082
+    @Test
+    fun undoAndRedoPersistBodyWithoutChangingTitleAndReopenResetsHistory() {
+        val model = open()
+        assertTrue(!model.state.value.canUndo && !model.state.value.canRedo)
+        model.titleChanged("Renamed")
+        assertTrue(!model.state.value.canUndo)
+        model.bodyEdited("First", TextSelection.cursor(5))
+        model.replayHistory(forward = false)
+        assertEquals("Saved body", store.records.getValue(ID).body)
+        assertEquals("Renamed", store.records.getValue(ID).title)
+        assertTrue(model.state.value.canRedo)
+        model.replayHistory(forward = true)
+        assertEquals("First", store.records.getValue(ID).body)
+        assertEquals("Renamed", store.records.getValue(ID).title)
+        model.replayHistory(forward = false)
+        model.bodyEdited("Other", TextSelection.cursor(5))
+        assertTrue(!model.state.value.canRedo)
+        val reopened = open()
+        assertEquals("Other", reopened.state.value.body.text)
+        assertTrue(!reopened.state.value.canUndo && !reopened.state.value.canRedo)
+    }
+
+    // note-editor#AC-082
+    @Test
+    fun historyResetsWhenTheLatestVersionIsShownAfterAConflict() {
+        remote.onSave = { RemoteWrite.Conflict }
+        remote.onRead = { RemoteRead.Found(RemoteNote("Theirs", "Their body", 5)) }
+        val model = open()
+        model.bodyEdited("First", TextSelection.cursor(5))
+        assertTrue(model.state.value.canUndo)
+        assertEquals(ConflictView.PROMPT, model.state.value.conflict?.view)
+
+        model.viewLatest()
+
+        assertEquals(ConflictView.LATEST, model.state.value.conflict?.view)
+        assertEquals("Their body", model.state.value.body.text)
+        assertFalse(model.state.value.canUndo)
+        assertFalse(model.state.value.canRedo)
+        model.replayHistory(forward = false)
+        assertEquals("Their body", model.state.value.body.text)
+    }
+
+    // note-editor#AC-082
+    @Test
+    fun historyResetsWhenNewerSavedContentReplacesTheEditor() {
+        remote.onSave = { remote.saved(it, 2) }
+        val model = open()
+        model.bodyEdited("First", TextSelection.cursor(5))
+        assertTrue(model.state.value.canUndo)
+        coEvery { repository.load(ID, 1) } returns note(
+            listOf(NoteParagraph("p1", "Newer saved body"))
+        )
+
+        model.actionApplied()
+
+        assertEquals("Newer saved body", model.state.value.body.text)
+        assertFalse(model.state.value.canUndo)
+        assertFalse(model.state.value.canRedo)
+        model.replayHistory(forward = false)
+        assertEquals("Newer saved body", model.state.value.body.text)
+    }
+
     // note-editor#AC-073 note-editor#AC-002
     @Test
     fun aToggleAtACursorChoosesTypingMarksAndIsNotAnEdit() {

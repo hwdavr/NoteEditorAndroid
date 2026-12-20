@@ -1,6 +1,12 @@
 package com.example.notesapp.roborazzi
 
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import com.example.notesapp.NOTE_EDITOR_REVIEW_STATES
 import com.example.notesapp.NoteEditorReviewFrame
 import com.example.notesapp.withRobolectricComposeHost
@@ -13,146 +19,170 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Review captures for the note editor states, at the design frame viewport (390x844 dp, 1x).
-// Captures are written to the workspace evidence folder; they are reviewed, never compared pixel by pixel.
-private const val EVIDENCE = "../../.scratch/2026-12-13-note-editor/evidence/android/ui"
+// Review captures for the note editor conformance review states, at the design frame viewport (390x844 dp, 1x).
+// Captures go to the workspace evidence folder; they are reviewed beside the design, never compared pixel by pixel.
+private const val EVIDENCE = "../../.scratch/2026-12-19-note-editor-formatting/evidence/android/ui"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalTestApi::class)
 class NoteEditorReviewCaptureTest {
     private val compose = createComposeRule()
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
-    private fun capture(name: String) {
+    private fun capture(name: String, outputName: String = name, scrollTo: String? = null) {
         val state = NOTE_EDITOR_REVIEW_STATES.getValue(name)
         val directory = File(EVIDENCE).canonicalFile.apply { mkdirs() }
-        val path = File(directory, "$name.png").absolutePath
+        val path = File(directory, "$outputName.png").absolutePath
         compose.mainClock.autoAdvance = false
         compose.setContent { NoteEditorReviewFrame(state) }
-        compose.mainClock.advanceTimeBy(600)
+        compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
+        state.focusTag?.let { tag ->
+            runCatching { compose.onNodeWithTag(tag).performClick() }
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+            // A tap moves the caret to the tap point; restore the state's caret or selection for the capture.
+            val node = compose.onNodeWithTag(tag)
+            when (tag) {
+                "editor_body" -> node.performTextInputSelection(
+                    TextRange(state.ui.selection.start, state.ui.selection.end)
+                )
+                "editor_title" -> node.performTextInputSelection(TextRange(state.ui.title.length))
+            }
+            compose.mainClock.advanceTimeBy(100)
+            compose.waitForIdle()
+        }
+        // Keep the caret inside its visible blink phase (the default 500 ms blink starts off at 600 ms).
+        compose.mainClock.advanceTimeBy(100)
+        compose.waitForIdle()
+        scrollTo?.let {
+            compose.onNodeWithTag(it, useUnmergedTree = true).performScrollTo()
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+        }
         captureScreenRoboImage(path)
     }
 
-    // state:editor-loading
     @Test
-    fun editorLoading() = capture("editor-loading")
+    @Config(qualifiers = "w320dp-h700dp-mdpi")
+    fun narrowToolbarStart() = capture("editor-toolbar-format", "narrow-toolbar-start")
 
-    // state:editor-ready
     @Test
-    fun editorReady() = capture("editor-ready")
+    @Config(qualifiers = "w320dp-h700dp-mdpi")
+    fun narrowToolbarEnd() = capture("editor-toolbar-format", "narrow-toolbar-end", "editor_tool_redo")
 
-    // state:editor-new
     @Test
-    fun editorNew() = capture("editor-new")
+    @Config(qualifiers = "w320dp-h700dp-mdpi")
+    fun narrowFormatStart() = capture("editor-format-row-cursor", "narrow-format-start")
 
-    // state:editor-load-error
     @Test
-    fun editorLoadError() = capture("editor-load-error")
+    @Config(qualifiers = "w320dp-h700dp-mdpi")
+    fun narrowFormatEnd() = capture("editor-format-row-cursor", "narrow-format-end", "editor_format_collapse")
 
-    // state:editor-save-error
+    // state:editor-skeleton-shimmer
     @Test
-    fun editorSaveError() = capture("editor-save-error")
+    fun editorSkeletonShimmer() = capture("editor-skeleton-shimmer")
 
-    // state:editor-readonly
+    // state:editor-skeleton-static
     @Test
-    fun editorReadonly() = capture("editor-readonly")
+    fun editorSkeletonStatic() = capture("editor-skeleton-static")
 
-    // state:editor-unsupported
+    // state:editor-status-saving
     @Test
-    fun editorUnsupported() = capture("editor-unsupported")
+    fun editorStatusSaving() = capture("editor-status-saving")
 
-    // state:editor-conflict
+    // state:editor-status-pending
     @Test
-    fun editorConflict() = capture("editor-conflict")
+    fun editorStatusPending() = capture("editor-status-pending")
 
-    // state:editor-conflict-draft
+    // state:editor-status-none
     @Test
-    fun editorConflictDraft() = capture("editor-conflict-draft")
+    fun editorStatusNone() = capture("editor-status-none")
 
-    // state:editor-conflict-latest
+    // state:editor-status-truncated
     @Test
-    fun editorConflictLatest() = capture("editor-conflict-latest")
+    fun editorStatusTruncated() = capture("editor-status-truncated")
 
-    // state:editor-conflict-error
+    // state:editor-new-status-pending
     @Test
-    fun editorConflictError() = capture("editor-conflict-error")
+    fun editorNewStatusPending() = capture("editor-new-status-pending")
 
-    // state:editor-more-sheet
+    // state:editor-status-readonly
     @Test
-    fun editorMoreSheet() = capture("editor-more-sheet")
+    fun editorStatusReadonly() = capture("editor-status-readonly")
 
-    // state:editor-more-favorite
+    // state:editor-status-unsupported
     @Test
-    fun editorMoreFavorite() = capture("editor-more-favorite")
+    fun editorStatusUnsupported() = capture("editor-status-unsupported")
 
-    // state:editor-more-guarded
+    // state:editor-draft-banner
     @Test
-    fun editorMoreGuarded() = capture("editor-more-guarded")
+    fun editorDraftBanner() = capture("editor-draft-banner")
 
-    // state:editor-more-favorite-pending
+    // state:editor-title-kb
     @Test
-    fun editorMoreFavoritePending() = capture("editor-more-favorite-pending")
+    fun editorTitleKb() = capture("editor-title-kb")
 
-    // state:editor-more-archive-pending
+    // state:editor-body-kb-dismissed
     @Test
-    fun editorMoreArchivePending() = capture("editor-more-archive-pending")
+    fun editorBodyKbDismissed() = capture("editor-body-kb-dismissed")
 
-    // state:editor-more-favorite-error
+    // state:editor-draft-banner-kb
     @Test
-    fun editorMoreFavoriteError() = capture("editor-more-favorite-error")
+    fun editorDraftBannerKb() = capture("editor-draft-banner-kb")
 
-    // state:editor-more-archive-error
+    // state:editor-toolbar-format
     @Test
-    fun editorMoreArchiveError() = capture("editor-more-archive-error")
+    fun editorToolbarFormat() = capture("editor-toolbar-format")
 
-    // state:editor-rename
+    // state:editor-format-row-cursor
     @Test
-    fun editorRename() = capture("editor-rename")
+    fun editorFormatRowCursor() = capture("editor-format-row-cursor")
 
-    // state:editor-rename-changed
+    // state:editor-format-row-bold-cursor
     @Test
-    fun editorRenameChanged() = capture("editor-rename-changed")
+    fun editorFormatRowBoldCursor() = capture("editor-format-row-bold-cursor")
 
-    // state:editor-rename-pending
+    // state:editor-format-row-selection
     @Test
-    fun editorRenamePending() = capture("editor-rename-pending")
+    fun editorFormatRowSelection() = capture("editor-format-row-selection")
 
-    // state:editor-rename-error
+    // state:editor-format-row-disabled
     @Test
-    fun editorRenameError() = capture("editor-rename-error")
+    fun editorFormatRowDisabled() = capture("editor-format-row-disabled")
 
-    // state:editor-move-ready
+    // state:editor-formatted-body
     @Test
-    fun editorMoveReady() = capture("editor-move-ready")
+    fun editorFormattedBody() = capture("editor-formatted-body")
 
-    // state:editor-move-loading
+    // state:editor-conflict-draft-formatted
     @Test
-    fun editorMoveLoading() = capture("editor-move-loading")
+    fun editorConflictDraftFormatted() = capture("editor-conflict-draft-formatted")
 
-    // state:editor-move-empty
+    // state:editor-body-kb-toolbar
     @Test
-    fun editorMoveEmpty() = capture("editor-move-empty")
+    fun editorBodyKbToolbar() = capture("editor-body-kb-toolbar")
 
-    // state:editor-move-pending
+    // state:editor-format-kb-cursor
     @Test
-    fun editorMovePending() = capture("editor-move-pending")
+    fun editorFormatKbCursor() = capture("editor-format-kb-cursor")
 
-    // state:editor-move-error
+    // state:editor-format-kb-selection
     @Test
-    fun editorMoveError() = capture("editor-move-error")
+    fun editorFormatKbSelection() = capture("editor-format-kb-selection")
 
-    // state:editor-draft-write-error
+    // state:editor-history-undo
     @Test
-    fun editorDraftWriteError() = capture("editor-draft-write-error")
+    fun editorHistoryUndo() = capture("editor-history-undo")
 
-    // state:editor-pending-sync
+    // state:editor-history-undo-redo
     @Test
-    fun editorPendingSync() = capture("editor-pending-sync")
+    fun editorHistoryUndoRedo() = capture("editor-history-undo-redo")
 
-    // state:editor-new-pending-sync
+    // state:editor-history-kb
     @Test
-    fun editorNewPendingSync() = capture("editor-new-pending-sync")
+    fun editorHistoryKb() = capture("editor-history-kb")
 }

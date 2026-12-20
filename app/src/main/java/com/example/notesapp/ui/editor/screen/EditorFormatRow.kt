@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,7 +104,7 @@ private val CONTROLS = TAGS.indices.map { FormatControl(TAGS[it], NAMES[it], GLY
 @Composable
 internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
     Row(
-        Modifier.fillMaxWidth().height(52.dp).background(AppColors.Surface, RoundedCornerShape(16.dp)),
+        Modifier.scrollableEditorRail(52),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CONTROLS.forEach { control ->

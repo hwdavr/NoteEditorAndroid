@@ -17,7 +17,9 @@ internal data class EditorCallbacks(
     val recover: (EditorRecovery) -> Unit = {},
     val toggleMark: (Mark) -> Unit = {},
     val clearFormatting: () -> Unit = {},
-    val formatRow: (Boolean) -> Unit = {}
+    val formatRow: (Boolean) -> Unit = {},
+    val history: (Boolean) -> Unit = {},
+    val paste: (String, TextSelection) -> Unit = body
 )
 
 // The choices offered after a failed save or a conflict.

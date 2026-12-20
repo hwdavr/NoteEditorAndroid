@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -203,7 +206,7 @@ private fun NotePage(
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
         TitleField(state.title, callbacks.title, editable)
         Spacer(Modifier.height(3.dp))
-        BodyField(state, callbacks.body, editable, onBodyFocus)
+        BodyField(state, callbacks, editable, onBodyFocus)
         if (latest) {
             Spacer(Modifier.height(12.dp))
             ViewDraftButton { callbacks.recover(EditorRecovery.VIEW_DRAFT) }
@@ -238,44 +241,46 @@ private fun TitleField(value: String, onChange: (String) -> Unit, editable: Bool
 // moving a character. A change from the user is reported with its text and selection, and the field is reset only when
 // the model replaces the text itself (replaceToken). Pasted text arrives as plain text: only its characters are kept.
 @Composable
-private fun BodyField(
-    state: EditorUiState,
-    onEdit: (String, TextSelection) -> Unit,
-    editable: Boolean,
-    onFocus: (Boolean) -> Unit
-) {
+private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable: Boolean, onFocus: (Boolean) -> Unit) {
     val style = TextStyle(color = AppColors.Text, fontSize = 14.sp)
     var field by remember(state.replaceToken) {
         mutableStateOf(TextFieldValue(state.body.text, TextRange(state.selection.start, state.selection.end)))
     }
     val marks = remember(state.body) { StyledTextTransformation(state.body) }
-    BasicTextField(
-        value = field,
-        onValueChange = { next ->
-            val previous = field
-            field = if (next.annotatedString.spanStyles.isEmpty()) next else next.copy(AnnotatedString(next.text))
-            // A change of only the composing range is neither a text change nor a selection change.
-            if (next.text != previous.text || next.selection != previous.selection) {
-                onEdit(next.text, TextSelection(next.selection.start, next.selection.end))
-            }
-        },
-        readOnly = !editable, singleLine = false, textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
-        visualTransformation = marks,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
-            .onFocusChanged { onFocus(it.isFocused) },
-        decorationBox = { inner ->
-            Box(Modifier.heightIn(min = 48.dp), Alignment.TopStart) {
-                if (field.text.isEmpty()) {
-                    Text(
-                        stringResource(R.string.editor_start_writing),
-                        style = style.copy(color = AppColors.Secondary)
-                    )
+    val clipboard = LocalClipboardManager.current
+    val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
+    CompositionLocalProvider(LocalClipboardManager provides pasteTracker) {
+        BasicTextField(
+            value = field,
+            onValueChange = { next ->
+                field = if (next.annotatedString.spanStyles.isEmpty()) next else next.copy(AnnotatedString(next.text))
+                // A change of only the composing range is neither a text change nor a selection change.
+                val pasted = pasteTracker.consume()
+                val modelSelection = TextRange(state.selection.start, state.selection.end)
+                if (next.composition == null && (next.text != state.body.text || next.selection != modelSelection)) {
+                    val selection = TextSelection(next.selection.start, next.selection.end)
+                    if (pasted) callbacks.paste(next.text, selection) else callbacks.body(next.text, selection)
                 }
-                inner()
+            },
+            readOnly = !editable, singleLine = false, textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
+            visualTransformation = marks,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
+                .onFocusChanged { onFocus(it.isFocused) }
+                .onPreviewKeyEvent { handleEditorHistoryKey(it, callbacks, editable && field.composition == null) },
+            decorationBox = { inner ->
+                Box(Modifier.heightIn(min = 48.dp), Alignment.TopStart) {
+                    if (field.text.isEmpty()) {
+                        Text(
+                            stringResource(R.string.editor_start_writing),
+                            style = style.copy(color = AppColors.Secondary)
+                        )
+                    }
+                    inner()
+                }
             }
-        }
-    )
+        )
+    }
 }
 
 internal data class EditorAction(val icon: ImageVector, val label: Int, val tag: String)

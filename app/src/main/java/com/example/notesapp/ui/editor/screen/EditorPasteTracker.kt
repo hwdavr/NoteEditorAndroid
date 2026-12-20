@@ -1,0 +1,30 @@
+package com.example.notesapp.ui.editor.screen
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+
+// Compose reads clipboard text in its paste action and uses hasText to decide whether to show Paste.
+internal class EditorPasteTracker(private val clipboard: ClipboardManager) : ClipboardManager by clipboard {
+    private var pasted = false
+
+    override fun getText(): AnnotatedString? = clipboard.getText().also { pasted = it != null }
+
+    fun consume(): Boolean = pasted.also { pasted = false }
+}
+
+internal fun handleEditorHistoryKey(event: KeyEvent, callbacks: EditorCallbacks, available: Boolean): Boolean {
+    if (!event.isCtrlPressed || event.isAltPressed) return false
+    if (event.key != Key.Z && event.key != Key.Y) return false
+    if (event.type == KeyEventType.KeyDown && available) {
+        callbacks.history(event.key == Key.Y || event.isShiftPressed)
+    }
+    return true
+}

@@ -37,7 +37,7 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
         if (itemState.errorDialog && pendingChange != null) {
             failedChange = pendingChange
             pendingChange = null
-            viewModel.dismissMore()
+            viewModel.setMore(false)
             items.dismissError()
         }
     }
@@ -45,7 +45,7 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
     val busy = (itemState.sheet as? ItemSheetUi.Actions)?.busy
     BackHandler {
         when {
-            state.more -> if (busy == null) viewModel.dismissMore()
+            state.more -> if (busy == null) viewModel.setMore(false)
             state.saveError -> onBack()
             !state.leaveError -> viewModel.back()
         }
@@ -59,13 +59,13 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
         state,
         EditorCallbacks(
             viewModel::titleChanged,
-            viewModel::bodyEdited,
+            { text, selection -> viewModel.bodyEdited(text, selection) },
             viewModel::back,
             {
                 focusManager.clearFocus()
-                viewModel.showMore()
+                viewModel.setMore(true)
             },
-            viewModel::dismissMore,
+            { viewModel.setMore(false) },
             { choice ->
                 when (choice) {
                     EditorManage.FAVORITE -> {
@@ -73,11 +73,11 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
                         start(items::toggleFavorite)
                     }
                     EditorManage.MOVE -> {
-                        viewModel.dismissMore()
+                        viewModel.setMore(false)
                         start(items::openMove)
                     }
                     EditorManage.RENAME -> {
-                        viewModel.dismissMore()
+                        viewModel.setMore(false)
                         start(items::startRename)
                     }
                     EditorManage.ARCHIVE -> {
@@ -99,7 +99,9 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
             },
             viewModel::toggleMark,
             viewModel::clearFormatting,
-            viewModel::setFormatRowOpen
+            viewModel::setFormatRowOpen,
+            viewModel::replayHistory,
+            { text, selection -> viewModel.bodyEdited(text, selection, pasted = true) }
         ),
         busy
     )

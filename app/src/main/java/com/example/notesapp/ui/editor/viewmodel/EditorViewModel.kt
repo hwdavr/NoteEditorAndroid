@@ -9,6 +9,7 @@ import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
+import com.example.notesapp.domain.notes.editor.richtext.EditHistory
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
@@ -57,6 +58,8 @@ data class EditorUiState(
     // Changes whenever the model replaces the text itself (load, latest version), so the field resets its value.
     val replaceToken: Long = 0,
     val formatRowOpen: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val access: EditorAccess = EditorAccess.READ_ONLY,
     val loading: Boolean = true,
     val loadError: Boolean = false,
@@ -117,6 +120,7 @@ class EditorViewModel(
     private var latest: RemoteNote? = null
     private var refreshing = false
     private var replacements = 0L
+    private val history = EditHistory()
 
     init {
         viewModelScope.launch {
@@ -129,6 +133,7 @@ class EditorViewModel(
 
     fun load() {
         if (mutableState.value.loading && loadStarted) return
+        history.clear()
         loadStarted = true
         mutableState.value = EditorUiState()
         viewModelScope.launch {
@@ -154,6 +159,7 @@ class EditorViewModel(
 
     // Unsent or conflicting draft text wins over the loaded note; an acknowledged record does not.
     private fun show(remote: EditorNote?, draft: EditorDraft?) {
+        history.clear()
         note = remote
         seed = DraftSync(remote?.version, remote?.paragraphs.orEmpty(), dirty = false)
         val unsent = draft?.takeIf { it.sync.dirty || it.sync.conflict }
@@ -197,6 +203,7 @@ class EditorViewModel(
     }
 
     private fun showSessionEnded() {
+        history.clear()
         note = null
         latest = null
         seed = DraftSync()
@@ -210,11 +217,22 @@ class EditorViewModel(
 
     // The body field reports its value and selection after each change. A new selection with the same text only moves
     // the cursor and ends a pending toggle; a changed text is an edit and the marks follow it (data-model.md section 2).
-    fun bodyEdited(text: String, selection: TextSelection) {
+    fun bodyEdited(text: String, selection: TextSelection, pasted: Boolean = false) {
         val current = mutableState.value
         if (!accepting) return
         val result = current.body.applyEdit(current.selection, text, selection, current.typingOverride)
-        edit(current.copy(body = result.text, selection = result.selection, typingOverride = result.typingOverride))
+        if (current.body == result.text && current.selection != selection) history.breakTypingRun()
+        val kind = when {
+            pasted -> EditHistory.Kind.PASTE
+            text.length < current.body.text.length -> EditHistory.Kind.DELETE
+            else -> EditHistory.Kind.TYPING
+        }
+        val next = current.copy(
+            body = result.text,
+            selection = result.selection,
+            typingOverride = result.typingOverride
+        )
+        edit(next, kind)
     }
 
     // A toggle on a selection changes the marks and is an edit; at a cursor it only chooses what typing gets.
@@ -222,7 +240,7 @@ class EditorViewModel(
         val current = mutableState.value
         if (!accepting) return
         val result = current.body.toggle(mark, current.selection, current.typingOverride)
-        edit(current.copy(body = result.text, typingOverride = result.typingOverride))
+        edit(current.copy(body = result.text, typingOverride = result.typingOverride), EditHistory.Kind.FORMAT)
     }
 
     // Body style: removes the marks of a selection (an edit); at a cursor, typing starts unmarked (not an edit).
@@ -230,7 +248,7 @@ class EditorViewModel(
         val current = mutableState.value
         if (!accepting) return
         val result = current.body.clear(current.selection)
-        edit(current.copy(body = result.text, typingOverride = result.typingOverride))
+        edit(current.copy(body = result.text, typingOverride = result.typingOverride), EditHistory.Kind.FORMAT)
     }
 
     fun setFormatRowOpen(open: Boolean) {
@@ -239,15 +257,32 @@ class EditorViewModel(
 
     // Applies a change to the title, text or marks. Only a change to those is an edit that is saved; a change to
     // nothing but the cursor or the typing marks is shown and nothing else.
-    private fun edit(next: EditorUiState) {
+    fun replayHistory(forward: Boolean) {
+        if (!accepting || !drafts.isBoundSessionCurrent()) return
+        val current = mutableState.value
+        val result = (if (forward) history.redo(current.body) else history.undo(current.body)) ?: return
+        edit(
+            current.copy(
+                body = result.text,
+                selection = result.selection,
+                typingOverride = result.typingOverride,
+                replaceToken = ++replacements
+            )
+        )
+    }
+
+    private fun edit(next: EditorUiState, kind: EditHistory.Kind? = null) {
         val current = mutableState.value
         if (!drafts.isBoundSessionCurrent() || !accepting) return
         if (next.title == current.title && next.body == current.body) {
             mutableState.value = current.copy(selection = next.selection, typingOverride = next.typingOverride)
             return
         }
+        if (kind != null) history.record(current.body, current.selection, next.body, next.selection, kind)
         revision++
-        mutableState.value = next.copy(status = DraftStatus.WRITING, actionTarget = null)
+        mutableState.value = next.copy(
+            status = DraftStatus.WRITING, actionTarget = null, canUndo = history.canUndo, canRedo = history.canRedo
+        )
         viewModelScope.launch { if (persistPending()) synchronize() }
     }
 
@@ -382,7 +417,9 @@ class EditorViewModel(
             }
             // Once the user has edited the latest version, that text is the current one.
             if (stored != null && !stored.sync.conflict && stored.sync.dirty) {
+                history.clear()
                 mutableState.value = mutableState.value.copy(
+                    canUndo = false, canRedo = false,
                     title = stored.title,
                     body = stored.styledBody,
                     selection = TextSelection.cursor(0),
@@ -405,8 +442,10 @@ class EditorViewModel(
         if (!drafts.isBoundSessionCurrent()) return
         val paragraphs = syncer.paragraphs(remote.content)
         latest = remote.takeIf { unresolved && paragraphs != null }
+        history.clear()
         seed = DraftSync(remote.version, paragraphs.orEmpty(), dirty = false)
         mutableState.value = mutableState.value.copy(
+            canUndo = false, canRedo = false,
             title = remote.title,
             body = paragraphs?.toStyledText() ?: StyledText.plain(remote.content),
             selection = TextSelection.cursor(0),
@@ -501,10 +540,7 @@ class EditorViewModel(
         viewModelScope.launch { mutex.withLock { events.send(Unit) } }
     }
 
-    fun showMore() {
-        mutableState.value = mutableState.value.copy(more = true)
-    }
-    fun dismissMore() {
-        mutableState.value = mutableState.value.copy(more = false)
+    fun setMore(open: Boolean) {
+        mutableState.value = mutableState.value.copy(more = open)
     }
 }
