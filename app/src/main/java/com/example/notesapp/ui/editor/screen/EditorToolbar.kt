@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import com.example.notesapp.ui.theme.AppColors
 
@@ -43,7 +44,8 @@ internal const val FORMAT_TOOL_TAG = "editor_tool_format"
 @Composable
 internal fun EditorToolbar(state: EditorUiState, callbacks: EditorCallbacks) {
     Box(Modifier.fillMaxWidth().background(AppColors.Background).padding(horizontal = 16.dp, vertical = 6.dp)) {
-        if (state.formatRowOpen) {
+        val showReadOnlyFormulaRow = state.access == EditorAccess.READ_ONLY && state.body.formulas.isNotEmpty()
+        if (state.formatRowOpen || showReadOnlyFormulaRow) {
             EditorFormatRow(state, callbacks)
         } else {
             ToolRail(state, callbacks)

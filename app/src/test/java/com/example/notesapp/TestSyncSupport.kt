@@ -52,7 +52,10 @@ internal class InMemoryDraftStore : DraftStore {
         val kept = draft.sync.kept ?: return
         history.add(kept)
         records[recordId] =
-            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null), draft.bodyMarks)
+            EditorDraft(
+                draft.title, draft.body, draft.generation, draft.sync.copy(kept = null),
+                draft.bodyMarks, draft.bodyFormulas
+            )
     }
 
     override suspend fun delete(identity: DraftAccountIdentity, recordId: String, generation: Long): Boolean {

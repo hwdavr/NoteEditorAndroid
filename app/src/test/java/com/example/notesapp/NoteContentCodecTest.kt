@@ -11,6 +11,7 @@ import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.toStyledText
 import java.io.File
 import org.json.JSONArray
@@ -145,6 +146,25 @@ class NoteContentCodecTest {
         """{"version":1,"blocks":[""",
         "]}"
     ) { """{"id":"${it.id}","type":"paragraph","children":[{"text":"${it.text}","marks":[]}],"checked":false}""" }
+
+    @Test
+    fun formulaChildrenPreserveUnknownJsonAndSurroundingEdits() {
+        val payload = """{"type":"formula","source":"a \\ll b","unknown":{"n":12345678901234567890,"v":null}}"""
+        val content = """{"version":1,"blocks":[{"id":"a","type":"paragraph","children":[""" +
+            """{"text":"Before "},$payload,{"text":" after"}],"checked":false}]}"""
+        val opened = checkNotNull(codec.read(content)).toStyledText()
+        assertEquals("Before \uFFFC after", opened.text)
+        assertEquals(payload, opened.formulas.single().originalPayload)
+        val updated = opened.applyEdit(
+            TextSelection.cursor(0),
+            "Revised " + opened.text,
+            TextSelection.cursor(8),
+            null
+        ).text
+        val saved = codec.write(reconcileParagraphs(checkNotNull(codec.read(content)), updated) { "new" })
+        assertTrue(saved.contains(payload))
+        assertEquals(updated, checkNotNull(codec.read(saved)).toStyledText())
+    }
 
     @Test
     fun writtenParagraphsReadBackWithTheirIds() {

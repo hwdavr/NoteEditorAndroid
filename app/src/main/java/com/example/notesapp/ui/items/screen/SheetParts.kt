@@ -49,6 +49,8 @@ internal fun OptionsBottomSheet(
     busy: Boolean,
     tag: String,
     onDismiss: () -> Unit,
+    windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
+    topCornerRadius: Dp = 28.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inFlight by rememberUpdatedState(busy)
@@ -66,14 +68,14 @@ internal fun OptionsBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = AppColors.Background,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = topCornerRadius, topEnd = topCornerRadius),
         dragHandle = {
             Box(
                 Modifier.padding(top = 8.dp, bottom = 13.dp).size(width = 36.dp, height = 5.dp)
                     .background(AppColors.SheetGrabber, RoundedCornerShape(3.dp))
             )
         },
-        windowInsets = WindowInsets(0, 0, 0, 0),
+        windowInsets = windowInsets,
         modifier = Modifier.testTag(tag)
     ) {
         Column {

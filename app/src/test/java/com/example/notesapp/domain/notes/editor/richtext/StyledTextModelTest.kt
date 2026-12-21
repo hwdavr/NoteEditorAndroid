@@ -1,5 +1,8 @@
 package com.example.notesapp.domain.notes.editor.richtext
 
+import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.reconcileParagraphs
+import com.example.notesapp.domain.notes.editor.toStyledText
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,6 +15,37 @@ import org.junit.Test
 
 // Runs the shared formatting-model rows against this platform's StyledText.
 class StyledTextModelTest {
+    // note-editor#AC-119
+    @Test
+    fun sharedExcludedFormulaCommandsUseWholeControlWords() {
+        val file = File("../../sharedContracts/test-scenarios/note-editor-formula-excluded-commands.json")
+        val rows = JSONObject(file.readText()).getJSONArray("cases")
+        assertTrue(rows.length() > 0)
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(
+                row.getString("name"),
+                row.getBoolean("excluded"),
+                containsExcludedFormulaCommand(row.getString("source"))
+            )
+        }
+    }
+
+    @Test
+    fun sharedFormulaNestingLimitCountsGroupsAndRespectsEscapes() {
+        val file = File("../../sharedContracts/test-scenarios/note-editor-formula-excluded-commands.json")
+        val rows = JSONObject(file.readText()).getJSONArray("nestingCases")
+        assertTrue(rows.length() > 0)
+        for (index in 0 until rows.length()) {
+            val row = rows.getJSONObject(index)
+            assertEquals(
+                row.getString("name"),
+                row.getBoolean("exceeds"),
+                formulaExceedsNestingLimit(row.getString("source"))
+            )
+        }
+    }
+
     // note-editor#AC-001 note-editor#AC-003 note-editor#AC-004 note-editor#AC-043 note-editor#AC-044
     // note-editor#AC-045 note-editor#AC-046 note-editor#AC-047 note-editor#AC-050 note-editor#AC-051
     // note-editor#AC-063 note-editor#AC-064
@@ -66,6 +100,97 @@ class StyledTextModelTest {
         MarkSet.of(
             List(array.length()) { Mark.fromStoredName(array.getString(it))!! }
         )
+    }
+
+    @Test
+    fun formulaInsertionReplacementAndSourceEditsAreAtomicHistorySteps() {
+        val original = StyledText.plain("A😀Z")
+        val selection = TextSelection(1, 3)
+        val inserted = original.insertFormula(selection, "x^2", "first")
+        assertEquals("A\uFFFCZ", inserted.text.text)
+        assertEquals(TextSelection.cursor(2), inserted.selection)
+        assertEquals(FormulaElement(1, "x^2", "first"), inserted.text.formulas.single())
+        val history = EditHistory()
+        history.record(original, selection, inserted.text, inserted.selection, EditHistory.Kind.REPLACE)
+        assertEquals(original, history.undo(inserted.text)?.text)
+        assertEquals(inserted.text, history.redo(original)?.text)
+        val revised = inserted.text.updateFormula(1, "y", "second")
+        assertEquals("A\uFFFCZ", revised.text)
+        assertEquals(FormulaElement(1, "y", "second"), revised.formulas.single())
+    }
+
+    @Test
+    fun editsAroundFormulaMoveItsPositionAndKeepItsOriginalPayload() {
+        val formula = FormulaElement(1, "a \\ll b", "private formula payload")
+        val text = StyledText.of("a\uFFFCb", emptyList(), listOf(formula))
+        val inserted = text.applyEdit(
+            TextSelection.cursor(0),
+            "xy" + text.text,
+            TextSelection.cursor(2),
+            null
+        ).text
+        assertEquals(listOf(formula.copy(offset = 3)), inserted.formulas)
+        val editedAfter = inserted.applyEdit(
+            TextSelection.cursor(inserted.length),
+            inserted.text + "z",
+            TextSelection.cursor(inserted.length + 1),
+            null
+        ).text
+        assertEquals(inserted.formulas, editedAfter.formulas)
+        assertTrue("private" !in formula.toString())
+    }
+
+    @Test
+    fun explicitSelectionAndDeletionRemoveTheFormulaAsOneUnit() {
+        val text = StyledText.of("a\uFFFCb", emptyList(), listOf(FormulaElement(1, "x^2", "payload")))
+        val result = text.applyEdit(TextSelection(1, 2), "ab", TextSelection.cursor(1), null).text
+        assertEquals("ab", result.text)
+        assertTrue(result.formulas.isEmpty())
+    }
+
+    @Test
+    fun formattingRetainsFormulaIdentityAndPayload() {
+        val formula = FormulaElement(1, "x^2", "payload")
+        val text = StyledText.of("a\uFFFCb", emptyList(), listOf(formula))
+        val changed = text.toggle(Mark.BOLD, TextSelection(0, 3), null).text
+        assertEquals(listOf(formula), changed.formulas)
+        assertNotEquals(StyledText.plain(text.text), text)
+    }
+
+    @Test
+    fun paragraphReconciliationKeepsFormulaPayloadAtLineRelativeOffsets() {
+        val formula = FormulaElement(1, "x^2", "payload")
+        val paragraphs = listOf(NoteParagraph("one", "a"), NoteParagraph("two", "b\uFFFCc", formulas = listOf(formula)))
+        val text = paragraphs.toStyledText()
+        assertEquals(listOf(formula.copy(offset = 3)), text.formulas)
+        val edited = text.applyEdit(TextSelection.cursor(0), "z" + text.text, TextSelection.cursor(1), null).text
+        val rebuilt = reconcileParagraphs(paragraphs, edited) { "new" }
+        assertEquals("two", rebuilt[1].id)
+        assertEquals(listOf(formula), rebuilt[1].formulas)
+        assertEquals(edited, rebuilt.toStyledText())
+    }
+
+    @Test
+    fun undoAndRedoRestoreDeletedFormulaIncludingOriginalPayload() {
+        val original = StyledText.of("a\uFFFCb", emptyList(), listOf(FormulaElement(1, "x^2", "payload")))
+        val selected = TextSelection(1, 2)
+        val after = TextSelection.cursor(1)
+        val deleted = original.applyEdit(selected, "ab", after, null).text
+        val history = EditHistory()
+        history.record(original, selected, deleted, after, EditHistory.Kind.DELETE)
+        assertEquals(original, history.undo(deleted)?.text)
+        assertEquals(deleted, history.redo(original)?.text)
+    }
+
+    @Test
+    fun undoAndRedoRestoreFormulaChangesWhenPlaceholderTextIsUnchanged() {
+        val original = StyledText.of("a\uFFFCb", emptyList(), listOf(FormulaElement(1, "x", "first")))
+        val changed = StyledText.of("a\uFFFCb", emptyList(), listOf(FormulaElement(1, "y", "second")))
+        val caret = TextSelection.cursor(2)
+        val history = EditHistory()
+        history.record(original, caret, changed, caret, EditHistory.Kind.REPLACE)
+        assertEquals(original, history.undo(changed)?.text)
+        assertEquals(changed, history.redo(original)?.text)
     }
 
     // note-editor#AC-046

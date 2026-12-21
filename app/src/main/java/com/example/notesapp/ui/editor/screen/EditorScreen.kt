@@ -1,18 +1,29 @@
 package com.example.notesapp.ui.editor.screen
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,30 +54,46 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
@@ -76,9 +103,15 @@ import com.example.notesapp.ui.items.viewmodel.BusyAction
 import com.example.notesapp.ui.tabs.screen.AppIcon
 import com.example.notesapp.ui.tabs.screen.isKeyboardShown
 import com.example.notesapp.ui.theme.AppColors
+import kotlin.math.roundToInt
 
 @Composable
-internal fun EditorScreenContent(state: EditorUiState, callbacks: EditorCallbacks, busy: BusyAction? = null) {
+internal fun EditorScreenContent(
+    state: EditorUiState,
+    callbacks: EditorCallbacks,
+    busy: BusyAction? = null,
+    formulaImeInsets: WindowInsets = WindowInsets.ime
+) {
     val display = state.display
     // The toolbar follows the body's focus while the keyboard is open: the body keeps it, the title dismisses it.
     var bodyFocused by remember { mutableStateOf(false) }
@@ -94,6 +127,9 @@ internal fun EditorScreenContent(state: EditorUiState, callbacks: EditorCallback
         Column(Modifier.weight(1f).fillMaxWidth().background(pageColor)) {
             EditorBody(state, callbacks, bodyFocused) { bodyFocused = it }
         }
+    }
+    if (state.formulaSheet != null && !state.sessionEnded) {
+        FormulaSheet(state.formulaSheet, callbacks, formulaImeInsets)
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
@@ -246,7 +282,30 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
     var field by remember(state.replaceToken) {
         mutableStateOf(TextFieldValue(state.body.text, TextRange(state.selection.start, state.selection.end)))
     }
-    val marks = remember(state.body) { StyledTextTransformation(state.body) }
+    val density = LocalDensity.current
+    val fontSizePx = with(density) { style.fontSize.toPx() }
+    val placeholderWidthPx = rememberTextMeasurer().measure(AnnotatedString("\u202F"), style).size.width
+    val unavailableLabel = stringResource(R.string.editor_formula_unavailable)
+    var fieldWidthPx by remember { mutableStateOf(0) }
+    var formulaImages by remember { mutableStateOf<Map<Int, FormulaImage>>(emptyMap()) }
+    LaunchedEffect(state.body.formulas, fontSizePx) {
+        formulaImages = buildMap {
+            state.body.formulas.forEach { formula ->
+                callbacks.formulaRender(formula.source, fontSizePx)?.let { put(formula.offset, it) }
+            }
+        }
+    }
+    val marks = remember(state.body, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx) {
+        StyledTextTransformation(
+            state.body,
+            unavailableLabel,
+            formulaImages,
+            fieldWidthPx,
+            fontSizePx,
+            placeholderWidthPx.toFloat()
+        )
+    }
+    var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
     val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
     CompositionLocalProvider(LocalClipboardManager provides pasteTracker) {
@@ -264,12 +323,28 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
             },
             readOnly = !editable, singleLine = false, textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
             visualTransformation = marks,
+            onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
+                .pointerInput(marks, editable) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                        if (editable && up != null &&
+                            (up.position - down.position).getDistance() < viewConfiguration.touchSlop
+                        ) {
+                            val offset = bodyLayout?.getOffsetForPosition(up.position)
+                            offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
+                        }
+                    }
+                }
                 .onFocusChanged { onFocus(it.isFocused) }
                 .onPreviewKeyEvent { handleEditorHistoryKey(it, callbacks, editable && field.composition == null) },
             decorationBox = { inner ->
-                Box(Modifier.heightIn(min = 48.dp), Alignment.TopStart) {
+                Box(
+                    Modifier.heightIn(min = 48.dp).fillMaxWidth().onSizeChanged { fieldWidthPx = it.width },
+                    Alignment.TopStart
+                ) {
                     if (field.text.isEmpty()) {
                         Text(
                             stringResource(R.string.editor_start_writing),
@@ -277,9 +352,90 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
                         )
                     }
                     inner()
+                    FormulaPreviewOverlays(
+                        state.body.formulas,
+                        formulaImages,
+                        marks,
+                        bodyLayout,
+                        fieldWidthPx,
+                        callbacks.formulaOpen
+                    )
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun FormulaPreviewOverlays(
+    formulas: List<FormulaElement>,
+    images: Map<Int, FormulaImage>,
+    transformation: StyledTextTransformation,
+    layout: TextLayoutResult?,
+    fieldWidthPx: Int,
+    onFormulaOpen: (Int?) -> Unit
+) {
+    val density = LocalDensity.current
+    val formulaLabel = stringResource(R.string.editor_formula_action)
+    formulas.forEach { formula ->
+        val image = images[formula.offset] ?: return@forEach
+        val transformedOffset = transformation.transformedOffset(formula.offset)
+        val textLayout = layout?.takeIf { transformedOffset < it.layoutInput.text.length } ?: return@forEach
+        val bounds = textLayout.getBoundingBox(transformedOffset)
+        val viewportWidthPx = (fieldWidthPx - bounds.left.roundToInt()).coerceAtLeast(1).coerceAtMost(image.widthPx)
+        val topPx = bounds.top + (bounds.height - image.heightPx) / 2f
+        key(formula.offset) {
+            val scrollState = rememberScrollState()
+            val viewportWidth = with(density) { viewportWidthPx.toDp() }
+            val imageHeight = with(density) { image.heightPx.toDp() }
+            Box(
+                Modifier.offset { IntOffset(bounds.left.roundToInt(), topPx.roundToInt()) }
+                    .width(viewportWidth)
+                    .height(imageHeight + 6.dp)
+                    .clipToBounds()
+                    .clickable { onFormulaOpen(formula.offset) }
+                    .semantics { contentDescription = "$formulaLabel, ${formula.source}" }
+                    .testTag("editor_formula_rendered")
+            ) {
+                Box(
+                    Modifier.width(viewportWidth).height(imageHeight).clipToBounds().horizontalScroll(scrollState)
+                ) {
+                    Row {
+                        image.tiles.forEach { tile ->
+                            val bitmap = remember(tile) {
+                                BitmapFactory.decodeByteArray(tile.png, 0, tile.png.size)?.asImageBitmap()
+                            } ?: return@forEach
+                            Image(
+                                bitmap,
+                                contentDescription = null,
+                                modifier = Modifier.width(with(density) { tile.widthPx.toDp() })
+                                    .height(imageHeight),
+                                contentScale = ContentScale.FillBounds
+                            )
+                        }
+                    }
+                }
+                if (image.widthPx > viewportWidthPx) {
+                    Canvas(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp)
+                            .testTag("editor_formula_scroll_indicator")
+                    ) {
+                        val maxScroll = scrollState.maxValue.toFloat()
+                        val thumbWidth = (size.width * size.width / (size.width + maxScroll))
+                            .coerceAtLeast(24.dp.toPx()).coerceAtMost(size.width)
+                        val progress = if (maxScroll > 0f) scrollState.value / maxScroll else 0f
+                        val startX = (size.width - thumbWidth) * progress
+                        drawLine(
+                            color = AppColors.Secondary,
+                            start = Offset(startX, size.height / 2f),
+                            end = Offset(startX + thumbWidth, size.height / 2f),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

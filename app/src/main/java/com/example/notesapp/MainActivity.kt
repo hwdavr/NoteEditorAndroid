@@ -24,6 +24,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NativeFormulaValidator.initialize(applicationContext)
         // Edge-to-edge: the screens paint their background behind the transparent status bar,
         // and dark status-bar icons suit the light palette.
         enableEdgeToEdge(
@@ -251,5 +253,5 @@ private class EditorViewModelFactory(
     private val useCases: EditorUseCases
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        modelClass.cast(EditorViewModel(initial, drafts, useCases.load, useCases.sync))
+        modelClass.cast(EditorViewModel(initial, drafts, useCases.load, useCases.sync, NativeFormulaValidator))
 }

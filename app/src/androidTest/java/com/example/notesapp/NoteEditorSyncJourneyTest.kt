@@ -30,6 +30,7 @@ import com.example.notesapp.auth.case
 import com.example.notesapp.domain.notes.editor.DraftStore
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
@@ -555,7 +556,19 @@ class NoteEditorSyncJourneyTest {
                 val lines = JSONArray(case.getJSONArray("lines").toString())
                 for (line in 0 until lines.length()) {
                     val text = lines.getString(line)
-                    if (text.isNotEmpty()) compose.onNodeWithTag(EDITOR_BODY).assertTextContains(text, substring = true)
+                    if (text.isNotEmpty() && !text.contains(FORMULA_PLACEHOLDER)) {
+                        compose.onNodeWithTag(EDITOR_BODY).assertTextContains(text, substring = true)
+                    }
+                }
+                val formulaSources = case.optJSONArray("formulaSources")
+                if (formulaSources != null) {
+                    compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+                    val formulaDescription = compose.onNodeWithTag("editor_formula_rendered")
+                        .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString(" ")
+                    for (formulaIndex in 0 until formulaSources.length()) {
+                        val source = formulaSources.getString(formulaIndex)
+                        assertTrue("Accessible formula source is missing: $source", formulaDescription.contains(source))
+                    }
                 }
             } else {
                 compose.onNodeWithTag("editor_sync_status").assertIsDisplayed()

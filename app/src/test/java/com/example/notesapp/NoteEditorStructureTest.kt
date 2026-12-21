@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,6 +57,12 @@ class NoteEditorStructureTest {
             }
             compose.waitForIdle()
         }
+        if (state.ui.body.formulas.isNotEmpty() && !state.formulaRenderFailure) {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("editor_formula_rendered", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
         val problems = mutableListOf<String>()
         val bounds = mutableMapOf<String, Rect>()
         state.requiredTags.forEach { tag ->
@@ -77,6 +84,10 @@ class NoteEditorStructureTest {
             problems += "editor_title is not above editor_body"
         }
         assertTrue("$name: ${problems.joinToString("; ")}", problems.isEmpty())
+        if (name == "formula-wide-scroll") {
+            val formula = checkNotNull(bounds["editor_formula_rendered"])
+            assertTrue("wide formula viewport exceeds the note body width: $formula", formula.width <= 358.5f)
+        }
     }
 
     @Test
@@ -198,4 +209,48 @@ class NoteEditorStructureTest {
     // state:editor-history-kb
     @Test
     fun editorHistoryKb() = check("editor-history-kb")
+
+    // state:formula-format-row
+    @Test
+    fun formulaFormatRow() = check("formula-format-row")
+
+    // state:formula-insert-empty
+    @Test
+    fun formulaInsertEmpty() = check("formula-insert-empty")
+
+    // state:formula-insert-keyboard
+    @Test
+    fun formulaInsertKeyboard() = check("formula-insert-keyboard")
+
+    // state:formula-invalid
+    @Test
+    fun formulaInvalid() = check("formula-invalid")
+
+    // state:formula-edit-existing
+    @Test
+    fun formulaEditExisting() = check("formula-edit-existing")
+
+    // state:formula-rendered
+    @Test
+    fun formulaRendered() = check("formula-rendered")
+
+    // state:formula-readonly
+    @Test
+    fun formulaReadonly() = check("formula-readonly")
+
+    // state:formula-title-keyboard
+    @Test
+    fun formulaTitleKeyboard() = check("formula-title-keyboard")
+
+    // state:formula-body-keyboard
+    @Test
+    fun formulaBodyKeyboard() = check("formula-body-keyboard")
+
+    // state:formula-unavailable
+    @Test
+    fun formulaUnavailable() = check("formula-unavailable")
+
+    // state:formula-wide-scroll
+    @Test
+    fun formulaWideScroll() = check("formula-wide-scroll")
 }

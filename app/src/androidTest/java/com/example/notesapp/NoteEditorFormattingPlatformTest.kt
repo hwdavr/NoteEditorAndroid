@@ -3,6 +3,7 @@ package com.example.notesapp
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.style.StyleSpan
@@ -15,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -23,9 +25,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -33,14 +37,17 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.auth.InitialAccount
 import com.example.notesapp.auth.InitialAccountRule
 import com.example.notesapp.auth.SessionStorage
 import com.example.notesapp.auth.case
+import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -111,6 +118,190 @@ class NoteEditorFormattingPlatformTest {
         assertEquals(TextRange(0, 7), selection())
         compose.onNodeWithTag(BODY).assertIsFocused()
         compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
+    }
+
+    // keyboard-open:formula_source
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun formulaSourceAndActionsStayAboveTheRealKeyboard() {
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+
+        compose.onNodeWithTag("formula_source").performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        val root = compose.activity.window.decorView
+        compose.waitUntil(WAIT_MILLIS) {
+            val insets = ViewCompat.getRootWindowInsets(root)
+            if (insets?.isVisible(WindowInsetsCompat.Type.ime()) != true) {
+                false
+            } else {
+                val keyboardTop = root.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                listOf("formula_source", "formula_cancel", "formula_confirm").all { tag ->
+                    compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom <= keyboardTop + ROUNDING_PX
+                }
+            }
+        }
+        val imeInsets = ViewCompat.getRootWindowInsets(root)
+        assertTrue(imeInsets?.isVisible(WindowInsetsCompat.Type.ime()) == true)
+        val keyboardTop = root.height - imeInsets!!.getInsets(WindowInsetsCompat.Type.ime()).bottom
+
+        for (tag in listOf("formula_source", "formula_cancel", "formula_confirm")) {
+            compose.onNodeWithTag(tag).assertIsDisplayed()
+            val bottom = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom
+            assertTrue(
+                "$tag overlaps the real keyboard: controlBottom=$bottom, keyboardTop=$keyboardTop",
+                bottom <= keyboardTop + ROUNDING_PX
+            )
+        }
+    }
+
+    // keyboard-dismiss:formula_source
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun dismissingFormulaKeyboardKeepsTheEditableSheetAndSource() {
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+
+        Espresso.closeSoftKeyboard()
+
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        val root = compose.activity.window.decorView
+        val dismissedInsets = ViewCompat.getRootWindowInsets(root)
+        assertTrue(dismissedInsets?.isVisible(WindowInsetsCompat.Type.ime()) == false)
+        assertEquals(0, dismissedInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0)
+        val sourceBounds = compose.onNodeWithTag("formula_source").fetchSemanticsNode().boundsInWindow
+        assertTrue("The source field lost its layout after keyboard dismissal", sourceBounds.height > 0f)
+        assertTrue(compose.onAllNodes(hasTestTag("formula_sheet")).fetchSemanticsNodes().isNotEmpty())
+        assertEquals(
+            "x^2",
+            compose.onNodeWithTag("formula_source").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.EditableText)?.text
+        )
+        compose.onNodeWithTag("formula_source").assertIsDisplayed()
+        compose.onNodeWithTag("formula_cancel").assertIsDisplayed()
+        compose.onNodeWithTag("formula_confirm").assertIsDisplayed()
+    }
+
+    // note-editor#AC-114 note-editor#AC-115
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun formulaSheetKeepsInvalidInputAndCancelPreservesTheNote() {
+        openNewEditor()
+        compose.onNodeWithTag(BODY).performTextInput("Roadmap item")
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(0, 7))
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("\\frac{")
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_error"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_error").assertIsDisplayed()
+        compose.onNodeWithTag("formula_confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("formula_source").performTextClearance()
+        compose.onNodeWithTag("formula_source").performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_source").assertIsDisplayed()
+        compose.onNodeWithTag("formula_cancel").assertIsDisplayed()
+        compose.onNodeWithTag("formula_confirm").assertIsDisplayed()
+        compose.onNodeWithTag("formula_cancel").performClick()
+        compose.waitUntil(WAIT_MILLIS) { !compose.onAllNodes(hasTestTag("formula_sheet")).fetchSemanticsNodes().any() }
+        assertEquals("Roadmap item", bodyText())
+        assertEquals(TextRange(0, 7), selection())
+    }
+
+    // note-editor#AC-005 note-editor#AC-115 note-editor#AC-116
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun insertedFormulaCanBeUndoneFromTheProductionEditor() {
+        openNewEditor()
+        compose.onNodeWithTag(BODY).performTextInput("Roadmap item")
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(0, 7))
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntil(WAIT_MILLIS) { !compose.onAllNodes(hasTestTag("formula_sheet")).fetchSemanticsNodes().any() }
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_format_collapse").performClick()
+        compose.onNodeWithTag("editor_tool_undo").performClick()
+        assertEquals("Roadmap item", bodyText())
+    }
+
+    // note-editor#AC-005 note-editor#AC-117 intent#SC-001
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun nativeRendererProducesBoundedNonEmptyFormulaImages() = runBlocking {
+        val square = NativeFormulaValidator.render("x^2", 28f) ?: error("x^2 failed to render")
+        val fraction = NativeFormulaValidator.render("\\frac{a}{b}", 28f) ?: error("fraction failed to render")
+        assertTrue(square.widthPx > 0 && square.heightPx > 0)
+        assertTrue("Fraction bounds: ${fraction.widthPx}x${fraction.heightPx}", fraction.heightPx > square.heightPx)
+        val tile = square.tiles.first()
+        val bitmap = BitmapFactory.decodeByteArray(tile.png, 0, tile.png.size)
+        assertEquals(tile.widthPx, bitmap.width)
+        assertEquals(square.heightPx, bitmap.height)
+        assertTrue(
+            "The native formula bitmap must contain ink",
+            (0 until bitmap.height).any { y ->
+                (0 until bitmap.width).any { x -> bitmap.getPixel(x, y) ushr 24 != 0 }
+            }
+        )
+    }
+
+    // note-editor#AC-118 note-editor#AC-005 intent#SC-001
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun wideFormulaScrollsWithinTheNoteAndStillOpensItsCompleteSource() = runBlocking {
+        val source = buildString {
+            repeat(60) { append("x+") }
+            append("x")
+        }
+        val wideImage = NativeFormulaValidator.render(source, 40f) ?: error("Wide formula failed native rendering")
+        assertTrue("Expected multiple bounded scroll tiles", wideImage.tiles.size > 1)
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput(source)
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        val formula = compose.onNodeWithTag("editor_formula_rendered")
+        val field = compose.onNodeWithTag(BODY)
+        compose.onNodeWithTag("editor_formula_scroll_indicator", useUnmergedTree = true).assertExists()
+        assertTrue(formula.fetchSemanticsNode().boundsInRoot.width <= field.fetchSemanticsNode().boundsInRoot.width)
+        formula.performTouchInput { swipeLeft() }
+        formula.performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        val actualSource = compose.onNodeWithTag("formula_source").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        assertEquals(source, actualSource)
     }
 
     // note-editor#AC-049 note-editor#AC-002 intent#SC-010

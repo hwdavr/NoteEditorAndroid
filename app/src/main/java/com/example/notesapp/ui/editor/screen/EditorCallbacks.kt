@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.screen
 
+import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 
@@ -19,7 +20,12 @@ internal data class EditorCallbacks(
     val clearFormatting: () -> Unit = {},
     val formatRow: (Boolean) -> Unit = {},
     val history: (Boolean) -> Unit = {},
-    val paste: (String, TextSelection) -> Unit = body
+    val paste: (String, TextSelection) -> Unit = body,
+    val formulaOpen: (Int?) -> Unit = {},
+    val formulaSource: (String) -> Unit = {},
+    val formulaCancel: () -> Unit = {},
+    val formulaConfirm: () -> Unit = {},
+    val formulaRender: suspend (String, Float) -> FormulaImage? = { _, _ -> null }
 )
 
 // The choices offered after a failed save or a conflict.

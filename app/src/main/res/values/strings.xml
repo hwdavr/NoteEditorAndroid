@@ -190,6 +190,11 @@
     <string name="editor_underline_action">U</string>
     <string name="editor_strikethrough_action">S</string>
     <string name="editor_code_action">&lt;&gt;</string>
+    <string name="editor_formula_title">Formula</string>
+    <string name="editor_formula_source_label">LaTeX</string>
+    <string name="editor_formula_source_hint">Enter a formula</string>
+    <string name="editor_formula_invalid">Check the formula and try again</string>
+    <string name="editor_formula_unavailable">Formula unavailable</string>
     <string name="editor_formula_action">fx</string>
     <string name="editor_formula_action_description">Insert formula</string>
     <string name="editor_inline_formula_description">Inline formula</string>

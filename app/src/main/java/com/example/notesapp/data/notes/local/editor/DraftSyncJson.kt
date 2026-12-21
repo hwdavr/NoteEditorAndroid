@@ -19,6 +19,7 @@ internal object DraftSyncJson {
                 .put("paragraphs", paragraphs(it.paragraphs)).put("expectedVersion", it.expectedVersion)
                 .put("parentId", it.parentId).put("sortKey", it.sortKey)
             DraftMarksJson.put(pending, "bodyMarks", it.bodyMarks)
+            DraftFormulaJson.put(pending, "bodyFormulas", it.bodyFormulas)
             record.put("pending", pending)
         }
         return record
@@ -37,13 +38,19 @@ internal object DraftSyncJson {
                 expectedVersion = it.optionalLong("expectedVersion"),
                 parentId = it.optionalString("parentId"),
                 sortKey = it.optionalString("sortKey"),
-                bodyMarks = marks.read(it, "bodyMarks", body)
+                bodyMarks = marks.read(it, "bodyMarks", body),
+                bodyFormulas = DraftFormulaJson.read(it, "bodyFormulas", body)
             )
         },
         conflict = record.optBoolean("conflict", false),
         kept = record.optJSONObject("kept")?.let {
             val body = it.getString("body")
-            KeptDraft(it.getString("title"), body, marks.read(it, "bodyMarks", body))
+            KeptDraft(
+                it.getString("title"),
+                body,
+                marks.read(it, "bodyMarks", body),
+                DraftFormulaJson.read(it, "bodyFormulas", body)
+            )
         },
         dirty = record.optBoolean("dirty", true)
     )
@@ -52,6 +59,7 @@ internal object DraftSyncJson {
         values.forEach {
             val item = JSONObject().put("id", it.id).put("text", it.text)
             DraftMarksJson.put(item, "marks", it.spans)
+            DraftFormulaJson.put(item, "formulas", it.formulas)
             put(item)
         }
     }
@@ -59,7 +67,12 @@ internal object DraftSyncJson {
     private fun paragraphs(array: JSONArray, marks: DraftMarksReader): List<NoteParagraph> = List(array.length()) {
         val item = array.getJSONObject(it)
         val text = item.getString("text")
-        NoteParagraph(item.getString("id"), text, marks.read(item, "marks", text))
+        NoteParagraph(
+            item.getString("id"),
+            text,
+            marks.read(item, "marks", text),
+            DraftFormulaJson.read(item, "formulas", text)
+        )
     }
 
     private fun JSONObject.optionalLong(name: String): Long? = if (has(name) && !isNull(name)) getLong(name) else null

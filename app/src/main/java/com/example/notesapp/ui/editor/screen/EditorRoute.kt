@@ -45,6 +45,7 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
     val busy = (itemState.sheet as? ItemSheetUi.Actions)?.busy
     BackHandler {
         when {
+            state.formulaSheet != null -> viewModel.formulaActions.cancel()
             state.more -> if (busy == null) viewModel.setMore(false)
             state.saveError -> onBack()
             !state.leaveError -> viewModel.back()
@@ -101,7 +102,12 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
             viewModel::clearFormatting,
             viewModel::setFormatRowOpen,
             viewModel::replayHistory,
-            { text, selection -> viewModel.bodyEdited(text, selection, pasted = true) }
+            { text, selection -> viewModel.bodyEdited(text, selection, pasted = true) },
+            viewModel.formulaActions::open,
+            viewModel.formulaActions::sourceChanged,
+            viewModel.formulaActions::cancel,
+            viewModel.formulaActions::confirm,
+            viewModel.formulaActions::render
         ),
         busy
     )

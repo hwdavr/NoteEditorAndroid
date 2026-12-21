@@ -97,7 +97,10 @@ class AndroidDraftStore @Inject constructor(
         val kept = draft?.sync?.kept ?: return@operation
         container.history.add(seal(subject, recordId, DraftRecordJson.encodeKept(kept)).put(HISTORY, true))
         container.records[recordId] =
-            EditorDraft(draft.title, draft.body, draft.generation, draft.sync.copy(kept = null), draft.bodyMarks)
+            EditorDraft(
+                draft.title, draft.body, draft.generation, draft.sync.copy(kept = null),
+                draft.bodyMarks, draft.bodyFormulas
+            )
         write(subject, file, container)
     }
 

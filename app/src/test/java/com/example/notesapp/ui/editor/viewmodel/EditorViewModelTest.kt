@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
@@ -286,7 +287,8 @@ class EditorViewModelTest {
         initial,
         requireNotNull(EditorDraftUseCase(store, account).bindToCurrentSession()),
         LoadEditorNoteUseCase(repository),
-        NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus())
+        NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus()),
+        NativeFormulaValidator
     )
 
     // The service never answers, so drafts stay on the device.

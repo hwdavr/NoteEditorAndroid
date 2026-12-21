@@ -4,7 +4,7 @@ package com.example.notesapp.domain.notes.editor.richtext
 class EditHistory(private val clockMillis: () -> Long = System::currentTimeMillis) {
     enum class Kind { TYPING, PASTE, DELETE, FORMAT, REPLACE }
 
-    private data class Slice(val text: String, val spans: List<MarkSpan>)
+    private data class Slice(val text: String, val spans: List<MarkSpan>, val formulas: List<FormulaElement>)
 
     private data class Step(
         val start: Int,
@@ -37,7 +37,10 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
     fun record(old: StyledText, before: TextSelection, new: StyledText, after: TextSelection, kind: Kind) {
         if (old == new) return
         val change = if (old.text == new.text) {
-            TextChange(before.low, before.high, before.high - before.low)
+            val differences = (old.formulas - new.formulas.toSet()) + (new.formulas - old.formulas.toSet())
+            val start = minOf(before.low, differences.minOfOrNull { it.offset } ?: before.low)
+            val end = maxOf(before.high, differences.maxOfOrNull { it.offset + 1 } ?: before.high)
+            TextChange(start, end, end - start)
         } else {
             deriveTextChange(old.text, before, new.text, after)
         }
@@ -57,7 +60,8 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 previous.inserted.text + inserted.text,
                 previous.inserted.spans + inserted.spans.map {
                     MarkSpan(it.start + shift, it.end + shift, it.marks)
-                }
+                },
+                previous.inserted.formulas + inserted.formulas.map { it.copy(offset = it.offset + shift) }
             )
             undo[undo.lastIndex] = previous.copy(inserted = combined, after = after, time = now)
         } else {
@@ -84,11 +88,8 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
 
     private fun slice(value: StyledText, start: Int, end: Int, marksOnly: Boolean): Slice = Slice(
         if (marksOnly) "" else value.text.substring(start, end),
-        value.spans.mapNotNull { span ->
-            val left = maxOf(start, span.start)
-            val right = minOf(end, span.end)
-            if (left < right) MarkSpan(left - start, right - start, span.marks) else null
-        }
+        value.spansInRange(start, end),
+        value.formulas.filter { it.offset in start until end }.map { it.copy(offset = it.offset - start) }
     )
 
     private fun apply(value: StyledText, step: Step, forward: Boolean): StyledText {
@@ -110,6 +111,13 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         }
         spans.addAll(selected.spans.map { MarkSpan(it.start + start, it.end + start, it.marks) })
         val text = if (step.formatLength == null) value.text.replaceRange(start, end, selected.text) else value.text
-        return StyledText.of(text, spans)
+        val formulas = value.formulas.mapNotNull {
+            when {
+                it.offset < start -> it
+                it.offset >= end -> it.copy(offset = it.offset + shift)
+                else -> null
+            }
+        } + selected.formulas.map { it.copy(offset = it.offset + start) }
+        return StyledText.of(text, spans, formulas)
     }
 }

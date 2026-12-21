@@ -3,7 +3,11 @@ package com.example.notesapp
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -36,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.FormulaImageTile
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -50,7 +59,11 @@ import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.DraftStatus
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
+import com.example.notesapp.ui.editor.viewmodel.FormulaSheetState
+import com.example.notesapp.ui.editor.viewmodel.FormulaValidation
+import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.math.ceil
 
 // Review fixtures for the note editor conformance review (UI_contract.md UI-01 to UI-26). Shared by the
 // review capture (roborazzi package) and the structural check so both render the same production screen.
@@ -89,6 +102,12 @@ private val REVIEW_MARKS = listOf(
     "timeline" to Mark.STRIKETHROUGH,
     "release-check" to Mark.CODE
 )
+
+private fun formulaReviewBackgroundBody(): StyledText {
+    val body = "Discuss roadmap for the next release."
+    val start = body.indexOf("roadmap")
+    return StyledText.of(body, listOf(MarkSpan(start, start + "roadmap".length, MarkSet.of(Mark.BOLD))))
+}
 
 internal fun reviewFormattedBody(): StyledText {
     val spans = REVIEW_MARKS.mapNotNull { (word, mark) ->
@@ -147,7 +166,8 @@ internal data class NoteEditorReviewState(
     val requiredTags: List<String>,
     val keyboard: Boolean = false,
     val focusTag: String? = null,
-    val reducedMotion: Boolean = false
+    val reducedMotion: Boolean = false,
+    val formulaRenderFailure: Boolean = false
 )
 
 private fun editorState(
@@ -158,6 +178,7 @@ private fun editorState(
     status: DraftStatus = DraftStatus.NONE,
     loading: Boolean = false,
     formatRowOpen: Boolean = false,
+    formulaSheet: FormulaSheetState? = null,
     canUndo: Boolean = false,
     canRedo: Boolean = false,
     conflict: ConflictUi? = null
@@ -166,6 +187,7 @@ private fun editorState(
     body = body,
     selection = selection,
     formatRowOpen = formatRowOpen,
+    formulaSheet = formulaSheet,
     canUndo = canUndo,
     canRedo = canRedo,
     access = access,
@@ -180,8 +202,51 @@ private fun state(
     requiredTags: List<String>,
     keyboard: Boolean = false,
     focusTag: String? = null,
-    reducedMotion: Boolean = false
-) = NoteEditorReviewState(id, ui, requiredTags, keyboard, focusTag, reducedMotion)
+    reducedMotion: Boolean = false,
+    formulaRenderFailure: Boolean = false
+) = NoteEditorReviewState(id, ui, requiredTags, keyboard, focusTag, reducedMotion, formulaRenderFailure)
+
+private const val REVIEW_INLINE_FORMULA_PREFIX = "Energy is "
+private const val REVIEW_INLINE_FORMULA_SUFFIX = " today."
+private const val REVIEW_UNAVAILABLE_FORMULA_PREFIX = "The result is: "
+private const val REVIEW_UNAVAILABLE_FORMULA_SUFFIX = " for the next review."
+private const val REVIEW_WIDE_FORMULA =
+    "\\sum_{i=1}^{n}(a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i " +
+        "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i " +
+        "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i)"
+
+private fun formulaBody(
+    source: String,
+    prefix: String = REVIEW_INLINE_FORMULA_PREFIX,
+    suffix: String = REVIEW_INLINE_FORMULA_SUFFIX
+): StyledText {
+    val offset = prefix.length
+    val text = "$prefix$FORMULA_PLACEHOLDER$suffix"
+    val payload = "{\"type\":\"formula\",\"source\":\"${source.replace("\\", "\\\\")}\"}"
+    return StyledText.of(text, emptyList(), listOf(FormulaElement(offset, source, payload)))
+}
+
+private fun renderFormulaReviewFixture(source: String, fontSizePx: Float): FormulaImage {
+    val text = when {
+        source == "x^2" -> "x²"
+        source == "\\therefore" -> "∴"
+        source.startsWith("\\sum") -> "Σᵢ₌₁ⁿ(aᵢ + bᵢ + cᵢ + dᵢ + eᵢ + fᵢ + gᵢ + hᵢ + iᵢ + jᵢ + kᵢ + lᵢ + mᵢ + nᵢ)"
+        else -> source
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = fontSizePx
+        typeface = Typeface.SERIF
+    }
+    val width = ceil(paint.measureText(text)).toInt() + 4
+    val height = ceil(fontSizePx * 1.8f).toInt() + 4
+    val textBaselineY = ceil(fontSizePx * 1.25f).toInt() + 2
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    Canvas(bitmap).drawText(text, 2f, textBaselineY.toFloat(), paint)
+    val output = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+    return FormulaImage(listOf(FormulaImageTile(0, output.toByteArray(), width)), width, height, textBaselineY)
+}
 
 internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = listOf(
     state(
@@ -306,7 +371,8 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
             access = EditorAccess.READ_ONLY,
             formatRowOpen = true
         ),
-        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + FORMAT_TAGS
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + FORMAT_TAGS,
+        focusTag = "editor_body"
     ),
     state(
         "editor-formatted-body",
@@ -387,6 +453,144 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
         CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + TOOL_TAGS,
         keyboard = true,
         focusTag = "editor_body"
+    ),
+    state(
+        "formula-format-row",
+        editorState(
+            body = formulaReviewBackgroundBody(),
+            selection = TextSelection.cursor("Discuss ".length),
+            status = DraftStatus.SAVED,
+            formatRowOpen = true,
+            canUndo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + FORMAT_TAGS,
+        focusTag = "editor_body"
+    ),
+    state(
+        "formula-insert-empty",
+        editorState(
+            body = formulaReviewBackgroundBody(),
+            formulaSheet = FormulaSheetState("", TextSelection.cursor(0)),
+            status = DraftStatus.SAVED
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
+            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+        )
+    ),
+    state(
+        "formula-insert-keyboard",
+        editorState(
+            body = formulaReviewBackgroundBody(),
+            formulaSheet = FormulaSheetState("x^2", TextSelection.cursor(0), validation = FormulaValidation.VALID),
+            status = DraftStatus.SAVED
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
+            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+        ),
+        keyboard = true,
+        focusTag = "formula_source"
+    ),
+    state(
+        "formula-invalid",
+        editorState(
+            body = formulaReviewBackgroundBody(),
+            formulaSheet = FormulaSheetState(
+                source = "\\frac{",
+                selection = TextSelection.cursor(0),
+                validation = FormulaValidation.INVALID
+            ),
+            status = DraftStatus.SAVED
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
+            "formula_sheet", "formula_source", "formula_error", "formula_cancel", "formula_confirm"
+        ),
+        keyboard = true,
+        focusTag = "formula_source"
+    ),
+    state(
+        "formula-edit-existing",
+        editorState(
+            body = formulaBody("x^2"),
+            formulaSheet = FormulaSheetState(
+                source = "x^2",
+                selection = TextSelection.cursor(0),
+                editingOffset = REVIEW_INLINE_FORMULA_PREFIX.length,
+                validation = FormulaValidation.VALID
+            ),
+            status = DraftStatus.SAVED,
+            canUndo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
+            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+        )
+    ),
+    state(
+        "formula-rendered",
+        editorState(
+            body = formulaBody("x^2"),
+            selection = TextSelection.cursor(REVIEW_INLINE_FORMULA_PREFIX.length + 1),
+            status = DraftStatus.SAVED,
+            canUndo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + TOOL_TAGS + "editor_formula_rendered"
+    ),
+    state(
+        "formula-readonly",
+        editorState(
+            body = formulaBody("x^2"),
+            access = EditorAccess.READ_ONLY,
+            status = DraftStatus.SAVED
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + FORMAT_TAGS + "editor_formula_rendered"
+    ),
+    state(
+        "formula-title-keyboard",
+        editorState(
+            body = StyledText.plain(REVIEW_PLAIN_BODY),
+            status = DraftStatus.SAVED
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status",
+        keyboard = true,
+        focusTag = "editor_title"
+    ),
+    state(
+        "formula-body-keyboard",
+        editorState(
+            body = formulaBody("x^2"),
+            selection = TextSelection.cursor(
+                REVIEW_INLINE_FORMULA_PREFIX.length + 1 + REVIEW_INLINE_FORMULA_SUFFIX.length
+            ),
+            status = DraftStatus.SAVED,
+            canUndo = true,
+            canRedo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + TOOL_TAGS + "editor_formula_rendered",
+        keyboard = true,
+        focusTag = "editor_body"
+    ),
+    state(
+        "formula-unavailable",
+        editorState(
+            body = formulaBody(
+                "\\therefore",
+                REVIEW_UNAVAILABLE_FORMULA_PREFIX,
+                REVIEW_UNAVAILABLE_FORMULA_SUFFIX
+            ),
+            status = DraftStatus.SAVED,
+            canUndo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + TOOL_TAGS,
+        formulaRenderFailure = true
+    ),
+    state(
+        "formula-wide-scroll",
+        editorState(
+            body = formulaBody(REVIEW_WIDE_FORMULA, prefix = "", suffix = ""),
+            selection = TextSelection.cursor(1),
+            status = DraftStatus.SAVED,
+            canUndo = true
+        ),
+        CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + TOOL_TAGS + "editor_formula_rendered"
     )
 ).associateBy { it.id }
 
@@ -430,6 +634,7 @@ internal fun NoteEditorReviewFrame(state: NoteEditorReviewState) {
                         android.view.WindowInsets.Type.ime(),
                         android.graphics.Insets.of(0, 0, 0, bottom)
                     )
+                    .setVisible(android.view.WindowInsets.Type.ime(), true)
                     .build()
                 view.dispatchApplyWindowInsets(insets)
             }
@@ -440,13 +645,25 @@ internal fun NoteEditorReviewFrame(state: NoteEditorReviewState) {
     val reviewContext = remember(state.id, baseContext) {
         if (state.id == "editor-status-truncated") TruncatedStatusContext(baseContext) else baseContext
     }
+    val formulaRender: suspend (String, Float) -> FormulaImage? = { source, fontSize ->
+        if (state.formulaRenderFailure) null else renderFormulaReviewFixture(source, fontSize)
+    }
+    val callbacks = NO_OP.copy(formulaRender = formulaRender)
     CompositionLocalProvider(LocalReducedMotion provides motion, LocalContext provides reviewContext) {
         Box(Modifier.fillMaxSize().background(NOTE_EDITOR_REVIEW_SCREEN)) {
             Box(
                 Modifier.fillMaxSize()
                     .windowInsetsPadding(WindowInsets(top = NOTE_EDITOR_REVIEW_STATUS_BAR_DP.dp))
             ) {
-                EditorScreenContent(state.ui, NO_OP)
+                EditorScreenContent(
+                    state.ui,
+                    callbacks,
+                    formulaImeInsets = if (state.ui.formulaSheet != null && state.keyboard) {
+                        WindowInsets(bottom = NOTE_EDITOR_REVIEW_KEYBOARD_DP.dp)
+                    } else {
+                        WindowInsets.ime
+                    }
+                )
             }
             if (state.keyboard) KeyboardImage()
             Row(

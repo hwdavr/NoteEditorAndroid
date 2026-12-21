@@ -10,6 +10,7 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.richtext.EditHistory
+import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
@@ -48,6 +49,17 @@ data class EditorInitialNote(
 
 enum class DraftStatus { NONE, WRITING, SAVED, ERROR }
 
+enum class FormulaValidation { EMPTY, CHECKING, VALID, INVALID }
+
+data class FormulaSheetState(
+    val source: String,
+    val selection: TextSelection,
+    val editingOffset: Int? = null,
+    val validation: FormulaValidation = FormulaValidation.EMPTY
+) {
+    override fun toString(): String = "FormulaSheetState(editing=${editingOffset != null}, validation=$validation)"
+}
+
 data class EditorUiState(
     val title: String = "",
     // The text with its marks; the plain text is body.text.
@@ -58,6 +70,7 @@ data class EditorUiState(
     // Changes whenever the model replaces the text itself (load, latest version), so the field resets its value.
     val replaceToken: Long = 0,
     val formatRowOpen: Boolean = false,
+    val formulaSheet: FormulaSheetState? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val access: EditorAccess = EditorAccess.READ_ONLY,
@@ -104,7 +117,8 @@ class EditorViewModel(
     private val initial: EditorInitialNote,
     private val drafts: BoundEditorDraftUseCase,
     private val loadNote: LoadEditorNoteUseCase,
-    private val syncer: NoteSyncUseCase
+    private val syncer: NoteSyncUseCase,
+    private val formulaService: FormulaService
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EditorUiState())
     val state = mutableState.asStateFlow()
@@ -121,6 +135,31 @@ class EditorViewModel(
     private var refreshing = false
     private var replacements = 0L
     private val history = EditHistory()
+
+    internal val formulaActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorFormulaActions(
+            current = { mutableState.value },
+            update = { mutableState.value = it },
+            accepting = { accepting },
+            service = formulaService,
+            scope = viewModelScope
+        ) { current, result ->
+            if (result.text == current.body) {
+                mutableState.value = current.copy(formulaSheet = null)
+            } else {
+                edit(
+                    current.copy(
+                        body = result.text,
+                        selection = result.selection,
+                        typingOverride = null,
+                        formulaSheet = null,
+                        replaceToken = ++replacements
+                    ),
+                    EditHistory.Kind.REPLACE
+                )
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {

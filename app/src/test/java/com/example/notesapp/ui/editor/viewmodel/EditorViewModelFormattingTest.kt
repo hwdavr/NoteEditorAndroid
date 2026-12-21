@@ -4,6 +4,7 @@ import com.example.notesapp.FakeDraftAccount
 import com.example.notesapp.InMemoryDraftStore
 import com.example.notesapp.ScriptedSyncRepository
 import com.example.notesapp.bound
+import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.DraftFailure
@@ -13,6 +14,8 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -29,9 +32,12 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -342,11 +348,74 @@ class EditorViewModelFormattingTest {
         assertTrue(store.records.isEmpty())
     }
 
-    private fun open() = EditorViewModel(
+    @Test
+    fun formulaSheetValidatesInsertsAndUndoRestoresSelection() = runBlocking {
+        val model = open()
+        model.moveTo(TextSelection(0, 5))
+        model.formulaActions.open()
+        assertEquals(FormulaValidation.EMPTY, model.state.value.formulaSheet?.validation)
+        model.formulaActions.sourceChanged("\\frac{")
+        withTimeout(5000) { model.state.first { it.formulaSheet?.validation == FormulaValidation.INVALID } }
+        model.formulaActions.confirm()
+        assertEquals("Saved body", model.state.value.body.text)
+        model.formulaActions.sourceChanged("x^2")
+        withTimeout(5000) { model.state.first { it.formulaSheet?.validation == FormulaValidation.VALID } }
+        model.formulaActions.confirm()
+        assertEquals("\uFFFC body", model.state.value.body.text)
+        assertEquals("x^2", model.state.value.body.formulas.single().source)
+        assertNull(model.state.value.formulaSheet)
+        model.replayHistory(false)
+        assertEquals("Saved body", model.state.value.body.text)
+        assertEquals(TextSelection(0, 5), model.state.value.selection)
+    }
+
+    @Test
+    fun supportedFormulaCanBeEditedWithoutLosingUnknownPayload() = runBlocking {
+        val payload = """{"type":"formula","source":"x","extra":12345678901234567890}"""
+        val paragraph = NoteParagraph("p1", "a\uFFFCb", formulas = listOf(FormulaElement(1, "x", payload)))
+        coEvery { repository.load(ID, 1) } returns note(listOf(paragraph))
+        val model = open()
+        model.formulaActions.open(1)
+        withTimeout(5000) { model.state.first { it.formulaSheet != null } }
+        model.formulaActions.sourceChanged("y^2")
+        withTimeout(5000) { model.state.first { it.formulaSheet?.validation == FormulaValidation.VALID } }
+        model.formulaActions.confirm()
+        assertEquals("y^2", model.state.value.body.formulas.single().source)
+        assertTrue(model.state.value.body.formulas.single().originalPayload.contains("12345678901234567890"))
+        model.replayHistory(false)
+        assertEquals(payload, model.state.value.body.formulas.single().originalPayload)
+    }
+
+    @Test
+    fun unsupportedFormulaDoesNotOpenAnEditor() {
+        val payload = """{"type":"formula","source":"x"}"""
+        val paragraph = NoteParagraph("p1", "\uFFFC", formulas = listOf(FormulaElement(0, "x", payload)))
+        coEvery { repository.load(ID, 1) } returns note(listOf(paragraph))
+        val service = mockk<FormulaService>()
+        coEvery { service.supports(any()) } returns false
+        val model = open(service)
+        model.formulaActions.open(0)
+        assertNull(model.state.value.formulaSheet)
+        assertEquals(payload, model.state.value.body.formulas.single().originalPayload)
+    }
+
+    @Test
+    fun cancellingFormulaSheetKeepsTheOriginalTextAndSelection() {
+        val model = open()
+        model.moveTo(TextSelection(1, 4))
+        model.formulaActions.open()
+        model.formulaActions.cancel()
+        assertEquals("Saved body", model.state.value.body.text)
+        assertEquals(TextSelection(1, 4), model.state.value.selection)
+        assertNull(model.state.value.formulaSheet)
+    }
+
+    private fun open(service: FormulaService = NativeFormulaValidator) = EditorViewModel(
         EditorInitialNote(ID, access = EditorAccess.EDITABLE, isNew = false),
         store.bound(account),
         LoadEditorNoteUseCase(repository),
-        NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus())
+        NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
+        service
     )
 
     private fun note(paragraphs: List<NoteParagraph>) =

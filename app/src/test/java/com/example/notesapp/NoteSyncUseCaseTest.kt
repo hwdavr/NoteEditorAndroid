@@ -10,10 +10,13 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.repository.RemoteWrite
@@ -327,6 +330,66 @@ class NoteSyncUseCaseTest {
         assertTrue(remote.saves.first().bodyMarks.isEmpty())
         assertEquals(formatted.spans, remote.saves.last().bodyMarks)
         assertTrue(store.records.isEmpty())
+    }
+
+    @Test
+    fun writingDraftKeepsFormulaMetadataAndPayload() = runBlocking {
+        val formula = FormulaElement(1, "x^2", "original payload")
+        val body = StyledText.of("a\uFFFCb", emptyList(), listOf(formula))
+        syncer.write(drafts, ID, "Plan", body, loaded)
+        assertEquals(body, store.records.getValue(ID).styledBody)
+    }
+
+    @Test
+    fun savedFormulaKeepsItsOriginalPayloadAndDoesNotSendThePlaceholder() = runBlocking {
+        val payload = """{"type":"formula","source":"x^2","extra":12345678901234567890}"""
+        val formula = FormulaElement(1, "x^2", payload)
+        val body = StyledText.of("a\uFFFCb", emptyList(), listOf(formula))
+        syncer.write(drafts, ID, "Plan", body, loaded)
+        assertTrue(syncer.sync(drafts, ID).await() is SyncOutcome.Saved)
+        assertTrue(remote.saves.single().content.contains(payload))
+        assertFalse(remote.saves.single().content.contains("\uFFFC"))
+    }
+
+    @Test
+    fun editingAroundAnUnavailableFormulaKeepsItsPayloadDuringSave() = runBlocking {
+        val payload = """{"type":"formula","source":"a \\ll b","extra":12345678901234567890}"""
+        val content = """{"version":1,"blocks":[{"id":"p1","type":"paragraph","children":[""" +
+            """{"text":"Before "},$payload,{"text":" after"}],"checked":false}]}"""
+        val document = checkNotNull(syncer.paragraphs(content))
+        val original = document.toStyledText()
+        val edited = original.applyEdit(
+            TextSelection.cursor(0),
+            "Revised " + original.text,
+            TextSelection.cursor(8),
+            null
+        ).text
+        syncer.write(drafts, ID, "Plan", edited, DraftSync(1, document))
+        assertTrue(syncer.sync(drafts, ID).await() is SyncOutcome.Saved)
+        val saved = remote.saves.single().content
+        assertTrue(saved.contains(payload))
+        assertEquals(edited, checkNotNull(syncer.paragraphs(saved)).toStyledText())
+    }
+
+    @Test
+    fun malformedFormulaPayloadFailsSaveWithoutDiscardingTheDraft() = runBlocking {
+        val formula = FormulaElement(1, "x^2", "not JSON")
+        val body = StyledText.of("a\uFFFCb", emptyList(), listOf(formula))
+        syncer.write(drafts, ID, "Plan", body, loaded)
+        assertEquals(SyncOutcome.Failed, syncer.sync(drafts, ID).await())
+        assertEquals(body, store.records.getValue(ID).styledBody)
+        assertTrue(remote.saves.isEmpty())
+    }
+
+    @Test
+    fun combiningConflictDraftsShiftsAndRetainsBothFormulas() = runBlocking {
+        val first = FormulaElement(0, "x", "first")
+        val second = FormulaElement(0, "y", "second")
+        val earlier = KeptDraft("Plan", "\uFFFC", bodyFormulas = listOf(first))
+        val sync = DraftSync(1, conflict = true, kept = earlier)
+        store.records[ID] = EditorDraft("Plan", "\uFFFC", 1, sync, bodyFormulas = listOf(second))
+        val kept = syncer.editLatest(drafts, ID, "Theirs", StyledText.plain("New"), RemoteNote("T", "New", 5))
+        assertEquals(listOf(first, second.copy(offset = 3)), kept?.bodyFormulas)
     }
 
     // note-editor#AC-079

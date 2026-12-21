@@ -7,6 +7,7 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -68,6 +69,41 @@ class DraftRecordJsonTest {
         assertEquals(original.sync.pending, restored.sync.pending)
         assertEquals(original.sync.kept, restored.sync.kept)
         assertTrue(ShadowLog.getLogsForTag(LOG_TAG).isEmpty())
+    }
+
+    @Test
+    fun formulasSurviveDraftPendingParagraphAndConflictRecordRoundTrips() {
+        val formula = FormulaElement(1, "x^2", "{original payload}")
+        val body = "a\uFFFCb"
+        val paragraph = NoteParagraph("block", body, formulas = listOf(formula))
+        val pending = PendingSave("Title", body, "content", listOf(paragraph), 1, bodyFormulas = listOf(formula))
+        val kept = KeptDraft("Conflict", body, bodyFormulas = listOf(formula))
+        val draft = EditorDraft(
+            "Title",
+            body,
+            2,
+            DraftSync(paragraphs = listOf(paragraph), pending = pending, kept = kept),
+            bodyFormulas = listOf(formula)
+        )
+        val restored = DraftRecordJson.decode(JSONObject(DraftRecordJson.encode(draft).toString()))
+        assertEquals(draft.styledBody, restored.styledBody)
+        assertEquals(draft.sync.paragraphs, restored.sync.paragraphs)
+        assertEquals(pending, restored.sync.pending)
+        assertEquals(kept, restored.sync.kept)
+        assertEquals(1, DraftRecordJson.encodeKept(kept).getJSONArray("bodyFormulas").length())
+    }
+
+    @Test
+    fun malformedFormulaMetadataFailsClosedInsteadOfDroppingTheFormula() {
+        val entry = JSONObject().put("offset", 1).put("source", "x").put("originalPayload", "payload")
+        val record = JSONObject().put("title", "Title").put("body", "abc").put("generation", 1)
+            .put("bodyFormulas", JSONArray().put(entry))
+        try {
+            DraftRecordJson.decode(record)
+            fail("Formula position without its placeholder must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // The caller translates malformed encrypted records to a corruption failure.
+        }
     }
 
     // note-editor#AC-079

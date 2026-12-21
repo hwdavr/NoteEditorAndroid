@@ -1,11 +1,17 @@
 package com.example.notesapp.domain.notes.editor
 
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 
 // One line of a note. The id survives edits so anything attached to the block stays attached. spans are marks over
 // this line's own text (offsets start at 0); no spans means plain text.
-data class NoteParagraph(val id: String, val text: String, val spans: List<MarkSpan> = emptyList()) {
+data class NoteParagraph(
+    val id: String,
+    val text: String,
+    val spans: List<MarkSpan> = emptyList(),
+    val formulas: List<FormulaElement> = emptyList()
+) {
     override fun toString(): String = "NoteParagraph(length=${text.length}, spans=${spans.size})"
 }
 
@@ -19,12 +25,14 @@ interface NoteContentCodec {
 // The lines of a note as one text, with each line's marks moved to where the line sits in it.
 fun List<NoteParagraph>.toStyledText(): StyledText {
     val spans = ArrayList<MarkSpan>()
+    val formulas = ArrayList<FormulaElement>()
     var offset = 0
     forEach { paragraph ->
         paragraph.spans.forEach { spans.add(MarkSpan(it.start + offset, it.end + offset, it.marks)) }
+        paragraph.formulas.forEach { formulas.add(it.copy(offset = it.offset + offset)) }
         offset += paragraph.text.length + 1
     }
-    return StyledText.of(joinToString("\n") { it.text }, spans)
+    return StyledText.of(joinToString("\n") { it.text }, spans, formulas)
 }
 
 private const val MAX_COMPARED_CELLS = 4_000_000
@@ -33,6 +41,7 @@ private const val MAX_COMPARED_CELLS = 4_000_000
 fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: () -> String): List<NoteParagraph> {
     val lines = body.text.split("\n")
     val lineSpans = splitSpans(body, lines)
+    val lineFormulas = splitFormulas(body, lines)
     val anchors = unchangedPairs(previous.map { it.text }, lines) + (previous.size to lines.size)
     val result = ArrayList<NoteParagraph>(lines.size)
     var oldStart = 0
@@ -40,11 +49,18 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
     anchors.forEach { (oldAnchor, newAnchor) ->
         for (offset in 0 until newAnchor - newStart) {
             val old = previous.getOrNull(oldStart + offset).takeIf { oldStart + offset < oldAnchor }
-            result.add(NoteParagraph(old?.id ?: newId(), lines[newStart + offset], lineSpans[newStart + offset]))
+            result.add(
+                NoteParagraph(
+                    old?.id ?: newId(),
+                    lines[newStart + offset],
+                    lineSpans[newStart + offset],
+                    lineFormulas[newStart + offset]
+                )
+            )
         }
         if (newAnchor < lines.size) {
             result.add(
-                NoteParagraph(previous[oldAnchor].id, lines[newAnchor], lineSpans[newAnchor])
+                NoteParagraph(previous[oldAnchor].id, lines[newAnchor], lineSpans[newAnchor], lineFormulas[newAnchor])
             )
         }
         oldStart = oldAnchor + 1
@@ -53,14 +69,33 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
     return result
 }
 
+private fun splitFormulas(body: StyledText, lines: List<String>): List<List<FormulaElement>> {
+    return splitByLine(lines, body.formulas, FormulaElement::offset) { formula, lineStart ->
+        formula.copy(offset = formula.offset - lineStart)
+    }
+}
+
 // The marks of each line, with offsets inside the line. Spans never cross a line break.
 private fun splitSpans(body: StyledText, lines: List<String>): List<List<MarkSpan>> {
-    val result = List(lines.size) { ArrayList<MarkSpan>() }
+    return splitByLine(lines, body.spans, MarkSpan::start) { span, lineStart ->
+        MarkSpan(span.start - lineStart, span.end - lineStart, span.marks)
+    }
+}
+
+private fun <T> splitByLine(
+    lines: List<String>,
+    items: List<T>,
+    offsetOf: (T) -> Int,
+    relocate: (T, Int) -> T
+): List<List<T>> {
+    val result = List(lines.size) { ArrayList<T>() }
     var line = 0
     var lineStart = 0
-    body.spans.forEach { span ->
-        while (span.start >= lineStart + lines[line].length + 1) lineStart += lines[line++].length + 1
-        result[line].add(MarkSpan(span.start - lineStart, span.end - lineStart, span.marks))
+    items.forEach { item ->
+        while (line < lines.lastIndex && offsetOf(item) >= lineStart + lines[line].length + 1) {
+            lineStart += lines[line++].length + 1
+        }
+        result[line].add(relocate(item, lineStart))
     }
     return result
 }

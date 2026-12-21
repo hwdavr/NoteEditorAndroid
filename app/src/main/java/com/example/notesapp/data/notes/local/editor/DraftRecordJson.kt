@@ -16,12 +16,14 @@ internal object DraftRecordJson {
     fun encode(draft: EditorDraft): JSONObject {
         val record = JSONObject().put("title", draft.title).put("body", draft.body).put("generation", draft.generation)
         DraftMarksJson.put(record, "bodyMarks", draft.bodyMarks)
+        DraftFormulaJson.put(record, "bodyFormulas", draft.bodyFormulas)
         return DraftSyncJson.write(record, draft.sync)
     }
 
     fun encodeKept(kept: KeptDraft): JSONObject {
         val record = JSONObject().put("title", kept.title).put("body", kept.body)
         DraftMarksJson.put(record, "bodyMarks", kept.bodyMarks)
+        DraftFormulaJson.put(record, "bodyFormulas", kept.bodyFormulas)
         return record
     }
 
@@ -41,7 +43,8 @@ internal object DraftRecordJson {
             body,
             record.getLong("generation"),
             DraftSyncJson.read(record, marks),
-            marks.read(record, "bodyMarks", body)
+            marks.read(record, "bodyMarks", body),
+            DraftFormulaJson.read(record, "bodyFormulas", body)
         )
         if (marks.dropped) Log.w(TAG, "Dropped unreadable formatting from a stored draft; the text is kept")
         return draft

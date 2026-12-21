@@ -175,6 +175,8 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("com.squareup.moshi:moshi:1.15.1")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
+    // The renderer's published POM includes test/build dependencies; the app supplies its runtime dependencies.
+    implementation("com.github.gregcockroft:AndroidMath:v1.1.0") { isTransitive = false }
     implementation("com.google.mlkit:genai-summarization:1.0.0-beta1")
     implementation("com.google.ai.edge.aicore:aicore:0.0.1-exp01")
     implementation("com.google.mediapipe:tasks-text:0.10.35")

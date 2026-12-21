@@ -148,14 +148,20 @@ class NoteSyncUseCase @Inject constructor(
             val paragraphs = reconcileParagraphs(current.sync.paragraphs, current.styledBody) {
                 UUID.randomUUID().toString()
             }
+            val content = try {
+                codec.write(paragraphs)
+            } catch (_: IllegalArgumentException) {
+                throw DraftStoreException(DraftFailure.INVALID_INPUT)
+            }
             val pending = PendingSave(
                 title = current.title,
                 body = current.body,
-                content = codec.write(paragraphs),
+                content = content,
                 paragraphs = paragraphs,
                 expectedVersion = current.sync.baseVersion,
                 sortKey = sortKey,
-                bodyMarks = current.bodyMarks
+                bodyMarks = current.bodyMarks,
+                bodyFormulas = current.bodyFormulas
             )
             drafts.persist(noteId, resync(current, current.sync.copy(pending = pending)))
             pending
@@ -212,7 +218,7 @@ class NoteSyncUseCase @Inject constructor(
             acknowledged[key(drafts, noteId)] = saved
             val newer = current != null && (
                 current.title != request.title || current.body != request.body ||
-                    current.bodyMarks != request.bodyMarks
+                    current.bodyMarks != request.bodyMarks || current.bodyFormulas != request.bodyFormulas
                 )
             when {
                 current == null -> Unit
@@ -236,18 +242,19 @@ class NoteSyncUseCase @Inject constructor(
         }
 
     private fun next(current: EditorDraft?, title: String, body: StyledText, sync: DraftSync) =
-        EditorDraft(title, body.text, (current?.generation ?: 0) + 1, sync, body.spans)
+        EditorDraft(title, body.text, (current?.generation ?: 0) + 1, sync, body.spans, body.formulas)
 
     // The same text and formatting under newer synchronization state.
     private fun resync(current: EditorDraft, sync: DraftSync) =
-        EditorDraft(current.title, current.body, current.generation + 1, sync, current.bodyMarks)
+        EditorDraft(current.title, current.body, current.generation + 1, sync, current.bodyMarks, current.bodyFormulas)
 
     // The earlier kept text and the conflicting draft, one after the other, each with its own formatting.
     private fun keptTogether(earlier: KeptDraft?, current: EditorDraft): KeptDraft {
-        if (earlier == null) return KeptDraft(current.title, current.body, current.bodyMarks)
+        if (earlier == null) return KeptDraft(current.title, current.body, current.bodyMarks, current.bodyFormulas)
         val shift = earlier.body.length + KEPT_SEPARATOR.length
         val marks = earlier.bodyMarks + current.bodyMarks.map { MarkSpan(it.start + shift, it.end + shift, it.marks) }
-        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks)
+        val formulas = earlier.bodyFormulas + current.bodyFormulas.map { it.copy(offset = it.offset + shift) }
+        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks, formulas)
     }
 
     private suspend fun <T> locked(drafts: BoundEditorDraftUseCase, noteId: String, block: suspend () -> T): T =

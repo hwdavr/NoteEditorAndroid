@@ -22,6 +22,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -62,6 +63,7 @@ class NoteEditorFormatRowTest {
     private val toggled = mutableListOf<Mark>()
     private val clears = mutableListOf<Unit>()
     private val openCalls = mutableListOf<Boolean>()
+    private val formulaCalls = mutableListOf<Int?>()
     private lateinit var state: MutableState<EditorUiState>
 
     // state:UI-14 note-editor#AC-029
@@ -110,13 +112,11 @@ class NoteEditorFormatRowTest {
 
     // state:UI-15 note-editor#AC-059
     @Test
-    fun linkAndFormulaAreVisibleDisabledAndCannotChangeTheNote() {
+    fun linkIsDisabledAndFormulaOpensTheEditor() {
         host(editable(open = true))
-
-        listOf("editor_format_link", "editor_format_formula").forEach { tag ->
-            compose.onNodeWithTag(tag).assertIsNotEnabled()
-            compose.onNodeWithTag(tag).performClick()
-        }
+        compose.onNodeWithTag("editor_format_link").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_format_formula").assertIsEnabled().performClick()
+        assertEquals(listOf(null), formulaCalls)
         assertTrue(toggled.isEmpty() && clears.isEmpty() && openCalls.isEmpty())
         assertEquals(StyledText.plain(TEXT), state.value.body)
     }
@@ -187,6 +187,20 @@ class NoteEditorFormatRowTest {
         val spans = drawnSpans()
         assertTrue(spans.any { it.start == 8 && it.end == 15 && it.item.fontWeight?.weight == 700 })
         assertTrue(openCalls.isEmpty())
+    }
+
+    // state:formula-readonly note-editor#AC-112
+    @Test
+    fun aReadOnlyFormulaShowsTheDisabledExpandedFormatRow() {
+        val body = StyledText.of(
+            "Energy is \uFFFC today.",
+            emptyList(),
+            listOf(FormulaElement(10, "x^2", "{\"type\":\"formula\",\"source\":\"x^2\"}"))
+        )
+        host(editable(access = EditorAccess.READ_ONLY, body = body))
+
+        ROW.forEach { compose.onNodeWithTag(it).assertIsNotEnabled() }
+        RAIL.forEach { compose.onAllNodesCount(it, 0) }
     }
 
     // state:UI-19 (the body draws every mark of an editable note)
@@ -304,7 +318,8 @@ class NoteEditorFormatRowTest {
             formatRow = {
                 openCalls += it
                 state.value = state.value.copy(formatRowOpen = it)
-            }
+            },
+            formulaOpen = { formulaCalls += it }
         )
         compose.setContent {
             Box(Modifier.width(390.dp).height(640.dp)) { EditorScreenContent(state.value, callbacks) }

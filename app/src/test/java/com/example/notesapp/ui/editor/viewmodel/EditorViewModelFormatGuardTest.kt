@@ -4,6 +4,7 @@ import com.example.notesapp.FakeDraftAccount
 import com.example.notesapp.InMemoryDraftStore
 import com.example.notesapp.ScriptedSyncRepository
 import com.example.notesapp.bound
+import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
@@ -170,7 +171,8 @@ class EditorViewModelFormatGuardTest {
         EditorInitialNote(ID, access = access, isNew = false),
         store.bound(account),
         LoadEditorNoteUseCase(repository),
-        NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus())
+        NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
+        NativeFormulaValidator
     )
 
     private fun note(access: EditorContentAccess) = EditorNote(

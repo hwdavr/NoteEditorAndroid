@@ -43,7 +43,7 @@ private sealed interface Glyph {
 
 private enum class Action { BODY, MARK, LINK, FORMULA, COLLAPSE }
 
-// Link and formula are drawn but never act in this change.
+// Link remains visible but unavailable.
 private class FormatControl(
     val tag: String,
     val description: Int,
@@ -52,7 +52,7 @@ private class FormatControl(
     val mark: Mark? = null
 )
 
-// The nine controls in the approved order, one list per property. Only link and formula never act in this change.
+// The nine controls in the approved order, one list per property.
 private val TAGS = listOf(
     "editor_format_body",
     "editor_format_bold",
@@ -99,7 +99,7 @@ private val MARKS = listOf(
 
 private val CONTROLS = TAGS.indices.map { FormatControl(TAGS[it], NAMES[it], GLYPHS[it], ACTIONS[it], MARKS[it]) }
 
-// The text-format row: Body, the five marks, link and formula (visible, disabled), and collapse, in equal columns.
+// The text-format row: Body, the five marks, link, formula and collapse, in equal columns.
 // A control is a button that never takes focus, so the body keeps its focus, the keyboard and the selection.
 @Composable
 internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
@@ -109,13 +109,14 @@ internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
     ) {
         CONTROLS.forEach { control ->
             val active = control.mark?.let { it in state.activeMarks }
-            val inert = control.action == Action.LINK || control.action == Action.FORMULA
+            val inert = control.action == Action.LINK
             FormatButton(control, active, state.formatEnabled && !inert) {
                 when (control.action) {
                     Action.MARK -> control.mark?.let(callbacks.toggleMark)
                     Action.BODY -> callbacks.clearFormatting()
                     Action.COLLAPSE -> callbacks.formatRow(false)
-                    Action.LINK, Action.FORMULA -> Unit
+                    Action.FORMULA -> callbacks.formulaOpen(null)
+                    Action.LINK -> Unit
                 }
             }
         }

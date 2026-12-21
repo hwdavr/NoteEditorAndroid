@@ -1,0 +1,1 @@
+AndroidMath (MIT) includes the FreeType font engine, used under the FreeType License. This product uses FreeType: https://freetype.org/ . Font license notices are bundled in AndroidMath's assets/fonts directory. Optional FreeType zlib, bzip2, PNG, HarfBuzz and Brotli integrations are disabled in the inspected source build configuration.
