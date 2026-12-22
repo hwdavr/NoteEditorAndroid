@@ -11,6 +11,7 @@ import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.styledBody
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject

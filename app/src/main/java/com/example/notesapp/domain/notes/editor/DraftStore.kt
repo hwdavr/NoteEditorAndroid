@@ -5,8 +5,14 @@ import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import kotlinx.coroutines.flow.StateFlow
 
-private fun makeStyledBody(body: String, marks: List<MarkSpan>, formulas: List<FormulaElement>): StyledText =
-    StyledText.of(body, marks, formulas)
+interface StyledDraftContent {
+    val body: String
+    val bodyMarks: List<MarkSpan>
+    val bodyFormulas: List<FormulaElement>
+}
+
+val StyledDraftContent.styledBody: StyledText
+    get() = StyledText.of(body, bodyMarks, bodyFormulas)
 
 /** Supplies the identity of the currently verified session, or null when signed out. */
 interface VerifiedDraftAccount {
@@ -48,14 +54,11 @@ data class PendingSave(
 // The draft text that lost a conflict, kept apart from what is saved afterwards.
 data class KeptDraft(
     val title: String,
-    val body: String,
-    val bodyMarks: List<MarkSpan> = emptyList(),
-    val bodyFormulas: List<FormulaElement> = emptyList()
-) {
+    override val body: String,
+    override val bodyMarks: List<MarkSpan> = emptyList(),
+    override val bodyFormulas: List<FormulaElement> = emptyList()
+) : StyledDraftContent {
     override fun toString(): String = "KeptDraft()"
-
-    // The text with its formatting.
-    val styledBody: StyledText get() = makeStyledBody(body, bodyMarks, bodyFormulas)
 }
 
 // What the draft is based on and how far it has been synchronized.
@@ -75,16 +78,13 @@ data class DraftSync(
 // body is always the plain text, so an older build still reads it; bodyMarks are the marks over it.
 class EditorDraft(
     val title: String,
-    val body: String,
+    override val body: String,
     val generation: Long,
     val sync: DraftSync = DraftSync(),
-    val bodyMarks: List<MarkSpan> = emptyList(),
-    val bodyFormulas: List<FormulaElement> = emptyList()
-) {
+    override val bodyMarks: List<MarkSpan> = emptyList(),
+    override val bodyFormulas: List<FormulaElement> = emptyList()
+) : StyledDraftContent {
     override fun toString(): String = "EditorDraft(generation=$generation)"
-
-    // The text with its formatting.
-    val styledBody: StyledText get() = makeStyledBody(body, bodyMarks, bodyFormulas)
 }
 
 class DraftEntry(val recordId: String, val draft: EditorDraft) {
