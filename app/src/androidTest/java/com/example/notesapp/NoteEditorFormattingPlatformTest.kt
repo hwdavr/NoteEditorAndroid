@@ -65,6 +65,7 @@ private const val BOLD_WEIGHT = 700
 private const val RAIL_GAP_DP = 6f
 private const val ROW_GAP_DP = 8f
 private const val ROUNDING_PX = 3f
+private const val SHEET_KEYBOARD_GAP_DP = 16f
 
 // TC-US-2-PLATFORM: the shipped MainActivity on the real emulator (API 34) with its real soft keyboard, input
 // connection, selection handling, clipboard and encrypted draft store. The IME's own path is driven through the
@@ -157,6 +158,11 @@ class NoteEditorFormattingPlatformTest {
                 bottom <= keyboardTop + ROUNDING_PX
             )
         }
+        val gap = keyboardTop - compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().boundsInWindow.bottom
+        assertTrue(
+            "Too much space between the sheet buttons and the keyboard: ${gap / density()}dp",
+            gap <= SHEET_KEYBOARD_GAP_DP * density() + ROUNDING_PX
+        )
     }
 
     // keyboard-dismiss:formula_source

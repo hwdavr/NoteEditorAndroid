@@ -4,10 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +15,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -29,9 +27,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.editor.viewmodel.FormulaSheetState
 import com.example.notesapp.ui.editor.viewmodel.FormulaValidation
 import com.example.notesapp.ui.items.screen.OptionsBottomSheet
@@ -46,7 +46,6 @@ internal fun FormulaSheet(sheet: FormulaSheetState, callbacks: EditorCallbacks, 
     val invalid = sheet.validation == FormulaValidation.INVALID
     val label = stringResource(R.string.editor_formula_source_label)
     val errorText = stringResource(R.string.editor_formula_invalid)
-    val imeVisible = imeInsets.getBottom(LocalDensity.current) > 0
     OptionsBottomSheet(
         busy = false,
         tag = "formula_sheet",
@@ -57,18 +56,19 @@ internal fun FormulaSheet(sheet: FormulaSheetState, callbacks: EditorCallbacks, 
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
         ) {
-            Text(
-                stringResource(R.string.editor_formula_title),
-                color = AppColors.Text,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                label,
-                Modifier.padding(top = 12.dp, bottom = 16.dp),
-                color = AppColors.Text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+            SheetHeading(
+                title = stringResource(R.string.editor_formula_title),
+                subtitle = label,
+                tag = "formula_sheet_heading",
+                horizontalAlignment = Alignment.Start,
+                titleTextAlign = TextAlign.Start,
+                titleFontSize = 18.sp,
+                subtitleTextAlign = TextAlign.Start,
+                subtitleFontSize = 14.sp,
+                subtitleFontWeight = FontWeight.SemiBold,
+                subtitleColor = AppColors.Text,
+                subtitleTopSpacing = 12.dp,
+                bottomSpacing = 16.dp
             )
             BasicTextField(
                 value = sheet.source,
@@ -120,7 +120,6 @@ internal fun FormulaSheet(sheet: FormulaSheetState, callbacks: EditorCallbacks, 
                     SheetPrimaryLabel(labelId)
                 }
             }
-            if (imeVisible) Spacer(Modifier.height(30.dp))
         }
     }
 }
