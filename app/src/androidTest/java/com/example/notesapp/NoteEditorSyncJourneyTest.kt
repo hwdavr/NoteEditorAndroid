@@ -539,7 +539,7 @@ class NoteEditorSyncJourneyTest {
         assertEquals("A failed action sends no second request", 1, notes.changes().size)
     }
 
-    // TC-US-2-10: note-editor#AC-040. Stored content opens editable or read-only by its class.
+    // TC-US-2-10: note-editor#AC-040 note-editor#AC-110. Stored formula content reopens and renders its source.
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-classification")
