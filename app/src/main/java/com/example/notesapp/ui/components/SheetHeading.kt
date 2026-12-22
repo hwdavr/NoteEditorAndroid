@@ -14,11 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
@@ -27,23 +30,42 @@ import com.example.notesapp.ui.theme.AppColors
 private const val DIMMED_ALPHA = 0.38f
 
 @Composable
-fun SheetHeading(title: String, subtitle: String, tag: String) {
+fun SheetHeading(
+    title: String,
+    subtitle: String,
+    tag: String,
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    titleTextAlign: TextAlign = TextAlign.Center,
+    titleFontSize: TextUnit = 17.sp,
+    subtitleTextAlign: TextAlign = TextAlign.Center,
+    subtitleFontSize: TextUnit = 12.sp,
+    subtitleFontWeight: FontWeight = FontWeight.Normal,
+    subtitleColor: Color = AppColors.Secondary,
+    subtitleTopSpacing: Dp = 3.dp,
+    bottomSpacing: Dp = 17.dp
+) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 17.dp).testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier.fillMaxWidth().padding(bottom = bottomSpacing).testTag(tag),
+        horizontalAlignment = horizontalAlignment
     ) {
         Text(
             title,
             color = AppColors.Text,
-            fontSize = 17.sp,
+            fontSize = titleFontSize,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+            textAlign = titleTextAlign,
             modifier = Modifier.heightIn(min = 23.dp)
         )
-        Spacer(Modifier.height(3.dp))
-        Text(subtitle, color = AppColors.Secondary, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(subtitleTopSpacing))
+        Text(
+            subtitle,
+            color = subtitleColor,
+            fontSize = subtitleFontSize,
+            fontWeight = subtitleFontWeight,
+            textAlign = subtitleTextAlign
+        )
     }
 }
 
