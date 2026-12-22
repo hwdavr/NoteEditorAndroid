@@ -15,6 +15,7 @@ import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
 import com.example.notesapp.domain.notes.repository.RemoteNote
