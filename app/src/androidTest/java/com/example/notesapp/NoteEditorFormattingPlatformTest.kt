@@ -48,6 +48,7 @@ import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -379,7 +380,8 @@ class NoteEditorFormattingPlatformTest {
         assertTrue(imeVisible())
     }
 
-    // note-editor#AC-074 intent#SC-008 (leaving the editor and reopening it through the real encrypted draft store)
+    // note-editor#AC-111 note-editor#AC-074 intent#SC-008
+    // Leaving the editor and reopening formula content through the real encrypted draft store.
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
@@ -390,19 +392,36 @@ class NoteEditorFormattingPlatformTest {
         compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(0, 5))
         compose.onNodeWithTag(FORMAT).performClick()
         compose.onNodeWithTag(BOLD).performClick()
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange("Draft formatted text".length))
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
         compose.waitUntilAtLeastOneExists(hasText("Pending sync"), WAIT_MILLIS)
         compose.onNodeWithTag(BACK).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
 
-        compose.onNodeWithText("Draft formatted text").performClick()
+        compose.onNodeWithText("Draft formatted text", substring = true).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(BODY), WAIT_MILLIS)
 
-        assertEquals("Draft formatted text", bodyText())
+        assertTrue(bodyText().startsWith("Draft formatted text"))
         assertTrue(drawnSpans().any { it.start == 0 && it.end == 5 && it.item.fontWeight?.weight == BOLD_WEIGHT })
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_formula_rendered").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        val restoredSource = compose.onNodeWithTag("formula_source").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        assertEquals("x^2", restoredSource)
+        compose.onNodeWithTag("formula_cancel").performClick()
         assertTrue(notes.createBodies().isEmpty())
     }
 
-    // note-editor#AC-067 intent#SC-005 (a formatted note saved and reopened)
+    // note-editor#AC-067 note-editor#AC-110 intent#SC-005 (formatted formula content saved and reopened)
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-document", outcomes = ["saved"])
@@ -417,8 +436,24 @@ class NoteEditorFormattingPlatformTest {
         compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(0, 5))
         compose.onNodeWithTag(FORMAT).performClick()
         compose.onNodeWithTag(BOLD).performClick()
-        compose.waitUntil(WAIT_MILLIS) { notes.changes().isNotEmpty() }
-        assertTrue(notes.changes().last().second, notes.changes().last().second.contains("\\\"bold\\\""))
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(bodyText().length))
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.waitUntil(WAIT_MILLIS) {
+            notes.changes().any { (_, body) ->
+                JSONObject(body).getString("content").contains("\"source\":\"x^2\"")
+            }
+        }
+        val savedContent = JSONObject(notes.changes().last().second).getString("content")
+        assertTrue(savedContent, savedContent.contains("\"bold\""))
+        assertTrue(savedContent, savedContent.contains("\"source\":\"x^2\""))
 
         compose.onNodeWithTag(BACK).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
@@ -426,7 +461,14 @@ class NoteEditorFormattingPlatformTest {
         compose.waitUntilAtLeastOneExists(hasTestTag(BODY), WAIT_MILLIS)
         compose.waitUntil(WAIT_MILLIS) { bodyText().startsWith("First") }
 
-        assertEquals("First\nSecond", bodyText())
+        assertTrue(bodyText(), bodyText().startsWith("First\nSecond"))
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_formula_rendered").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        val restoredSource = compose.onNodeWithTag("formula_source").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+        assertEquals("x^2", restoredSource)
+        compose.onNodeWithTag("formula_cancel").performClick()
         assertTrue(drawnSpans().any { it.start == 0 && it.end == 5 && it.item.fontWeight?.weight == BOLD_WEIGHT })
     }
 
