@@ -123,7 +123,7 @@ class EditorLineFontTest {
     }
 }
 
-private class RecordingInput : PlatformTextInputService {
+internal class RecordingInput : PlatformTextInputService {
     var type: ((List<EditCommand>) -> Unit)? = null
 
     override fun startInput(

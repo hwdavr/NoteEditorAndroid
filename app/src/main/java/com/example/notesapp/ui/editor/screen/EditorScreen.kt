@@ -55,12 +55,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,6 +120,7 @@ internal fun EditorScreenContent(
     val display = state.display
     // The toolbar follows the body's focus while the keyboard is open: the body keeps it, the title dismisses it.
     var bodyFocused by remember { mutableStateOf(false) }
+    val word = remember { UnfinishedWord() }
     // The insets keep the whole screen, and so the toolbar at its bottom, directly above the keyboard.
     Column(
         Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().navigationBarsPadding()
@@ -129,7 +131,7 @@ internal fun EditorScreenContent(
         // The skeleton sits on the screen background; the note page on the surface.
         val pageColor = if (state.loading) AppColors.Background else AppColors.Surface
         Column(Modifier.weight(1f).fillMaxWidth().background(pageColor)) {
-            EditorBody(state, callbacks, bodyFocused) { bodyFocused = it }
+            EditorBody(state, callbacks.after(word), word, bodyFocused) { bodyFocused = it }
         }
     }
     if (state.formulaSheet != null && !state.sessionEnded) {
@@ -179,6 +181,7 @@ private fun EditorTopBar(state: EditorUiState, status: EditorStatus, callbacks: 
 private fun ColumnScope.EditorBody(
     state: EditorUiState,
     callbacks: EditorCallbacks,
+    word: UnfinishedWord,
     bodyFocused: Boolean,
     onBodyFocus: (Boolean) -> Unit
 ) {
@@ -197,7 +200,7 @@ private fun ColumnScope.EditorBody(
             Modifier.weight(1f)
         )
         else -> {
-            NotePage(state, callbacks, onBodyFocus, Modifier.weight(1f))
+            NotePage(state, callbacks, word, onBodyFocus, Modifier.weight(1f))
             if (state.conflict?.view != ConflictView.ERROR && (!isKeyboardShown() || bodyFocused)) {
                 EditorToolbar(state, callbacks)
             }
@@ -231,6 +234,7 @@ private fun LoadErrorContent(retry: () -> Unit, modifier: Modifier) {
 private fun NotePage(
     state: EditorUiState,
     callbacks: EditorCallbacks,
+    word: UnfinishedWord,
     onBodyFocus: (Boolean) -> Unit,
     modifier: Modifier
 ) {
@@ -247,7 +251,7 @@ private fun NotePage(
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
         TitleField(state.title, callbacks.title, editable)
         Spacer(Modifier.height(3.dp))
-        BodyField(state, callbacks, editable, onBodyFocus)
+        BodyField(state, callbacks, word, editable, onBodyFocus)
         if (latest) {
             Spacer(Modifier.height(12.dp))
             ViewDraftButton { callbacks.recover(EditorRecovery.VIEW_DRAFT) }
@@ -282,7 +286,13 @@ private fun TitleField(value: String, onChange: (String) -> Unit, editable: Bool
 // moving a character. A change from the user is reported with its text and selection, and the field is reset only when
 // the model replaces the text itself (replaceToken). Pasted text arrives as plain text: only its characters are kept.
 @Composable
-private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable: Boolean, onFocus: (Boolean) -> Unit) {
+private fun BodyField(
+    state: EditorUiState,
+    callbacks: EditorCallbacks,
+    word: UnfinishedWord,
+    editable: Boolean,
+    onFocus: (Boolean) -> Unit
+) {
     // The latest version shown beside a kept draft is spaced as the recovery frames set it.
     val spacing = if (state.conflict?.view == ConflictView.LATEST) LineSpacing.RECOVERY else LineSpacing.EDITOR
     val spaced = rememberSpacedFont(spacing)
@@ -327,15 +337,18 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
             spaced = spaced
         )
     }
-    // An offset in what is drawn means nothing to the model while a word is unfinished, so the word is handed over
-    // before a formula is opened.
-    val openFormula by rememberUpdatedState { offset: Int ->
-        if (editable && field.text != state.body.text) {
-            callbacks.body(field.text, TextSelection(field.selection.start, field.selection.end))
-            field = field.copy(composition = null)
+    // Clearing the composing range keeps a second action from handing the same word over again.
+    SideEffect {
+        word.handOver = {
+            val cursor = TextRange(state.selection.start, state.selection.end)
+            val ahead = field.text != state.body.text || field.selection != cursor
+            if (editable && field.composition != null && ahead) {
+                callbacks.body(field.text, TextSelection(field.selection.start, field.selection.end))
+                field = field.copy(composition = null)
+            }
         }
-        callbacks.formulaOpen(offset)
     }
+    DisposableEffect(word) { onDispose { word.handOver = {} } }
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
     val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
@@ -365,7 +378,7 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
                             (up.position - down.position).getDistance() < viewConfiguration.touchSlop
                         ) {
                             val offset = bodyLayout?.getOffsetForPosition(up.position)
-                            offset?.let(marks::formulaAt)?.let { openFormula(it) }
+                            offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
                         }
                     }
                 }
@@ -389,7 +402,7 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
                         marks,
                         bodyLayout,
                         fieldWidthPx,
-                        { openFormula(it) }
+                        callbacks.formulaOpen
                     )
                 }
             }
@@ -414,7 +427,7 @@ private fun FormulaPreviewOverlays(
     transformation: StyledTextTransformation,
     layout: TextLayoutResult?,
     fieldWidthPx: Int,
-    onFormulaOpen: (Int) -> Unit
+    onFormulaOpen: (Int?) -> Unit
 ) {
     val density = LocalDensity.current
     val formulaLabel = stringResource(R.string.editor_formula_action)

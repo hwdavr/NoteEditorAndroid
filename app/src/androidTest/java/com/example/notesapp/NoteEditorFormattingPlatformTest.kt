@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -481,6 +482,63 @@ class NoteEditorFormattingPlatformTest {
         assertEquals("你 plain", bodyText())
         assertTrue(drawnSpans().any { it.start == 0 && it.end >= 1 && it.item.fontWeight?.weight == BOLD_WEIGHT })
         assertTrue(imeVisible())
+    }
+
+    // note-editor#AC-005 repro:fix-editor-unfinished-word
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun aFormulaInsertedWhileAWordIsUnfinishedComesAfterTheWord() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
+        openNewEditor()
+        compose.onNodeWithTag(BODY).performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.onNodeWithTag(FORMAT).performClick()
+        val connection = inputConnection()
+        onUi { connection.setComposingText("word", 1) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput("x^2")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+
+        // The formula is drawn as room after the text, so the word has to open the body.
+        assertTrue(bodyText(), bodyText().startsWith("word") && bodyText().length > "word".length)
+    }
+
+    // note-editor#AC-009 note-editor#AC-052 repro:fix-editor-unfinished-word
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun undoWhileAWordIsUnfinishedRemovesItAndRedoBringsItBack() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
+        openNewEditor()
+        compose.onNodeWithTag(BODY).performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        val connection = inputConnection()
+        onUi { connection.commitText("first ", 1) }
+        compose.waitForIdle()
+        // Moving the cursor away and back keeps the next word an undo step of its own.
+        onUi { connection.setSelection(0, 0) }
+        compose.waitForIdle()
+        onUi { connection.setSelection(6, 6) }
+        compose.waitForIdle()
+        onUi { connection.setComposingText("word", 1) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("editor_tool_undo").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("first ", bodyText())
+
+        compose.onNodeWithTag("editor_tool_redo").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("first word", bodyText())
     }
 
     // note-editor#AC-049 intent#SC-010
