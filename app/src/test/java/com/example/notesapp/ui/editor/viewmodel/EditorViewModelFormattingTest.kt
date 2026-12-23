@@ -19,6 +19,7 @@ import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.RemoteNote
@@ -369,6 +370,37 @@ class EditorViewModelFormattingTest {
         assertEquals(TextSelection(0, 5), model.state.value.selection)
     }
 
+    // note-editor#AC-005 note-editor#AC-116
+    @Test
+    fun replacingASelectedFormulaKeepsOneFormulaAndUndoRestoresIt() = runBlocking {
+        val original = FormulaElement(0, "x", """{"type":"formula","source":"x"}""")
+        val paragraph = NoteParagraph("p1", "\uFFFC", formulas = listOf(original))
+        coEvery { repository.load(ID, 1) } returns note(listOf(paragraph))
+        val model = open()
+        model.moveTo(TextSelection(0, 1))
+        model.formulaActions.open()
+        model.formulaActions.sourceChanged("y^2")
+        withTimeout(5000) { model.state.first { it.formulaSheet?.validation == FormulaValidation.VALID } }
+
+        model.formulaActions.confirm()
+
+        assertEquals(listOf("y^2"), model.state.value.body.formulas.map { it.source })
+        model.replayHistory(false)
+        assertEquals(listOf(original), model.state.value.body.formulas)
+    }
+
+    // note-editor#AC-026 note-editor#AC-111
+    @Test
+    fun copiedDraftTextCarriesEachFormulaSource() {
+        val body = StyledText.of(
+            "a\uFFFCb\uFFFC",
+            emptyList(),
+            listOf(FormulaElement(1, "x^2", "one"), FormulaElement(3, "a \\ll b", "two"))
+        )
+
+        assertEquals("Plan\nax^2ba \\ll b", ConflictUi(ConflictView.PROMPT, "Plan", body).copyText)
+    }
+
     @Test
     fun supportedFormulaCanBeEditedWithoutLosingUnknownPayload() = runBlocking {
         val payload = """{"type":"formula","source":"x","extra":12345678901234567890}"""
@@ -386,6 +418,7 @@ class EditorViewModelFormattingTest {
         assertEquals(payload, model.state.value.body.formulas.single().originalPayload)
     }
 
+    // note-editor#AC-113
     @Test
     fun unsupportedFormulaDoesNotOpenAnEditor() {
         val payload = """{"type":"formula","source":"x"}"""

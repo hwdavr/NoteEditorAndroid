@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -59,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,7 +113,8 @@ internal fun EditorScreenContent(
     state: EditorUiState,
     callbacks: EditorCallbacks,
     busy: BusyAction? = null,
-    formulaImeInsets: WindowInsets = WindowInsets.ime
+    formulaImeInsets: WindowInsets = WindowInsets.ime,
+    formulaNavigationInsets: WindowInsets = WindowInsets.navigationBars
 ) {
     val display = state.display
     // The toolbar follows the body's focus while the keyboard is open: the body keeps it, the title dismisses it.
@@ -129,7 +133,7 @@ internal fun EditorScreenContent(
         }
     }
     if (state.formulaSheet != null && !state.sessionEnded) {
-        FormulaSheet(state.formulaSheet, callbacks, formulaImeInsets)
+        FormulaSheet(state.formulaSheet, callbacks, formulaImeInsets, formulaNavigationInsets)
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
@@ -189,6 +193,7 @@ private fun ColumnScope.EditorBody(
         state.conflict?.view == ConflictView.DRAFT -> ConflictDraft(
             state.conflict,
             callbacks.recover,
+            callbacks.formulaRender,
             Modifier.weight(1f)
         )
         else -> {
@@ -278,32 +283,58 @@ private fun TitleField(value: String, onChange: (String) -> Unit, editable: Bool
 // the model replaces the text itself (replaceToken). Pasted text arrives as plain text: only its characters are kept.
 @Composable
 private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable: Boolean, onFocus: (Boolean) -> Unit) {
-    val style = TextStyle(color = AppColors.Text, fontSize = 14.sp)
+    // The latest version shown beside a kept draft is spaced as the recovery frames set it.
+    val spacing = if (state.conflict?.view == ConflictView.LATEST) LineSpacing.RECOVERY else LineSpacing.EDITOR
+    val spaced = rememberSpacedFont(spacing)
+    val style = TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = spaced.family())
     var field by remember(state.replaceToken) {
         mutableStateOf(TextFieldValue(state.body.text, TextRange(state.selection.start, state.selection.end)))
     }
     val density = LocalDensity.current
     val fontSizePx = with(density) { style.fontSize.toPx() }
-    val placeholderWidthPx = rememberTextMeasurer().measure(AnnotatedString("\u202F"), style).size.width
     val unavailableLabel = stringResource(R.string.editor_formula_unavailable)
     var fieldWidthPx by remember { mutableStateOf(0) }
-    var formulaImages by remember { mutableStateOf<Map<Int, FormulaImage>>(emptyMap()) }
-    LaunchedEffect(state.body.formulas, fontSizePx) {
-        formulaImages = buildMap {
-            state.body.formulas.forEach { formula ->
-                callbacks.formulaRender(formula.source, fontSizePx)?.let { put(formula.offset, it) }
-            }
+    // The model learns of typing only when the input method ends its word, so until then what is drawn follows the
+    // field: each formula stays at its own character however the word around it grows.
+    val shown = remember(state.body, field.text) {
+        val typed = TextSelection(field.selection.start, field.selection.end)
+        state.body.applyEdit(state.selection, field.text, typed, state.typingOverride).text
+    }
+    // Images are kept by source, so an edit that only moves a formula renders nothing again.
+    var renderedSources by remember(fontSizePx) { mutableStateOf<Map<String, FormulaImage>>(emptyMap()) }
+    val sources = state.body.formulas.map { it.source }.distinct()
+    LaunchedEffect(sources, fontSizePx) {
+        renderedSources = renderedSources.filterKeys { it in sources }
+        sources.filter { it !in renderedSources }.forEach { source ->
+            callbacks.formulaRender(source, fontSizePx)?.let { renderedSources = renderedSources + (source to it) }
         }
     }
-    val marks = remember(state.body, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx) {
+    val formulaImages = remember(shown.formulas, renderedSources) {
+        shown.formulas.mapNotNull { formula ->
+            renderedSources[formula.source]?.let { formula.offset to it }
+        }.toMap()
+    }
+    val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx) {
         StyledTextTransformation(
-            state.body,
+            shown,
             unavailableLabel,
             formulaImages,
             fieldWidthPx,
             fontSizePx,
-            placeholderWidthPx.toFloat()
+            pxToSp = { px -> with(density) { px.toSp().value } },
+            scrollBarPx = with(density) { FORMULA_SCROLL_BAR.toPx() },
+            lineSpacingEm = spacing.extraEm,
+            spaced = spaced
         )
+    }
+    // An offset in what is drawn means nothing to the model while a word is unfinished, so the word is handed over
+    // before a formula is opened.
+    val openFormula by rememberUpdatedState { offset: Int ->
+        if (editable && field.text != state.body.text) {
+            callbacks.body(field.text, TextSelection(field.selection.start, field.selection.end))
+            field = field.copy(composition = null)
+        }
+        callbacks.formulaOpen(offset)
     }
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -334,7 +365,7 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
                             (up.position - down.position).getDistance() < viewConfiguration.touchSlop
                         ) {
                             val offset = bodyLayout?.getOffsetForPosition(up.position)
-                            offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
+                            offset?.let(marks::formulaAt)?.let { openFormula(it) }
                         }
                     }
                 }
@@ -353,18 +384,28 @@ private fun BodyField(state: EditorUiState, callbacks: EditorCallbacks, editable
                     }
                     inner()
                     FormulaPreviewOverlays(
-                        state.body.formulas,
+                        shown.formulas,
                         formulaImages,
                         marks,
                         bodyLayout,
                         fieldWidthPx,
-                        callbacks.formulaOpen
+                        { openFormula(it) }
                     )
                 }
             }
         )
     }
 }
+
+// The layout gives no baseline for a given line, and a line is as tall as its largest text, so the line's own text is
+// laid out again on its own: one line of the same spans, ending one descent below where the whole line sits.
+private fun lineBaseline(layout: TextLayoutResult, line: Int, measurer: TextMeasurer): Float {
+    val text = layout.layoutInput.text.subSequence(layout.getLineStart(line), layout.getLineEnd(line, true))
+    val alone = measurer.measure(text, layout.layoutInput.style, softWrap = false)
+    return layout.getLineBottom(line) - (alone.size.height - alone.firstBaseline)
+}
+
+private val FORMULA_SCROLL_BAR = 6.dp
 
 @Composable
 private fun FormulaPreviewOverlays(
@@ -373,17 +414,19 @@ private fun FormulaPreviewOverlays(
     transformation: StyledTextTransformation,
     layout: TextLayoutResult?,
     fieldWidthPx: Int,
-    onFormulaOpen: (Int?) -> Unit
+    onFormulaOpen: (Int) -> Unit
 ) {
     val density = LocalDensity.current
     val formulaLabel = stringResource(R.string.editor_formula_action)
+    val measurer = rememberTextMeasurer()
     formulas.forEach { formula ->
         val image = images[formula.offset] ?: return@forEach
         val transformedOffset = transformation.transformedOffset(formula.offset)
         val textLayout = layout?.takeIf { transformedOffset < it.layoutInput.text.length } ?: return@forEach
         val bounds = textLayout.getBoundingBox(transformedOffset)
+        val baselinePx = lineBaseline(textLayout, textLayout.getLineForOffset(transformedOffset), measurer)
         val viewportWidthPx = (fieldWidthPx - bounds.left.roundToInt()).coerceAtLeast(1).coerceAtMost(image.widthPx)
-        val topPx = bounds.top + (bounds.height - image.heightPx) / 2f
+        val topPx = baselinePx - image.baselinePx
         key(formula.offset) {
             val scrollState = rememberScrollState()
             val viewportWidth = with(density) { viewportWidthPx.toDp() }
@@ -391,7 +434,7 @@ private fun FormulaPreviewOverlays(
             Box(
                 Modifier.offset { IntOffset(bounds.left.roundToInt(), topPx.roundToInt()) }
                     .width(viewportWidth)
-                    .height(imageHeight + 6.dp)
+                    .height(imageHeight + FORMULA_SCROLL_BAR)
                     .clipToBounds()
                     .clickable { onFormulaOpen(formula.offset) }
                     .semantics { contentDescription = "$formulaLabel, ${formula.source}" }
@@ -417,7 +460,7 @@ private fun FormulaPreviewOverlays(
                 }
                 if (image.widthPx > viewportWidthPx) {
                     Canvas(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp)
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().height(FORMULA_SCROLL_BAR)
                             .testTag("editor_formula_scroll_indicator")
                     ) {
                         val maxScroll = scrollState.maxValue.toFloat()

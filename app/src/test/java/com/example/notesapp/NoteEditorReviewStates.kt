@@ -3,11 +3,7 @@ package com.example.notesapp
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,9 +57,8 @@ import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import com.example.notesapp.ui.editor.viewmodel.FormulaSheetState
 import com.example.notesapp.ui.editor.viewmodel.FormulaValidation
-import java.io.ByteArrayOutputStream
 import java.io.File
-import kotlin.math.ceil
+import org.json.JSONArray
 
 // Review fixtures for the note editor conformance review (UI_contract.md UI-01 to UI-26). Shared by the
 // review capture (roborazzi package) and the structural check so both render the same production screen.
@@ -127,7 +122,7 @@ internal fun reviewCursor(word: String, offset: Int = 0): TextSelection {
     return TextSelection.cursor(start + offset)
 }
 
-private val NO_OP = EditorCallbacks(
+internal val NO_OP = EditorCallbacks(
     title = {},
     body = { _, _ -> },
     paste = { _, _ -> },
@@ -226,27 +221,27 @@ private fun formulaBody(
     return StyledText.of(text, emptyList(), listOf(FormulaElement(offset, source, payload)))
 }
 
+// The production renderer's own output, exported on a device by ReviewFormulaImagesExportTest.
 private fun renderFormulaReviewFixture(source: String, fontSizePx: Float): FormulaImage {
-    val text = when {
-        source == "x^2" -> "x²"
-        source == "\\therefore" -> "∴"
-        source.startsWith("\\sum") -> "Σᵢ₌₁ⁿ(aᵢ + bᵢ + cᵢ + dᵢ + eᵢ + fᵢ + gᵢ + hᵢ + iᵢ + jᵢ + kᵢ + lᵢ + mᵢ + nᵢ)"
-        else -> source
-    }
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.BLACK
-        textSize = fontSizePx
-        typeface = Typeface.SERIF
-    }
-    val width = ceil(paint.measureText(text)).toInt() + 4
-    val height = ceil(fontSizePx * 1.8f).toInt() + 4
-    val textBaselineY = ceil(fontSizePx * 1.25f).toInt() + 2
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    Canvas(bitmap).drawText(text, 2f, textBaselineY.toFloat(), paint)
-    val output = ByteArrayOutputStream()
-    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
-    return FormulaImage(listOf(FormulaImageTile(0, output.toByteArray(), width)), width, height, textBaselineY)
+    val images = JSONArray(formulaRenderResource("manifest.json").decodeToString())
+    val image = (0 until images.length()).map(images::getJSONObject).firstOrNull {
+        it.getString("source") == source && it.getDouble("fontSizePx").toFloat() == fontSizePx
+    } ?: error("No exported render at $fontSizePx px for $source")
+    val tiles = image.getJSONArray("tiles")
+    return FormulaImage(
+        (0 until tiles.length()).map(tiles::getJSONObject).map {
+            FormulaImageTile(it.getInt("offsetPx"), formulaRenderResource(it.getString("file")), it.getInt("widthPx"))
+        },
+        image.getInt("widthPx"),
+        image.getInt("heightPx"),
+        image.getInt("baselinePx")
+    )
 }
+
+private fun formulaRenderResource(name: String): ByteArray =
+    checkNotNull(NoteEditorReviewState::class.java.getResourceAsStream("/formula-renders/$name")) {
+        "Missing exported formula render $name"
+    }.use { it.readBytes() }
 
 internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = listOf(
     state(
@@ -662,7 +657,9 @@ internal fun NoteEditorReviewFrame(state: NoteEditorReviewState) {
                         WindowInsets(bottom = NOTE_EDITOR_REVIEW_KEYBOARD_DP.dp)
                     } else {
                         WindowInsets.ime
-                    }
+                    },
+                    // Robolectric has no navigation bar; the frame shows the 24 dp gesture bar.
+                    formulaNavigationInsets = WindowInsets(bottom = 24.dp)
                 )
             }
             if (state.keyboard) KeyboardImage()

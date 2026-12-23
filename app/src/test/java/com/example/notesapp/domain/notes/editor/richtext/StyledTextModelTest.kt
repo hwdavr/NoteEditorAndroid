@@ -119,6 +119,25 @@ class StyledTextModelTest {
         assertEquals(FormulaElement(1, "y", "second"), revised.formulas.single())
     }
 
+    // note-editor#AC-005 note-editor#AC-116
+    @Test
+    fun insertingOverSelectedFormulasReplacesThemWithOne() {
+        val first = FormulaElement(1, "x", "first")
+        val second = FormulaElement(3, "z", "second")
+        val text = StyledText.of("a\uFFFCb\uFFFC", emptyList(), listOf(first, second))
+
+        val alone = text.insertFormula(TextSelection(1, 2), "y", "new")
+        assertEquals("a\uFFFCb\uFFFC", alone.text.text)
+        assertEquals(listOf(FormulaElement(1, "y", "new"), second), alone.text.formulas)
+
+        val leading = text.insertFormula(TextSelection(1, 3), "y", "new")
+        assertEquals("a\uFFFC\uFFFC", leading.text.text)
+        assertEquals(listOf(FormulaElement(1, "y", "new"), second.copy(offset = 2)), leading.text.formulas)
+
+        val before = text.insertFormula(TextSelection.cursor(1), "y", "new")
+        assertEquals(listOf("y", "x", "z"), before.text.formulas.map { it.source })
+    }
+
     @Test
     fun editsAroundFormulaMoveItsPositionAndKeepItsOriginalPayload() {
         val formula = FormulaElement(1, "a \\ll b", "private formula payload")

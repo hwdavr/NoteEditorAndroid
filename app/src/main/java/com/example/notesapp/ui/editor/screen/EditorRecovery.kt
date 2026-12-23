@@ -18,9 +18,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -31,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.ui.editor.viewmodel.ConflictUi
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
@@ -178,8 +182,22 @@ internal fun DialogActionButton(onClick: () -> Unit, label: Int, tag: String, st
 
 // The conflicting draft: selectable and copyable, never edited here.
 @Composable
-internal fun ConflictDraft(conflict: ConflictUi, recover: (EditorRecovery) -> Unit, modifier: Modifier) {
+internal fun ConflictDraft(
+    conflict: ConflictUi,
+    recover: (EditorRecovery) -> Unit,
+    formulaRender: suspend (String, Float) -> FormulaImage?,
+    modifier: Modifier
+) {
+    val spaced = rememberSpacedFont(LineSpacing.RECOVERY)
     val clipboard = LocalClipboardManager.current
+    // A formula the app can draw reads as its source here; only the others are marked unavailable.
+    val fontSizePx = with(LocalDensity.current) { 14.sp.toPx() }
+    val supported by produceState(emptySet<Int>(), conflict.draftBody, fontSizePx) {
+        value = conflict.draftBody.formulas
+            .filter { formulaRender(it.source, fontSizePx) != null }
+            .map { it.offset }
+            .toSet()
+    }
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 24.dp),
@@ -190,9 +208,14 @@ internal fun ConflictDraft(conflict: ConflictUi, recover: (EditorRecovery) -> Un
             Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
                 Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    conflict.draftBody.toAnnotatedString(stringResource(R.string.editor_formula_unavailable)),
+                    conflict.draftBody.toAnnotatedString(
+                        stringResource(R.string.editor_formula_unavailable),
+                        supported,
+                        spaced
+                    ),
                     color = AppColors.Text,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    fontFamily = spaced.family()
                 )
             }
         }

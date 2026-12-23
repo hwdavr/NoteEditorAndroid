@@ -352,6 +352,7 @@ class NoteSyncUseCaseTest {
         assertFalse(remote.saves.single().content.contains("\uFFFC"))
     }
 
+    // note-editor#AC-113
     @Test
     fun editingAroundAnUnavailableFormulaKeepsItsPayloadDuringSave() = runBlocking {
         val payload = """{"type":"formula","source":"a \\ll b","extra":12345678901234567890}"""

@@ -10,13 +10,17 @@ import android.text.style.StyleSpan
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -24,17 +28,21 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
@@ -47,9 +55,13 @@ import com.example.notesapp.auth.case
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +78,8 @@ private const val RAIL_GAP_DP = 6f
 private const val ROW_GAP_DP = 8f
 private const val ROUNDING_PX = 3f
 private const val SHEET_KEYBOARD_GAP_DP = 16f
+private const val OVERLAPPING_RENDERS = 12
+private const val TALL_FORMULA = "\\begin{matrix}a\\\\b\\\\c\\\\d\\\\e\\end{matrix}"
 
 // TC-US-2-PLATFORM: the shipped MainActivity on the real emulator (API 34) with its real soft keyboard, input
 // connection, selection handling, clipboard and encrypted draft store. The IME's own path is driven through the
@@ -201,6 +215,34 @@ class NoteEditorFormattingPlatformTest {
         compose.onNodeWithTag("formula_confirm").assertIsDisplayed()
     }
 
+    // note-editor#AC-115
+    /** With no keyboard the sheet's actions sit just above the real navigation bar, never under it. */
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun formulaActionsSitJustAboveTheNavigationBarWithoutAKeyboard() {
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_confirm"), WAIT_MILLIS)
+        compose.waitForIdle()
+
+        val root = compose.activity.window.decorView
+        val rootOrigin = IntArray(2).also(root::getLocationOnScreen)
+        val navigationBar = ViewCompat.getRootWindowInsets(root)!!
+            .getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val confirm = compose.onNodeWithTag("formula_confirm").fetchSemanticsNode()
+        // The sheet is its own window, so its bounds are moved into screen coordinates.
+        val sheetOrigin = IntArray(2).also { (confirm.root as ViewRootForTest).view.getLocationOnScreen(it) }
+        val gap = rootOrigin[1] + root.height - navigationBar - (sheetOrigin[1] + confirm.boundsInRoot.bottom)
+
+        assertTrue("The navigation bar covers Insert: ${gap / density()}dp", gap >= -ROUNDING_PX)
+        assertTrue(
+            "Too much space between the sheet buttons and the navigation bar: ${gap / density()}dp",
+            gap <= SHEET_KEYBOARD_GAP_DP * density() + ROUNDING_PX
+        )
+    }
+
     // note-editor#AC-114 note-editor#AC-115
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -277,6 +319,94 @@ class NoteEditorFormattingPlatformTest {
         )
     }
 
+    // note-editor#AC-117: the image is upright, checked on letters whose widest stroke is at one known end.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun nativeRendererDrawsFormulasUpright() = runBlocking {
+        assertTrue("The base of L must be in the lower part", widestInkRow("L") > 0.6f)
+        assertTrue("The bar of T must be in the upper part", widestInkRow("T") < 0.4f)
+    }
+
+    // note-editor#AC-117: the largest system text size on the densest screens asks for about 112 px.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun formulasRenderAtTheLargestTextSizeOnDenseScreens() = runBlocking {
+        NativeFormulaValidator.initialize(InstrumentationRegistry.getInstrumentation().targetContext)
+
+        assertNotNull(NativeFormulaValidator.render("x^2", 112f))
+    }
+
+    // note-editor#AC-117: the native renderer is not thread safe; overlapping requests must not crash the app.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun overlappingRendersOfLongFormulasAllComplete() = runBlocking {
+        val images = (0 until OVERLAPPING_RENDERS).map { index ->
+            async(Dispatchers.Default) { NativeFormulaValidator.render("x^{$index}+" + "a+".repeat(700), 48f) }
+        }.awaitAll()
+
+        assertEquals(OVERLAPPING_RENDERS, images.filterNotNull().size)
+    }
+
+    // The height, from 0 at the top to 1 at the bottom, of the image row with the most ink.
+    private suspend fun widestInkRow(source: String): Float {
+        val image = NativeFormulaValidator.render(source, 96f) ?: error("$source failed to render")
+        val tile = image.tiles.first()
+        val bitmap = BitmapFactory.decodeByteArray(tile.png, 0, tile.png.size)
+        val widest = (0 until bitmap.height).maxBy { y ->
+            (0 until bitmap.width).count { x -> bitmap.getPixel(x, y) ushr 24 > 127 }
+        }
+        return widest.toFloat() / bitmap.height
+    }
+
+    // note-editor#AC-117 note-editor#AC-005: a tall formula keeps the text beside and below it clear.
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun aMatrixKeepsTheTextBesideAndBelowItClear() {
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick().performTextInput(TALL_FORMULA)
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.onNodeWithTag(BODY).performTextInput("Z\nY")
+        compose.waitForIdle()
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        val field = compose.onNodeWithTag(BODY)
+        field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val origin = field.fetchSemanticsNode().boundsInRoot
+        val shown = layout.layoutInput.text.text
+        val formula = compose.onNodeWithTag("editor_formula_rendered").fetchSemanticsNode().boundsInRoot
+        val textStart = origin.left + layout.getBoundingBox(shown.indexOf('Z')).left
+        val nextLine = origin.top + layout.getLineTop(layout.getLineForOffset(shown.indexOf('Y')))
+        // The formula's box also holds the 6 dp scroll indicator below the image.
+        val imageBottom = formula.bottom - with(compose.density) { 6.dp.toPx() }
+
+        assertEquals("the text after the formula", formula.right, textStart, ROUNDING_PX)
+        assertTrue("the formula ends at $imageBottom, the next line at $nextLine", imageBottom <= nextLine + 1f)
+        val line = layout.getLineForOffset(shown.indexOf('Z'))
+        val lineHeight = layout.getLineBottom(line) - layout.getLineTop(line)
+        assertEquals("no blank space around the formula", imageBottom - formula.top, lineHeight, ROUNDING_PX * 2)
+
+        // Deleting just after the formula removes the whole of it, and undo brings it back.
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(1))
+        compose.onNodeWithTag(BODY).performKeyInput { pressKey(Key.Backspace) }
+        compose.waitUntilDoesNotExist(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+        compose.onNodeWithTag("editor_format_collapse").performClick()
+        compose.onNodeWithTag("editor_tool_undo").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+    }
+
     // note-editor#AC-118 note-editor#AC-005 intent#SC-001
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -303,7 +433,20 @@ class NoteEditorFormattingPlatformTest {
         val field = compose.onNodeWithTag(BODY)
         compose.onNodeWithTag("editor_formula_scroll_indicator", useUnmergedTree = true).assertExists()
         assertTrue(formula.fetchSemanticsNode().boundsInRoot.width <= field.fetchSemanticsNode().boundsInRoot.width)
+        val scroller = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+                hasAnyAncestor(hasTestTag("editor_formula_rendered")),
+            useUnmergedTree = true
+        )
+        fun scroll() = scroller.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+        assertEquals(0f, scroll().value())
         formula.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue("The swipe did not move the formula", scroll().value() > 0f)
+        val end = scroll().maxValue()
+        scroller.performSemanticsAction(SemanticsActions.ScrollBy) { it(end, 0f) }
+        compose.waitForIdle()
+        assertEquals("The end of the formula is not reachable", scroll().maxValue(), scroll().value(), 1f)
         formula.performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
         val actualSource = compose.onNodeWithTag("formula_source").fetchSemanticsNode().config
@@ -481,6 +624,7 @@ class NoteEditorFormattingPlatformTest {
     private fun openNewEditor() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(BODY), WAIT_MILLIS)
     }

@@ -65,34 +65,33 @@ class StyledTextTransformationTest {
         assertEquals(12, shown.text.spanStyles.single().end)
     }
 
-    // note-editor#AC-117
+    // note-editor#AC-117: the first placeholder holds the width and the part above the baseline, the second the part
+    // below it.
     @Test
-    fun renderedFormulaReservesItsMeasuredWidthBeforeFollowingText() {
+    fun renderedFormulaReservesEachSideOfItsBaselineSeparately() {
         val formula = FormulaElement(1, "x^2", "payload")
         val body = StyledText.of("A\uFFFCB", emptyList(), listOf(formula))
-        val image = FormulaImage(listOf(FormulaImageTile(0, ByteArray(0), 20)), 20, 18, 14)
-        val transform = StyledTextTransformation(body, "Formula unavailable", mapOf(1 to image), 390, 18f, 4f)
+        val image = FormulaImage(listOf(FormulaImageTile(0, ByteArray(0), 20)), 20, 50, 40)
+        // One px is one text unit at this size.
+        val transform = StyledTextTransformation(body, "Formula unavailable", mapOf(1 to image), 390, 14f)
 
         val shown = transform.filter(AnnotatedString(body.text))
 
-        assertEquals("A\u202F\u202F\u202F\u202F\u202FB", shown.text.text)
+        assertEquals("A\u202F\u202FB", shown.text.text)
+        val (above, below) = shown.text.spanStyles.map { it.item }
+        assertEquals(40f, above.fontSize.value)
+        assertEquals(0.5f, above.textGeometricTransform?.scaleX)
+        assertEquals(10f, below.fontSize.value)
+        assertEquals(1, transform.formulaAt(1))
         assertEquals(1, transform.formulaAt(2))
-        assertEquals(1, transform.formulaAt(3))
+        val mapping = shown.offsetMapping
+        assertEquals(1, mapping.originalToTransformed(1))
+        assertEquals(3, mapping.originalToTransformed(2))
+        // Before the pair is before the formula; between or after the two is after it.
+        assertEquals(listOf(0, 1, 2, 2, 3), (0..shown.text.length).map(mapping::transformedToOriginal))
     }
 
-    // note-editor#AC-117
-    @Test
-    fun renderedFormulaScalesPlaceholderWidthWithItsLineHeight() {
-        val formula = FormulaElement(1, "x^2", "payload")
-        val body = StyledText.of("A\uFFFCB", emptyList(), listOf(formula))
-        val image = FormulaImage(listOf(FormulaImageTile(0, ByteArray(0), 20)), 20, 36, 28)
-        val transform = StyledTextTransformation(body, "Formula unavailable", mapOf(1 to image), 390, 18f, 4f)
-
-        val shown = transform.filter(AnnotatedString(body.text))
-
-        assertEquals("A\u202F\u202F\u202FB", shown.text.text)
-    }
-
+    // note-editor#AC-113
     @Test
     fun unavailableFormulaShowsItsSourceAndMapsSelectionToAtomicBoundaries() {
         val formula = FormulaElement(1, "a \\ll b", "payload")

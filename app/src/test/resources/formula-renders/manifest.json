@@ -1,0 +1,35 @@
+[
+  {
+    "source": "x^2",
+    "fontSizePx": 14,
+    "widthPx": 17,
+    "heightPx": 16,
+    "baselinePx": 14,
+    "tiles": [
+      {
+        "file": "square-0.png",
+        "offsetPx": 0,
+        "widthPx": 17
+      }
+    ]
+  },
+  {
+    "source": "\\sum_{i=1}^{n}(a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i + a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i + a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i)",
+    "fontSizePx": 14,
+    "widthPx": 1216,
+    "heightPx": 22,
+    "baselinePx": 15,
+    "tiles": [
+      {
+        "file": "wide-0.png",
+        "offsetPx": 0,
+        "widthPx": 1024
+      },
+      {
+        "file": "wide-1.png",
+        "offsetPx": 1024,
+        "widthPx": 192
+      }
+    ]
+  }
+]

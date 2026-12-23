@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,7 +43,14 @@ import com.example.notesapp.ui.tabs.screen.SheetErrorText
 import com.example.notesapp.ui.theme.AppColors
 
 @Composable
-internal fun FormulaSheet(sheet: FormulaSheetState, callbacks: EditorCallbacks, imeInsets: WindowInsets) {
+internal fun FormulaSheet(
+    sheet: FormulaSheetState,
+    callbacks: EditorCallbacks,
+    imeInsets: WindowInsets,
+    navigationInsets: WindowInsets
+) {
+    // Read outside the sheet, whose window does not receive the navigation bar on every Android version.
+    val navigationBarHeight = navigationInsets.asPaddingValues().calculateBottomPadding()
     val invalid = sheet.validation == FormulaValidation.INVALID
     val label = stringResource(R.string.editor_formula_source_label)
     val errorText = stringResource(R.string.editor_formula_invalid)
@@ -51,7 +59,8 @@ internal fun FormulaSheet(sheet: FormulaSheetState, callbacks: EditorCallbacks, 
         tag = "formula_sheet",
         onDismiss = callbacks.formulaCancel,
         windowInsets = imeInsets,
-        topCornerRadius = 16.dp
+        topCornerRadius = 16.dp,
+        minBottomInset = navigationBarHeight
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)

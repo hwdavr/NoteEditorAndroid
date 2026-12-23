@@ -110,8 +110,13 @@ data class EditorUiState(
 enum class ConflictView { PROMPT, DRAFT, LATEST, ERROR }
 
 data class ConflictUi(val view: ConflictView, val draftTitle: String, val draftBody: StyledText) {
-    // What Copy draft puts on the clipboard: plain text, never marks.
-    val copyText: String get() = "$draftTitle\n${draftBody.text}"
+    // What Copy draft puts on the clipboard: plain text, never marks, with each formula as its source.
+    val copyText: String
+        get() {
+            val body = StringBuilder(draftBody.text)
+            draftBody.formulas.asReversed().forEach { body.replace(it.offset, it.offset + 1, it.source) }
+            return "$draftTitle\n$body"
+        }
 }
 
 class EditorViewModel(

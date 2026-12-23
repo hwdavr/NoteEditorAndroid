@@ -51,6 +51,8 @@ internal fun OptionsBottomSheet(
     onDismiss: () -> Unit,
     windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     topCornerRadius: Dp = 28.dp,
+    // The least space kept under the content for the system bar; the sheet's own window may report none.
+    minBottomInset: Dp = 34.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inFlight by rememberUpdatedState(busy)
@@ -81,7 +83,8 @@ internal fun OptionsBottomSheet(
         Column {
             content()
             Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets(bottom = 34.dp))))
+            val bottomInsets = WindowInsets.navigationBars.union(WindowInsets(bottom = minBottomInset))
+            Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
         }
     }
 }

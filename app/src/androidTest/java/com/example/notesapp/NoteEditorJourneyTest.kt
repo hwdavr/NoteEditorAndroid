@@ -71,6 +71,7 @@ class NoteEditorJourneyTest {
         // Shared scenario: notes-authenticated-titles.json (fixture base)
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
 
@@ -105,6 +106,7 @@ class NoteEditorJourneyTest {
     @NotesScenario("titlesLoaded")
     fun undoRedoShortcutsAndToolbarRoundTripThenReopenWithFreshHistory() {
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         val body = compose.onNodeWithTag(EDITOR_BODY)
@@ -156,6 +158,7 @@ class NoteEditorJourneyTest {
     fun leavingBlankHomeEditorDoesNotCreateNote() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.onNodeWithTag(EDITOR_BACK).performClick()
@@ -171,6 +174,7 @@ class NoteEditorJourneyTest {
     fun onlyFormatIsEnabledAndTheOtherEightToolsStayDisabled() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
 
@@ -194,6 +198,7 @@ class NoteEditorJourneyTest {
     fun moreShowsGuardedActionsAndCanBeDismissed() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.onNodeWithTag("editor_more").performClick()
@@ -386,6 +391,7 @@ class NoteEditorJourneyTest {
     fun editorKeyboardKeepsTheToolbarDirectlyAboveItWhileTheBodyIsFocusedAndDismissesItForTheTitle() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.onNodeWithTag(EDITOR_BODY).performClick()
@@ -410,6 +416,7 @@ class NoteEditorJourneyTest {
     fun editorTitleKeyboardKeepsTitleStatusAndBackVisible() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
         compose.onNodeWithTag("editor_title").performClick()
@@ -438,6 +445,7 @@ class NoteEditorJourneyTest {
     fun editorBodyKeyboardDismissRestoresToolbarGeometry() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
         compose.waitForIdle()
@@ -461,6 +469,7 @@ class NoteEditorJourneyTest {
     fun editorTitleKeyboardDismissRestoresTitleGeometry() {
         // Fixture: sharedContracts/test-scenarios/notes-authenticated-titles.json (`titlesLoaded`).
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+        compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
         compose.onNodeWithTag(HOME_ADD).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("editor_title"), WAIT_MILLIS)
         // Baseline with the keyboard closed. No edit is made, so the sync status line is absent here.
@@ -493,6 +502,7 @@ class NoteEditorJourneyTest {
         EditorDraftFailureRegistry.failNextWrites(2)
         try {
             compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
             compose.onNodeWithTag(HOME_ADD).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
             compose.onNodeWithTag(EDITOR_BODY).performTextInput("Retry local recovery")
@@ -520,6 +530,7 @@ class NoteEditorJourneyTest {
         EditorDraftFailureRegistry.failNextWrites(2)
         try {
             compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
             compose.onNodeWithTag(HOME_ADD).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
             compose.onNodeWithTag(EDITOR_BODY).performTextInput("Discard failed draft")

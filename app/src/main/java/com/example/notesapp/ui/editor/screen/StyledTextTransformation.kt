@@ -2,6 +2,7 @@ package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -9,7 +10,9 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.sp
+import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
@@ -17,10 +20,9 @@ import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.ui.theme.AppColors
-import kotlin.math.ceil
 
 // The look of a set of marks: bold, italic, underline and strikethrough as the type system has them, code monospace.
-internal fun styleOf(marks: MarkSet): SpanStyle {
+internal fun styleOf(marks: MarkSet, spaced: SpacedFont? = null): SpanStyle {
     val decorations = buildList {
         if (Mark.UNDERLINE in marks) add(TextDecoration.Underline)
         if (Mark.STRIKETHROUGH in marks) add(TextDecoration.LineThrough)
@@ -28,22 +30,39 @@ internal fun styleOf(marks: MarkSet): SpanStyle {
     return SpanStyle(
         fontWeight = if (Mark.BOLD in marks) FontWeight.Bold else null,
         fontStyle = if (Mark.ITALIC in marks) FontStyle.Italic else null,
-        fontFamily = if (Mark.CODE in marks) FontFamily.Monospace else null,
+        fontFamily = when {
+            Mark.CODE in marks -> FontFamily.Monospace
+            Mark.BOLD in marks || Mark.ITALIC in marks -> spaced?.family(Mark.BOLD in marks, Mark.ITALIC in marks)
+            else -> null
+        },
         textDecoration = decorations.takeIf { it.isNotEmpty() }?.let { TextDecoration.combine(it) }
     )
 }
 
 // The marked text for display. Spans past the end of the text (the field can be one change ahead of the model for a
 // frame) are cut so drawing never fails.
-internal fun StyledText.toAnnotatedString(unavailableLabel: String): AnnotatedString =
-    StyledTextTransformation(this, unavailableLabel).filter(AnnotatedString(text)).text
+internal fun StyledText.toAnnotatedString(
+    unavailableLabel: String,
+    sourceOnly: Set<Int> = emptySet(),
+    spaced: SpacedFont? = null
+): AnnotatedString {
+    val shown = StyledTextTransformation(this, unavailableLabel, sourceOnly = sourceOnly, spaced = spaced)
+    return shown.filter(AnnotatedString(text)).text
+}
 
-private fun annotate(text: String, spans: List<MarkSpan>) = AnnotatedString.Builder(text).apply {
+private fun annotate(text: String, spans: List<MarkSpan>, spaced: SpacedFont?) = AnnotatedString.Builder(text).apply {
     spans.forEach { span ->
         val end = minOf(span.end, text.length)
-        if (span.start < end) addStyle(styleOf(span.marks), span.start, end)
+        if (span.start < end) addStyle(styleOf(span.marks, spaced), span.start, end)
     }
 }.toAnnotatedString()
+
+// How far the body font reaches from the baseline, as parts of its size.
+private const val TEXT_ASCENT_EM = 0.92f
+private const val TEXT_DESCENT_EM = 0.23f
+
+private val SPACE_ABOVE = FontFamily(Font(R.font.formula_spacer_above))
+private val SPACE_BELOW = FontFamily(Font(R.font.formula_spacer_below))
 
 // Formula source is shown without changing the underlying one-character atomic edit range.
 internal class StyledTextTransformation(
@@ -52,7 +71,16 @@ internal class StyledTextTransformation(
     private val formulaImages: Map<Int, FormulaImage> = emptyMap(),
     private val fieldWidthPx: Int = Int.MAX_VALUE,
     private val fontSizePx: Float = 14f,
-    private val formulaPlaceholderWidthPx: Float = fontSizePx * 0.24f
+    // Text units for a height in pixels. Android does not scale them in proportion at larger system text sizes.
+    private val pxToSp: (Float) -> Float = { it / fontSizePx * 14f },
+    // Room below a formula that is wider than the field, for its scroll bar.
+    private val scrollBarPx: Float = 0f,
+    // Room between lines, as a part of the text size; a line holding only a formula keeps it too.
+    private val lineSpacingEm: Float = 0f,
+    // The font the text is drawn in, when its lines are spaced.
+    private val spaced: SpacedFont? = null,
+    // Offsets of formulas shown as their source alone, without an image or the unavailable label.
+    private val sourceOnly: Set<Int> = emptySet()
 ) : VisualTransformation {
     fun formulaAt(displayOffset: Int): Int? {
         var added = 0
@@ -78,7 +106,7 @@ internal class StyledTextTransformation(
 
     override fun filter(text: AnnotatedString): TransformedText {
         if (text.text != styled.text || styled.formulas.isEmpty()) {
-            return TransformedText(annotate(text.text, styled.spans), OffsetMapping.Identity)
+            return TransformedText(annotate(text.text, styled.spans, spaced), OffsetMapping.Identity)
         }
         val segments = styled.formulas.map(::displayFor)
         val mapping = FormulaOffsetMapping(segments)
@@ -92,33 +120,50 @@ internal class StyledTextTransformation(
         builder.append(text.text.substring(start))
         styled.spans.forEach { span ->
             builder.addStyle(
-                styleOf(span.marks),
+                styleOf(span.marks, spaced),
                 mapping.originalToTransformed(span.start),
                 mapping.originalToTransformed(span.end)
             )
         }
         segments.forEach { segment ->
             if (segment.image != null) {
-                val lineSize = (segment.image.heightPx / fontSizePx * 14f).coerceIn(14f, 96f)
-                builder.addStyle(
-                    SpanStyle(color = AppColors.Surface, fontSize = lineSize.sp),
-                    mapping.originalToTransformed(segment.offset),
-                    mapping.originalToTransformed(segment.offset + 1)
-                )
+                val first = mapping.originalToTransformed(segment.offset)
+                reserve(builder, first, segment.image)
             }
         }
         return TransformedText(builder.toAnnotatedString(), mapping)
     }
 
+    // The first placeholder is as tall as the image above its baseline and as wide as the image, the second as tall as
+    // the part below it and without width, so the line is no taller than the image needs on either side.
+    private fun reserve(builder: AnnotatedString.Builder, first: Int, image: FormulaImage) {
+        // Never less than the text's own reach, so a low formula alone on a line keeps the line and cursor height.
+        val scrollBar = if (image.widthPx > fieldWidthPx) scrollBarPx else 0f
+        val above = maxOf(image.baselinePx.toFloat(), fontSizePx * TEXT_ASCENT_EM)
+        val below = maxOf(image.heightPx - image.baselinePx + scrollBar, fontSizePx * (TEXT_DESCENT_EM + lineSpacingEm))
+        val width = minOf(image.widthPx, fieldWidthPx.coerceAtLeast(1))
+        builder.addStyle(
+            SpanStyle(
+                color = AppColors.Surface,
+                fontFamily = SPACE_ABOVE,
+                fontSize = pxToSp(above).sp,
+                // The font's one glyph is as wide as its size.
+                textGeometricTransform = TextGeometricTransform(scaleX = width / above)
+            ),
+            first,
+            first + 1
+        )
+        builder.addStyle(SpanStyle(fontFamily = SPACE_BELOW, fontSize = pxToSp(below).sp), first + 1, first + 2)
+    }
+
     private fun displayFor(formula: FormulaElement): FormulaDisplay {
         val image = formulaImages[formula.offset]
-        val display = if (image == null) {
+        val display = if (formula.offset in sourceOnly) {
+            formula.source
+        } else if (image == null) {
             "\n$unavailableLabel\n${formula.source}\n"
         } else {
-            val reservedWidth = minOf(image.widthPx, fieldWidthPx.coerceAtLeast(1))
-            val lineScale = (image.heightPx / fontSizePx * 14f).coerceIn(14f, 96f) / 14f
-            val placeholderWidth = formulaPlaceholderWidthPx.coerceAtLeast(1f) * lineScale
-            "\u202F".repeat(ceil(reservedWidth / placeholderWidth).toInt().coerceAtLeast(1))
+            "\u202F\u202F"
         }
         return FormulaDisplay(formula.offset, display, image)
     }
@@ -143,7 +188,8 @@ private class FormulaOffsetMapping(private val segments: List<FormulaDisplay>) :
             val start = segment.offset + added
             val end = start + segment.display.length
             if (offset < start) return offset - added
-            if (offset < end) return segment.offset + if (offset - start < segment.display.length / 2) 0 else 1
+            val firstHalf = offset - start < maxOf(1, segment.display.length / 2)
+            if (offset < end) return segment.offset + if (firstHalf) 0 else 1
             added += segment.display.length - 1
         }
         return offset - added

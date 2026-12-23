@@ -160,7 +160,15 @@ class StyledText private constructor(
         val cursor = TextSelection.cursor(low + 1)
         val nextText = text.replaceRange(low, high, FORMULA_PLACEHOLDER.toString())
         val edited = applyEdit(TextSelection(low, high), nextText, cursor, null).text
-        val next = of(nextText, edited.spans, edited.formulas + FormulaElement(low, source, payload))
+        // Placed from the replaced range, not from the text diff: replacing one formula leaves the text unchanged.
+        val kept = formulas.mapNotNull { formula ->
+            when {
+                formula.offset < low -> formula
+                formula.offset >= high -> formula.copy(offset = formula.offset + 1 - (high - low))
+                else -> null
+            }
+        }
+        val next = of(nextText, edited.spans, kept + FormulaElement(low, source, payload))
         return StyledEdit(next, cursor, null)
     }
 

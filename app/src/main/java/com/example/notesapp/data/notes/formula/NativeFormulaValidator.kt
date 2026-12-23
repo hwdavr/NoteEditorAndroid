@@ -19,6 +19,7 @@ import com.example.notesapp.domain.notes.editor.richtext.formulaExceedsNestingLi
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import okio.Buffer
 
@@ -26,9 +27,17 @@ import okio.Buffer
 object NativeFormulaValidator : FormulaService {
     private const val MAX_SOURCE_UNITS = 4096
     private const val MAX_IMAGE_DIMENSION = 4096
+    private const val MIN_FONT_PX = 8f
+
+    // Body text at the largest system text size on the densest screens is about 112 px.
+    private const val MAX_FONT_PX = 192f
     private const val MAX_IMAGE_WIDTH = 65_536
     private const val MAX_IMAGE_PIXELS = 8_388_608L
     private const val IMAGE_TILE_WIDTH = 1024
+
+    // The native font face and the parser's symbol table are shared and not thread safe: one call at a time.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val nativeDispatcher = Dispatchers.Default.limitedParallelism(1)
 
     @Volatile
     private var applicationContext: Context? = null
@@ -63,7 +72,7 @@ object NativeFormulaValidator : FormulaService {
         return fields.joinToString(",", "{", "}")
     }
 
-    override suspend fun supports(source: String): Boolean = withContext(Dispatchers.Default) {
+    override suspend fun supports(source: String): Boolean = withContext(nativeDispatcher) {
         if (source.isBlank() || source.length > MAX_SOURCE_UNITS) return@withContext false
         if (containsExcludedFormulaCommand(source) || formulaExceedsNestingLimit(source)) return@withContext false
         if (formulaContainsUnsupportedLiteral(source)) return@withContext false
@@ -77,9 +86,9 @@ object NativeFormulaValidator : FormulaService {
         }
     }
 
-    override suspend fun render(source: String, fontSizePx: Float): FormulaImage? = withContext(Dispatchers.Default) {
+    override suspend fun render(source: String, fontSizePx: Float): FormulaImage? = withContext(nativeDispatcher) {
         val context = applicationContext ?: return@withContext null
-        if (fontSizePx !in 8f..96f || !supports(source)) return@withContext null
+        if (fontSizePx !in MIN_FONT_PX..MAX_FONT_PX || !supports(source)) return@withContext null
         try {
             MTFontManager.setContext(context)
             val parsed = MTMathListBuilder.buildFromString(source, MTParseError()) ?: return@withContext null
@@ -99,6 +108,8 @@ object NativeFormulaValidator : FormulaService {
                 val canvas = Canvas(bitmap)
                 canvas.clipRect(0, 0, tileWidth, height)
                 canvas.translate((padding - offset).toFloat(), padding + display.ascent)
+                // The renderer draws with y pointing up.
+                canvas.scale(1f, -1f)
                 display.draw(canvas)
                 val output = java.io.ByteArrayOutputStream()
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
