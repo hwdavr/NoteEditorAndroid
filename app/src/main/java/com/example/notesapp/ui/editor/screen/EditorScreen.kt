@@ -62,12 +62,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -79,6 +81,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -96,9 +99,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
-import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.richtext.isTicked
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorStatus
@@ -329,7 +334,8 @@ private fun BodyField(
             renderedSources[formula.source]?.let { formula.offset to it }
         }.toMap()
     }
-    val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx) {
+    val room = rememberChecklistRoom(style, fieldWidthPx)
+    val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx, room) {
         StyledTextTransformation(
             shown,
             unavailableLabel,
@@ -339,7 +345,8 @@ private fun BodyField(
             pxToSp = { px -> with(density) { px.toSp().value } },
             scrollBarPx = with(density) { FORMULA_SCROLL_BAR.toPx() },
             lineSpacingEm = spacing.extraEm,
-            spaced = spaced
+            spaced = spaced,
+            room = room
         )
     }
     // Clearing the composing range keeps a second action from handing the same word over again.
@@ -357,7 +364,16 @@ private fun BodyField(
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
     val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
-    CompositionLocalProvider(LocalClipboardManager provides pasteTracker) {
+    // Backspace before the first character changes no text; it may still end the item the note starts with.
+    val endItemAtStart by rememberUpdatedState {
+        val atItem = editable && field.selection == TextRange.Zero && state.body.items.firstOrNull()?.start == 0
+        // A keyboard marks the word after the cursor as unfinished; the note gets that word before its item ends.
+        if (atItem) word.handOver()
+        atItem && callbacks.backspaceAtStart()
+    }
+    val platformInput = LocalTextInputService.current
+    val input = remember(platformInput) { platformInput?.let { EditorBackspaceInput(it) { endItemAtStart() } } }
+    CompositionLocalProvider(LocalClipboardManager provides pasteTracker, LocalTextInputService provides input) {
         BasicTextField(
             value = field,
             onValueChange = { next ->
@@ -375,31 +391,18 @@ private fun BodyField(
             onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
-                .pointerInput(marks, editable, state.formatEnabled) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                        if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
-                            // A note that cannot be changed opens a tapped link; an editable one places the cursor.
-                            val link = bodyLayout?.takeIf { !state.formatEnabled }
-                                ?.let { marks.linkUnder(it, up.position) }
-                            if (link != null) {
-                                callbacks.openLink(link.targetId)
-                            } else if (editable) {
-                                val offset = bodyLayout?.getOffsetForPosition(up.position)
-                                offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
-                            }
-                        }
-                    }
-                }
+                .bodyTaps(marks, shown.items, state.formatEnabled, editable, callbacks) { bodyLayout }
                 .onFocusChanged { onFocus(it.isFocused) }
-                .onPreviewKeyEvent { handleEditorHistoryKey(it, callbacks, editable && field.composition == null) },
+                .onPreviewKeyEvent {
+                    val available = editable && field.composition == null
+                    isBackspaceDown(it) && endItemAtStart() || handleEditorHistoryKey(it, callbacks, available)
+                },
             decorationBox = { inner ->
                 Box(
                     Modifier.heightIn(min = 48.dp).fillMaxWidth().onSizeChanged { fieldWidthPx = it.width },
                     Alignment.TopStart
                 ) {
-                    if (field.text.isEmpty()) {
+                    if (field.text.isEmpty() && shown.items.isEmpty()) {
                         Text(
                             stringResource(R.string.editor_start_writing),
                             style = style.copy(color = AppColors.Secondary)
@@ -407,19 +410,45 @@ private fun BodyField(
                     }
                     inner()
                     FormulaPreviewOverlays(
-                        shown.formulas,
+                        shown,
                         formulaImages,
                         marks,
                         bodyLayout,
                         fieldWidthPx,
                         callbacks.formulaOpen
                     )
+                    ChecklistBoxes(shown, marks, bodyLayout, state.formatEnabled, callbacks.tick)
                     if (!state.formatEnabled) {
                         LinkAccessibilityNodes(shown, marks, bodyLayout, callbacks.openLink)
                     }
                 }
             }
         )
+    }
+}
+
+// A tap that is not on a checkbox: a note that cannot be changed opens a tapped link; an editable one places the cursor
+// and opens a tapped formula.
+private fun Modifier.bodyTaps(
+    marks: StyledTextTransformation,
+    items: List<ChecklistItem>,
+    formatEnabled: Boolean,
+    editable: Boolean,
+    callbacks: EditorCallbacks,
+    layout: () -> TextLayoutResult?
+): Modifier = pointerInput(marks, editable, formatEnabled) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+        val shown = layout() ?: return@awaitEachGesture
+        val moved = (up.position - down.position).getDistance() >= viewConfiguration.touchSlop
+        if (moved || marks.isOnCheckbox(items, shown, up.position, this)) return@awaitEachGesture
+        val link = if (formatEnabled) null else marks.linkUnder(shown, up.position)
+        if (link != null) {
+            callbacks.openLink(link.targetId)
+        } else if (editable) {
+            marks.formulaAt(shown.getOffsetForPosition(up.position))?.let(callbacks.formulaOpen)
+        }
     }
 }
 
@@ -435,7 +464,7 @@ private val FORMULA_SCROLL_BAR = 6.dp
 
 @Composable
 private fun FormulaPreviewOverlays(
-    formulas: List<FormulaElement>,
+    styled: StyledText,
     images: Map<Int, FormulaImage>,
     transformation: StyledTextTransformation,
     layout: TextLayoutResult?,
@@ -445,7 +474,7 @@ private fun FormulaPreviewOverlays(
     val density = LocalDensity.current
     val formulaLabel = stringResource(R.string.editor_formula_action)
     val measurer = rememberTextMeasurer()
-    formulas.forEach { formula ->
+    styled.formulas.forEach { formula ->
         val image = images[formula.offset] ?: return@forEach
         val transformedOffset = transformation.transformedOffset(formula.offset)
         val textLayout = layout?.takeIf { transformedOffset < it.layoutInput.text.length } ?: return@forEach
@@ -469,7 +498,7 @@ private fun FormulaPreviewOverlays(
                 Box(
                     Modifier.width(viewportWidth).height(imageHeight).clipToBounds().horizontalScroll(scrollState)
                 ) {
-                    FormulaTiles(image)
+                    FormulaTiles(image, dimmed = styled.isTicked(formula.offset))
                 }
                 if (image.widthPx > viewportWidthPx) {
                     Canvas(
@@ -497,7 +526,7 @@ private fun FormulaPreviewOverlays(
 
 /** A rendered formula at its own size; a wide one arrives as tiles drawn side by side. */
 @Composable
-internal fun FormulaTiles(image: FormulaImage, modifier: Modifier = Modifier) {
+internal fun FormulaTiles(image: FormulaImage, modifier: Modifier = Modifier, dimmed: Boolean = false) {
     val density = LocalDensity.current
     Row(modifier) {
         image.tiles.forEach { tile ->
@@ -509,7 +538,8 @@ internal fun FormulaTiles(image: FormulaImage, modifier: Modifier = Modifier) {
                 contentDescription = null,
                 modifier = Modifier.width(with(density) { tile.widthPx.toDp() })
                     .height(with(density) { image.heightPx.toDp() }),
-                contentScale = ContentScale.FillBounds
+                contentScale = ContentScale.FillBounds,
+                colorFilter = if (dimmed) ColorFilter.tint(AppColors.Secondary) else null
             )
         }
     }

@@ -41,6 +41,12 @@ class NoteContentCodecTest {
             if (case.getBoolean("editable")) {
                 val expected = case.getJSONArray("lines")
                 assertEquals(name, List(expected.length()) { expected.getString(it) }, read?.map { it.text })
+                val checked = case.optJSONArray("checked")
+                val ticks = expected.length().let { size ->
+                    List(size) { checked?.takeIf { array -> !array.isNull(it) }?.getBoolean(it) }
+                }
+                assertEquals(name, ticks, read?.map { it.checked })
+                assertEquals(name, ticks, codec.read(codec.write(checkNotNull(read)))?.map { it.checked })
                 case.optJSONArray("runs")?.let { assertEquals(name, expectedRuns(it), read?.map(::runsOf)) }
                 case.optJSONArray("links")?.let {
                     assertEquals(name, expectedLinks(it), read?.map(::linksOf))
@@ -54,6 +60,7 @@ class NoteContentCodecTest {
     }
 
     // note-editor#AC-069 note-editor#AC-070 note-editor#AC-071
+    // note-editor#AC-159
     @Test
     fun sharedWriteCasesSaveCanonicalRunsAndUnmarkedDocumentsExactlyAsBefore() {
         val scenarioFile = File("../../sharedContracts/test-scenarios/note-editor-content-classification.json")

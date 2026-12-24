@@ -25,7 +25,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +42,8 @@ internal const val DISABLED_CONTENT_ALPHA = 0.38f
 internal const val FORMAT_TOOL_TAG = "editor_tool_format"
 
 private const val LINK_TOOL_TAG = "editor_tool_link"
+
+private const val CHECKLIST_TOOL_TAG = "editor_tool_checklist"
 
 // The bottom bar: the nine-tool rail, or the text-format row in its place when it is open. Both sit on the screen
 // background in a 16 dp inset, each a white rail with 16 dp corners, and are one bar the screen keeps above the keyboard.
@@ -61,6 +65,42 @@ internal fun Modifier.toolTarget(tag: String, description: String, enabled: Bool
     fillMaxHeight().alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA).testTag(tag)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }
+
+// Announces whether a control is active: "Bold, active".
+@Composable
+internal fun Modifier.activeState(active: Boolean?): Modifier {
+    if (active == null) return this
+    val state = stringResource(
+        if (active) R.string.editor_format_state_active else R.string.editor_format_state_inactive
+    )
+    return semantics {
+        stateDescription = state
+        selected = active
+    }
+}
+
+// The active tile is 36 x 36 behind the glyph: a fill, so the state is not told by colour alone.
+@Composable
+private fun ActiveTile() = Box(Modifier.size(36.dp).background(AppColors.Purple, RoundedCornerShape(8.dp)))
+
+// One control of the rail or the format row with its glyph; active is null when it has no active state.
+@Composable
+internal fun RowScope.EditorControl(
+    tag: String,
+    description: String,
+    enabled: Boolean,
+    active: Boolean?,
+    onClick: () -> Unit,
+    glyph: @Composable () -> Unit
+) {
+    Box(
+        Modifier.weight(1f).toolTarget(tag, description, enabled, onClick).activeState(active),
+        contentAlignment = Alignment.Center
+    ) {
+        if (active == true) ActiveTile()
+        glyph()
+    }
+}
 
 @Composable
 internal fun Modifier.scrollableEditorRail(height: Int): Modifier =
@@ -84,19 +124,24 @@ private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
                 "editor_tool_redo" -> ToolTile(action, state.formatEnabled && state.canRedo) {
                     callbacks.history(true)
                 }
-                LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, callbacks.pickLink)
-                else -> ToolTile(action, false, DisabledEditorTool)
+                LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, onClick = callbacks.pickLink)
+                CHECKLIST_TOOL_TAG ->
+                    ToolTile(action, state.formatEnabled, state.checklistActive, callbacks.checklist)
+                else -> ToolTile(action, false, onClick = DisabledEditorTool)
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.ToolTile(action: EditorAction, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.weight(1f).toolTarget(action.tag, stringResource(action.label), enabled, onClick),
-        contentAlignment = Alignment.Center
-    ) {
+private fun RowScope.ToolTile(
+    action: EditorAction,
+    enabled: Boolean,
+    // Null for a tool that has no active state.
+    active: Boolean? = null,
+    onClick: () -> Unit
+) {
+    EditorControl(action.tag, stringResource(action.label), enabled, active, onClick) {
         if (action.tag == FORMAT_TOOL_TAG) {
             Text(
                 stringResource(R.string.editor_format_text_style),

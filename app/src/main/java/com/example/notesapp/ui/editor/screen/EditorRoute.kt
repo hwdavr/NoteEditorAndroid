@@ -112,7 +112,10 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
             links.pick,
             viewModel.linkActions::open,
             viewModel.linkActions::remove,
-            viewModel.linkActions::dismissNotice
+            viewModel.linkActions::dismissNotice,
+            viewModel.checklistActions::toggle,
+            viewModel.checklistActions::tick,
+            viewModel.checklistActions::backspaceAtStart
         ),
         busy
     )

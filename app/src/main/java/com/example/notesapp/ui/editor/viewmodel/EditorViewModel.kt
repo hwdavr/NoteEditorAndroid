@@ -18,6 +18,7 @@ import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.canLink
+import com.example.notesapp.domain.notes.editor.richtext.isChecklist
 import com.example.notesapp.domain.notes.editor.richtext.linkAt
 import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
@@ -107,6 +108,9 @@ data class EditorUiState(
     val linkAtCursor: LinkSpan?
         get() = if (formatEnabled && selection.start == selection.end) body.linkAt(selection.start) else null
 
+    // The Checklist tool shows as active while every line the cursor or selection touches is an item.
+    val checklistActive: Boolean get() = formatEnabled && body.isChecklist(selection)
+
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
 
@@ -163,7 +167,7 @@ class EditorViewModel(
                 current.copy(
                     body = result.text,
                     selection = result.selection,
-                    typingOverride = null,
+                    typingOverride = result.typingOverride,
                     formulaSheet = null,
                     replaceToken = ++replacements
                 ),
@@ -191,6 +195,15 @@ class EditorViewModel(
             commit = commit,
             load = { loadNote(it, drafts.sessionGeneration) },
             scope = viewModelScope
+        )
+    }
+
+    internal val checklistActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorChecklistActions(
+            current = { mutableState.value },
+            accepting = { accepting },
+            apply = { current, body -> edit(current.copy(body = body), EditHistory.Kind.FORMAT) },
+            commit = commit
         )
     }
 
@@ -291,8 +304,8 @@ class EditorViewModel(
     // the cursor and ends a pending toggle; a changed text is an edit and the marks follow it (data-model.md section 2).
     fun bodyEdited(text: String, selection: TextSelection, pasted: Boolean = false) {
         val current = mutableState.value
-        if (!accepting) return
-        val result = current.body.applyEdit(current.selection, text, selection, current.typingOverride)
+        if (!accepting || (!pasted && checklistActions.endItem(text, selection))) return
+        val result = current.body.applyEdit(current.selection, text, selection, current.typingOverride, pasted)
         if (current.body == result.text && current.selection != selection) history.breakTypingRun()
         val kind = when {
             pasted -> EditHistory.Kind.PASTE
