@@ -20,6 +20,14 @@ internal class EditorPasteTracker(private val clipboard: ClipboardManager) : Cli
     fun consume(): Boolean = pasted.also { pasted = false }
 }
 
+// Copies what the note says, not the room its checklist items are drawn with.
+internal class DraftClipboard(private val clipboard: ClipboardManager) : ClipboardManager by clipboard {
+    override fun setText(annotatedString: AnnotatedString) = clipboard.setText(annotatedString.withoutRoom())
+}
+
+internal fun isBackspaceDown(event: KeyEvent): Boolean =
+    event.key == Key.Backspace && event.type == KeyEventType.KeyDown
+
 internal fun handleEditorHistoryKey(event: KeyEvent, callbacks: EditorCallbacks, available: Boolean): Boolean {
     if (!event.isCtrlPressed || event.isAltPressed) return false
     if (event.key != Key.Z && event.key != Key.Y) return false

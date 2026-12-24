@@ -5,6 +5,7 @@ import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
+import com.example.notesapp.domain.notes.editor.StyledDraftContent
 import org.json.JSONObject
 
 private const val TAG = "NotesApp/DraftRecord"
@@ -15,18 +16,22 @@ internal const val MAX_RECORD_BYTES = 4 * 1024 * 1024
 internal object DraftRecordJson {
     fun encode(draft: EditorDraft): JSONObject {
         val record = JSONObject().put("title", draft.title).put("body", draft.body).put("generation", draft.generation)
-        DraftMarksJson.put(record, "bodyMarks", draft.bodyMarks)
-        DraftFormulaJson.put(record, "bodyFormulas", draft.bodyFormulas)
-        DraftLinkJson.put(record, "bodyLinks", draft.bodyLinks)
+        putStyles(record, draft)
         return DraftSyncJson.write(record, draft.sync)
     }
 
     fun encodeKept(kept: KeptDraft): JSONObject {
         val record = JSONObject().put("title", kept.title).put("body", kept.body)
-        DraftMarksJson.put(record, "bodyMarks", kept.bodyMarks)
-        DraftFormulaJson.put(record, "bodyFormulas", kept.bodyFormulas)
-        DraftLinkJson.put(record, "bodyLinks", kept.bodyLinks)
+        putStyles(record, kept)
         return record
+    }
+
+    // Everything over the body text: marks, formulas, links and checklist items.
+    fun putStyles(record: JSONObject, content: StyledDraftContent) {
+        DraftMarksJson.put(record, "bodyMarks", content.bodyMarks)
+        DraftFormulaJson.put(record, "bodyFormulas", content.bodyFormulas)
+        DraftLinkJson.put(record, "bodyLinks", content.bodyLinks)
+        DraftItemJson.put(record, "bodyItems", content.bodyItems)
     }
 
     // The bytes to encrypt. A record over the cap cannot be stored; the failure is the one every write failure uses.
@@ -47,7 +52,8 @@ internal object DraftRecordJson {
             DraftSyncJson.read(record, marks),
             marks.read(record, "bodyMarks", body),
             DraftFormulaJson.read(record, "bodyFormulas", body),
-            DraftLinkJson.read(record, "bodyLinks", body)
+            DraftLinkJson.read(record, "bodyLinks", body),
+            DraftItemJson.read(record, "bodyItems", body)
         )
         if (marks.dropped) Log.w(TAG, "Dropped unreadable formatting from a stored draft; the text is kept")
         return draft

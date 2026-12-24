@@ -8,7 +8,9 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         val text: String,
         val spans: List<MarkSpan>,
         val formulas: List<FormulaElement>,
-        val links: List<LinkSpan>
+        val links: List<LinkSpan>,
+        // Both ends count: an item starts at an offset, so one may sit on either edge of the change.
+        val items: List<ChecklistItem>
     )
 
     private data class Step(
@@ -44,8 +46,9 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         val change = if (old.text == new.text) {
             val differences = (old.formulas - new.formulas.toSet()) + (new.formulas - old.formulas.toSet())
             val relinked = (old.links - new.links.toSet()) + (new.links - old.links.toSet())
-            val starts = differences.map { it.offset } + relinked.map { it.start } + before.low
-            val ends = differences.map { it.offset + 1 } + relinked.map { it.end } + before.high
+            val relisted = ((old.items - new.items.toSet()) + (new.items - old.items.toSet())).map { it.start }
+            val starts = differences.map { it.offset } + relinked.map { it.start } + relisted + before.low
+            val ends = differences.map { it.offset + 1 } + relinked.map { it.end } + relisted + before.high
             val start = starts.min()
             val end = ends.max()
             TextChange(start, end, end - start)
@@ -72,7 +75,9 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 previous.inserted.formulas + inserted.formulas.map { it.copy(offset = it.offset + shift) },
                 previous.inserted.links + inserted.links.map {
                     LinkSpan(it.start + shift, it.end + shift, it.targetId)
-                }
+                },
+                previous.inserted.items.filter { it.start < shift } +
+                    inserted.items.map { it.copy(start = it.start + shift) }
             )
             undo[undo.lastIndex] = previous.copy(inserted = combined, after = after, time = now)
         } else {
@@ -101,7 +106,8 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         if (marksOnly) "" else value.text.substring(start, end),
         value.spansInRange(start, end),
         value.formulas.filter { it.offset in start until end }.map { it.copy(offset = it.offset - start) },
-        value.linksInRange(start, end)
+        value.linksInRange(start, end),
+        value.items.filter { it.start in start..end }.map { it.copy(start = it.start - start) }
     )
 
     private fun apply(value: StyledText, step: Step, forward: Boolean): StyledText {
@@ -135,6 +141,9 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 LinkSpan(it.start + end + shift, it.end + end + shift, it.targetId)
             } +
             selected.links.map { LinkSpan(it.start + start, it.end + start, it.targetId) }
-        return StyledText.of(text, spans, formulas, links)
+        val items = value.items.filter { it.start < start } +
+            value.items.filter { it.start > end }.map { it.copy(start = it.start + shift) } +
+            selected.items.map { it.copy(start = it.start + start) }
+        return StyledText.of(text, spans, formulas, links, items)
     }
 }

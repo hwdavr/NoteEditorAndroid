@@ -30,7 +30,12 @@ internal data class EditorCallbacks(
     val pickLink: () -> Unit = {},
     val openLink: (String) -> Unit = {},
     val removeLink: () -> Unit = {},
-    val dismissLinkNotice: () -> Unit = {}
+    val dismissLinkNotice: () -> Unit = {},
+    val checklist: () -> Unit = {},
+    // Ticks or unticks the item whose line starts at the offset.
+    val tick: (Int) -> Unit = {},
+    // Backspace before the first character; true when it ended an item.
+    val backspaceAtStart: () -> Boolean = { false }
 )
 
 // The choices offered after a failed save or a conflict.

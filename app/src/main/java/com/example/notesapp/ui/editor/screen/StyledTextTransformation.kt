@@ -21,6 +21,8 @@ import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.lineStart
+import com.example.notesapp.domain.notes.editor.richtext.lineText
 import com.example.notesapp.domain.notes.editor.richtext.linkOn
 import com.example.notesapp.ui.theme.AppColors
 
@@ -42,23 +44,14 @@ internal fun styleOf(marks: MarkSet, spaced: SpacedFont? = null): SpanStyle {
     )
 }
 
-// The marked text for display. Spans past the end of the text (the field can be one change ahead of the model for a
-// frame) are cut so drawing never fails.
-internal fun StyledText.toAnnotatedString(
-    unavailableLabel: String,
-    sourceOnly: Set<Int> = emptySet(),
-    spaced: SpacedFont? = null
-): AnnotatedString {
-    val shown = StyledTextTransformation(this, unavailableLabel, sourceOnly = sourceOnly, spaced = spaced)
-    return shown.filter(AnnotatedString(text)).text
-}
-
+// Spans past the end of the text (the field can be one change ahead of the model for a frame) are cut so drawing never
+// fails.
 private fun annotate(text: String, styled: StyledText, spaced: SpacedFont?) = AnnotatedString.Builder(text).apply {
     styled.spans.forEach { span ->
         val end = minOf(span.end, text.length)
         if (span.start < end) addStyle(styleOf(span.marks, spaced), span.start, end)
     }
-    styled.linkStyles().forEach { (start, end, style) ->
+    (styled.linkStyles() + styled.tickStyles()).forEach { (start, end, style) ->
         if (start < minOf(end, text.length)) addStyle(style, start, minOf(end, text.length))
     }
 }.toAnnotatedString()
@@ -75,9 +68,25 @@ private fun StyledText.linkStyles(): List<Triple<Int, Int, SpanStyle>> = links.f
         }
 }
 
+// A ticked item is dimmed and struck through, whatever its text already wears. An underlined part keeps its line.
+private fun StyledText.tickStyles(): List<Triple<Int, Int, SpanStyle>> = items.filter { it.checked }.flatMap { item ->
+    val end = item.start + lineText(item.start).length
+    val underlined = spans.filter { Mark.UNDERLINE in it.marks }.map { it.start to it.end } +
+        links.map { it.start to it.end }
+    val both = TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+    val style = SpanStyle(color = AppColors.Secondary, textDecoration = TextDecoration.LineThrough)
+    listOf(Triple(item.start, end, style)) + underlined.filter { it.first < end && it.second > item.start }.map {
+        Triple(maxOf(it.first, item.start), minOf(it.second, end), SpanStyle(textDecoration = both))
+    }
+}
+
 // How far the body font reaches from the baseline, as parts of its size.
 private const val TEXT_ASCENT_EM = 0.92f
 private const val TEXT_DESCENT_EM = 0.23f
+private const val TEXT_EM = TEXT_ASCENT_EM + TEXT_DESCENT_EM
+
+// Two blank characters: one as tall as a line's part above the baseline, one as its part below.
+private const val INDENT = "\u202F\u202F"
 
 private val SPACE_ABOVE = FontFamily(Font(R.font.formula_spacer_above))
 private val SPACE_BELOW = FontFamily(Font(R.font.formula_spacer_below))
@@ -98,80 +107,132 @@ internal class StyledTextTransformation(
     // The font the text is drawn in, when its lines are spaced.
     private val spaced: SpacedFont? = null,
     // Offsets of formulas shown as their source alone, without an image or the unavailable label.
-    private val sourceOnly: Set<Int> = emptySet()
+    private val sourceOnly: Set<Int> = emptySet(),
+    // Room for the checkboxes of checklist items; without it items are drawn as plain lines.
+    private val room: ChecklistRoom? = null
 ) : VisualTransformation {
-    fun formulaAt(displayOffset: Int): Int? {
-        var added = 0
-        styled.formulas.forEach { formula ->
-            val length = displayFor(formula).display.length
-            val start = formula.offset + added
-            if (displayOffset in start until start + length) return formula.offset
-            added += length - 1
-        }
-        return null
+    private val formulaMapping by lazy(LazyThreadSafetyMode.NONE) {
+        FormulaOffsetMapping(styled.formulas.map(::displayFor))
     }
+    private val shown by lazy(LazyThreadSafetyMode.NONE) { indented(withFormulas()) }
+
+    // Room above and below an item's text, so a one-line item is a full row.
+    private val itemPaddingPx: Float
+        get() = maxOf(((room?.rowPx ?: 0f) - fontSizePx * TEXT_EM) / 2, fontSizePx * lineSpacingEm)
+
+    // Where the room for an item's checkbox is in the shown text.
+    fun itemSpacer(start: Int): Int? = if (room == null) null else transformedOffset(start) - INDENT.length
+
+    // The middle of an item's first line, below its top. A line made tall by a formula is centred as a whole.
+    fun firstLineCenter(height: Float): Float {
+        val text = fontSizePx * TEXT_EM
+        return if (height > text + 2 * itemPaddingPx + 1) height / 2 else itemPaddingPx + text / 2
+    }
+
+    fun formulaAt(displayOffset: Int): Int? = styled.formulas.firstOrNull { formula ->
+        val start = transformedOffset(formula.offset)
+        displayOffset in start until maxOf(start + 1, transformedOffset(formula.offset + 1))
+    }?.offset
 
     // The link drawn under a point of the laid out text, found by the boxes of the characters beside it.
     fun linkUnder(layout: TextLayoutResult, point: Offset): LinkSpan? {
         val nearest = layout.getOffsetForPosition(point)
-        val shown = listOf(nearest - 1, nearest).firstOrNull {
+        val touched = listOf(nearest - 1, nearest).firstOrNull {
             it >= 0 && it < layout.layoutInput.text.length && layout.getBoundingBox(it).contains(point)
         } ?: return null
-        return styled.linkOn(FormulaOffsetMapping(styled.formulas.map(::displayFor)).transformedToOriginal(shown))
+        return styled.linkOn(shown.offsetMapping.transformedToOriginal(touched))
     }
 
-    fun transformedOffset(formulaOffset: Int): Int {
-        var added = 0
-        styled.formulas.forEach { formula ->
-            if (formula.offset == formulaOffset) return formula.offset + added
-            if (formula.offset < formulaOffset) {
-                added += displayFor(formula).display.length - 1
-            }
-        }
-        return formulaOffset + added
+    fun transformedOffset(formulaOffset: Int): Int = shown.offsetMapping.originalToTransformed(formulaOffset)
+
+    override fun filter(text: AnnotatedString): TransformedText = if (text.text == styled.text) {
+        shown
+    } else {
+        TransformedText(
+            annotate(text.text, styled, spaced),
+            OffsetMapping.Identity
+        )
     }
 
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (text.text != styled.text || styled.formulas.isEmpty()) {
-            return TransformedText(annotate(text.text, styled, spaced), OffsetMapping.Identity)
-        }
-        val segments = styled.formulas.map(::displayFor)
-        val mapping = FormulaOffsetMapping(segments)
+    private fun withFormulas(): AnnotatedString {
+        if (styled.formulas.isEmpty()) return annotate(styled.text, styled, spaced)
         val builder = AnnotatedString.Builder()
         var start = 0
-        segments.forEach { segment ->
-            builder.append(text.text.substring(start, segment.offset))
-            builder.append(segment.display)
-            start = segment.offset + 1
+        styled.formulas.forEach { formula ->
+            builder.append(styled.text.substring(start, formula.offset))
+            builder.append(displayFor(formula).display)
+            start = formula.offset + 1
         }
-        builder.append(text.text.substring(start))
+        builder.append(styled.text.substring(start))
         styled.spans.forEach { span ->
             builder.addStyle(
                 styleOf(span.marks, spaced),
-                mapping.originalToTransformed(span.start),
-                mapping.originalToTransformed(span.end)
+                formulaMapping.originalToTransformed(span.start),
+                formulaMapping.originalToTransformed(span.end)
             )
         }
-        styled.linkStyles().forEach { (start, end, style) ->
-            builder.addStyle(style, mapping.originalToTransformed(start), mapping.originalToTransformed(end))
+        (styled.linkStyles() + styled.tickStyles()).forEach { (from, to, style) ->
+            builder.addStyle(
+                style,
+                formulaMapping.originalToTransformed(from),
+                formulaMapping.originalToTransformed(to)
+            )
         }
-        segments.forEach { segment ->
-            if (segment.image != null) {
-                val first = mapping.originalToTransformed(segment.offset)
-                reserve(builder, first, segment.image)
+        styled.formulas.forEach { formula ->
+            val image = displayFor(formula).image ?: return@forEach
+            val inItem = room != null && styled.items.any { it.start == styled.lineStart(formula.offset) }
+            val width = if (inItem) fieldWidthPx - (room?.indentPx ?: 0f).toInt() - 1 else fieldWidthPx
+            reserve(builder, formulaMapping.originalToTransformed(formula.offset), image, width)
+        }
+        return builder.toAnnotatedString()
+    }
+
+    // Sets every shown line of an item in. A paragraph style would add a line of its own at each break, so the lines
+    // are broken here where they wrap in the narrower width, and each begins with blank room as wide as the checkbox.
+    private fun indented(text: AnnotatedString): TransformedText {
+        if (room == null || styled.items.isEmpty()) return TransformedText(text, formulaMapping)
+        val builder = AnnotatedString.Builder()
+        val inserted = ArrayList<Insertion>()
+        var copied = 0
+        styled.items.forEach { item ->
+            val start = formulaMapping.originalToTransformed(item.start)
+            val end = formulaMapping.originalToTransformed(item.start + styled.lineText(item.start).length)
+            val starts = listOf(0) + room.lineStarts(text.subSequence(start, end))
+            starts.forEachIndexed { index, lineStart ->
+                val at = start + lineStart
+                builder.append(text.subSequence(copied, at))
+                copied = at
+                val wrapped = index > 0 && text.text[at - 1] != '\n'
+                val added = builder.length
+                if (wrapped) builder.append('\n')
+                val above = fontSizePx * TEXT_ASCENT_EM + if (index == 0) itemPaddingPx else 0f
+                val spacing = if (index == starts.lastIndex) itemPaddingPx else fontSizePx * lineSpacingEm
+                builder.appendRoom(room.indentPx, above, fontSizePx * TEXT_DESCENT_EM + spacing)
+                builder.addStringAnnotation(ROOM, "", added, builder.length)
+                inserted.add(Insertion(at, INDENT.length + if (wrapped) 1 else 0))
             }
         }
-        return TransformedText(builder.toAnnotatedString(), mapping)
+        builder.append(text.subSequence(copied, text.length))
+        return TransformedText(builder.toAnnotatedString(), IndentOffsetMapping(formulaMapping, inserted))
+    }
+
+    private fun AnnotatedString.Builder.appendRoom(width: Float, above: Float, below: Float) {
+        val start = length
+        append(INDENT)
+        addRoom(this, start, width, above, below)
     }
 
     // The first placeholder is as tall as the image above its baseline and as wide as the image, the second as tall as
     // the part below it and without width, so the line is no taller than the image needs on either side.
-    private fun reserve(builder: AnnotatedString.Builder, first: Int, image: FormulaImage) {
+    private fun reserve(builder: AnnotatedString.Builder, first: Int, image: FormulaImage, availablePx: Int) {
         // Never less than the text's own reach, so a low formula alone on a line keeps the line and cursor height.
-        val scrollBar = if (image.widthPx > fieldWidthPx) scrollBarPx else 0f
+        val scrollBar = if (image.widthPx > availablePx) scrollBarPx else 0f
         val above = maxOf(image.baselinePx.toFloat(), fontSizePx * TEXT_ASCENT_EM)
         val below = maxOf(image.heightPx - image.baselinePx + scrollBar, fontSizePx * (TEXT_DESCENT_EM + lineSpacingEm))
-        val width = minOf(image.widthPx, fieldWidthPx.coerceAtLeast(1))
+        addRoom(builder, first, minOf(image.widthPx, availablePx.coerceAtLeast(1)).toFloat(), above, below)
+    }
+
+    private fun addRoom(builder: AnnotatedString.Builder, first: Int, width: Float, above: Float, below: Float) {
         builder.addStyle(
             SpanStyle(
                 color = AppColors.Surface,
@@ -193,7 +254,7 @@ internal class StyledTextTransformation(
         } else if (image == null) {
             "\n$unavailableLabel\n${formula.source}\n"
         } else {
-            "\u202F\u202F"
+            INDENT
         }
         return FormulaDisplay(formula.offset, display, image)
     }
@@ -204,6 +265,42 @@ private data class FormulaDisplay(
     val display: String,
     val image: FormulaImage? = null
 )
+
+private const val ROOM = "room"
+
+/** The text without the room and line breaks that were added to draw checklist items. */
+internal fun AnnotatedString.withoutRoom(): AnnotatedString {
+    val builder = AnnotatedString.Builder()
+    var copied = 0
+    getStringAnnotations(ROOM, 0, length).sortedBy { it.start }.forEach {
+        builder.append(subSequence(copied, maxOf(copied, it.start)))
+        copied = maxOf(copied, it.end)
+    }
+    return builder.apply { append(subSequence(copied, this@withoutRoom.length)) }.toAnnotatedString()
+}
+
+private class Insertion(val at: Int, val length: Int)
+
+// Room put into the shown text. The cursor at a place where room was added is after it.
+private class IndentOffsetMapping(
+    private val inner: OffsetMapping,
+    private val added: List<Insertion>
+) : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int {
+        val shown = inner.originalToTransformed(offset)
+        return shown + added.sumOf { if (it.at <= shown) it.length else 0 }
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        var before = 0
+        added.forEach {
+            if (offset - before < it.at) return inner.transformedToOriginal(offset - before)
+            if (offset - before < it.at + it.length) return inner.transformedToOriginal(it.at)
+            before += it.length
+        }
+        return inner.transformedToOriginal(offset - before)
+    }
+}
 
 private class FormulaOffsetMapping(private val segments: List<FormulaDisplay>) : OffsetMapping {
     override fun originalToTransformed(offset: Int): Int {

@@ -1,11 +1,8 @@
 package com.example.notesapp.ui.editor.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -17,9 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -124,30 +118,11 @@ internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
 
 @Composable
 private fun RowScope.FormatButton(control: FormatControl, active: Boolean?, enabled: Boolean, onClick: () -> Unit) {
-    // A mark announces its name and whether it is active: "Bold, active".
-    val state = active?.let {
-        stringResource(if (it) R.string.editor_format_state_active else R.string.editor_format_state_inactive)
-    }
-    Box(
-        Modifier.weight(1f).toolTarget(control.tag, stringResource(control.description), enabled, onClick).semantics {
-            if (active != null) {
-                stateDescription = state.orEmpty()
-                selected = active
-            }
-        },
-        contentAlignment = Alignment.Center
-    ) {
-        // The active tile is 36 x 36 behind the glyph: a fill, so the state is not told by colour alone.
-        val tile = Modifier.size(36.dp)
-        Box(
-            if (active == true) tile.background(AppColors.Purple, RoundedCornerShape(8.dp)) else tile,
-            contentAlignment = Alignment.Center
-        ) {
-            val tint = if (active == true) AppColors.Text else AppColors.Secondary
-            when (val glyph = control.glyph) {
-                is Glyph.Label -> Text(stringResource(glyph.text), color = tint, style = glyph.style, maxLines = 1)
-                is Glyph.Symbol -> Icon(glyph.icon, null, Modifier.size(20.dp), tint)
-            }
+    EditorControl(control.tag, stringResource(control.description), enabled, active, onClick) {
+        val tint = if (active == true) AppColors.Text else AppColors.Secondary
+        when (val glyph = control.glyph) {
+            is Glyph.Label -> Text(stringResource(glyph.text), color = tint, style = glyph.style, maxLines = 1)
+            is Glyph.Symbol -> Icon(glyph.icon, null, Modifier.size(20.dp), tint)
         }
     }
 }

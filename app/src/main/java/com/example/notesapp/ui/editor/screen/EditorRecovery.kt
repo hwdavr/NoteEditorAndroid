@@ -20,8 +20,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,12 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -225,8 +229,10 @@ internal fun ConflictDraft(
 ) {
     val spaced = rememberSpacedFont(LineSpacing.RECOVERY)
     val clipboard = LocalClipboardManager.current
+    val copied = remember(clipboard) { DraftClipboard(clipboard) }
+    val density = LocalDensity.current
     // A formula the app can draw reads as its source here; only the others are marked unavailable.
-    val fontSizePx = with(LocalDensity.current) { 14.sp.toPx() }
+    val fontSizePx = with(density) { 14.sp.toPx() }
     val supported by produceState(emptySet<Int>(), conflict.draftBody, fontSizePx) {
         value = conflict.draftBody.formulas
             .filter { formulaRender(it.source, fontSizePx) != null }
@@ -239,36 +245,48 @@ internal fun ConflictDraft(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(stringResource(R.string.editor_your_draft), color = AppColors.Secondary, fontSize = 14.sp)
-        SelectionContainer {
-            Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
-                Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                val unavailable = stringResource(R.string.editor_formula_unavailable)
-                val shown = StyledTextTransformation(
-                    conflict.draftBody,
-                    unavailable,
-                    sourceOnly = supported,
-                    spaced = spaced
-                )
-                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                Box {
-                    Text(
-                        conflict.draftBody.toAnnotatedString(unavailable, supported, spaced),
-                        Modifier.pointerInput(conflict.draftBody, supported) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                                val slop = viewConfiguration.touchSlop
-                                if (up != null && (up.position - down.position).getDistance() < slop) {
-                                    layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
-                                }
-                            }
-                        },
-                        color = AppColors.Text,
-                        fontSize = 14.sp,
-                        fontFamily = spaced.family(),
-                        onTextLayout = { layout = it }
+        CompositionLocalProvider(LocalClipboardManager provides copied) {
+            SelectionContainer {
+                Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
+                    Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    val unavailable = stringResource(R.string.editor_formula_unavailable)
+                    var widthPx by remember { mutableStateOf(0) }
+                    val style = LocalTextStyle.current.merge(
+                        TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = spaced.family())
                     )
-                    LinkAccessibilityNodes(conflict.draftBody, shown, layout, openLink)
+                    val room = rememberChecklistRoom(style, widthPx)
+                    val shown = remember(conflict.draftBody, unavailable, supported, room) {
+                        StyledTextTransformation(
+                            conflict.draftBody,
+                            unavailable,
+                            fontSizePx = fontSizePx,
+                            pxToSp = { px -> with(density) { px.toSp().value } },
+                            lineSpacingEm = LineSpacing.RECOVERY.extraEm,
+                            sourceOnly = supported,
+                            spaced = spaced,
+                            room = room
+                        )
+                    }
+                    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                    Box(Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width }) {
+                        Text(
+                            shown.filter(AnnotatedString(conflict.draftBody.text)).text,
+                            Modifier.pointerInput(shown) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                                    val slop = viewConfiguration.touchSlop
+                                    if (up != null && (up.position - down.position).getDistance() < slop) {
+                                        layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
+                                    }
+                                }
+                            },
+                            style = style,
+                            onTextLayout = { layout = it }
+                        )
+                        ChecklistBoxes(conflict.draftBody, shown, layout, enabled = false, onTick = {})
+                        LinkAccessibilityNodes(conflict.draftBody, shown, layout, openLink)
+                    }
                 }
             }
         }

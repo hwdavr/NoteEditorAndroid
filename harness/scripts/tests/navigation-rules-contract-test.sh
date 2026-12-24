@@ -12,6 +12,9 @@ trap 'rm -rf "$fixture_root"' EXIT
 
 write_common_fixture() {
     local root="$1"
+    # The fixture declares its own routes, so this test does not depend on the app's harness/app.json.
+    mkdir -p "$root/harness"
+    printf '%s\n' '{"navigation": {"route_names": ["onboarding", "notes", "folders", "settings", "collectionNotes", "moveTo", "folderDescription", "editor", "voiceRecorder", "exportNote", "sharedUsers", "shareInvite", "manageAccess"], "encoded_arguments": ["noteId", "folderId", "type"], "required_arguments": {"MoveTo": ["itemType", "itemId"], "ExportNote": ["noteId"], "SharedUsers": ["noteId"], "ManageAccess": ["noteId"], "ShareInvite": ["noteId"]}, "optional_arguments": {"CollectionNotes": ["type", "folderId", "label"], "Editor": ["noteId", "folderId"], "VoiceRecorder": ["noteId", "source", "focusedBlockId"]}}}' > "$root/harness/app.json"
     mkdir -p \
         "$root/.agents/rules" \
         "$root/app/src/main/java/com/example/notesapp/navigation" \

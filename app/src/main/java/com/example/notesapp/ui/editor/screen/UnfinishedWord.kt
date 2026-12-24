@@ -26,5 +26,13 @@ internal fun EditorCallbacks.after(word: UnfinishedWord) = copy(
     removeLink = {
         word.handOver()
         removeLink()
+    },
+    checklist = {
+        word.handOver()
+        checklist()
+    },
+    tick = {
+        word.handOver()
+        tick(it)
     }
 )

@@ -1,5 +1,6 @@
 package com.example.notesapp.domain.notes.editor
 
+import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -11,10 +12,11 @@ interface StyledDraftContent {
     val bodyMarks: List<MarkSpan>
     val bodyFormulas: List<FormulaElement>
     val bodyLinks: List<LinkSpan>
+    val bodyItems: List<ChecklistItem>
 }
 
 val StyledDraftContent.styledBody: StyledText
-    get() = StyledText.of(body, bodyMarks, bodyFormulas, bodyLinks)
+    get() = StyledText.of(body, bodyMarks, bodyFormulas, bodyLinks, bodyItems)
 
 /** Supplies the identity of the currently verified session, or null when signed out. */
 interface VerifiedDraftAccount {
@@ -49,7 +51,8 @@ data class PendingSave(
     val sortKey: String? = null,
     val bodyMarks: List<MarkSpan> = emptyList(),
     val bodyFormulas: List<FormulaElement> = emptyList(),
-    val bodyLinks: List<LinkSpan> = emptyList()
+    val bodyLinks: List<LinkSpan> = emptyList(),
+    val bodyItems: List<ChecklistItem> = emptyList()
 ) {
     override fun toString(): String = "PendingSave(expectedVersion=$expectedVersion)"
 }
@@ -60,7 +63,8 @@ data class KeptDraft(
     override val body: String,
     override val bodyMarks: List<MarkSpan> = emptyList(),
     override val bodyFormulas: List<FormulaElement> = emptyList(),
-    override val bodyLinks: List<LinkSpan> = emptyList()
+    override val bodyLinks: List<LinkSpan> = emptyList(),
+    override val bodyItems: List<ChecklistItem> = emptyList()
 ) : StyledDraftContent {
     override fun toString(): String = "KeptDraft()"
 }
@@ -87,7 +91,8 @@ class EditorDraft(
     val sync: DraftSync = DraftSync(),
     override val bodyMarks: List<MarkSpan> = emptyList(),
     override val bodyFormulas: List<FormulaElement> = emptyList(),
-    override val bodyLinks: List<LinkSpan> = emptyList()
+    override val bodyLinks: List<LinkSpan> = emptyList(),
+    override val bodyItems: List<ChecklistItem> = emptyList()
 ) : StyledDraftContent {
     override fun toString(): String = "EditorDraft(generation=$generation)"
 }

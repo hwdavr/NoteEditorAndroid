@@ -196,7 +196,7 @@ class NoteLinkReviewCaptureTest {
 
 // Review chrome around the production content: the status bar and, for keyboard states, the keyboard and its inset.
 @Composable
-private fun LinkReviewFrame(keyboard: Boolean, dimmed: Boolean, content: @Composable () -> Unit) {
+internal fun LinkReviewFrame(keyboard: Boolean, dimmed: Boolean, content: @Composable () -> Unit) {
     val view = LocalView.current
     val density = LocalDensity.current
     LaunchedEffect(keyboard) {
