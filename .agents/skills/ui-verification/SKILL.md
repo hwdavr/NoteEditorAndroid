@@ -27,7 +27,7 @@ Never record, commit, or compare a screenshot golden (`recordRoborazziDebug`,
 
 ## Load
 
-- `docs/product/design_system.md` (tokens, components, Component Registry).
+- `UX/design-system/README.md` (tokens, components, Component Registry).
 - `$FEATURE_DIR/UI_contract.md`, the approved design images and their `*.layout.json`, the tests tagged `state:<State ID>` (`harness/scripts/lib/test_tags.py`; plans name no test),
   and `implementation-plan.md` → UI State Stages.
 - rule `RUNTIME-EVIDENCE`; Compose, localization, navigation, and security

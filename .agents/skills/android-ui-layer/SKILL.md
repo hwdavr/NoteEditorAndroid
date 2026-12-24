@@ -20,7 +20,7 @@ Used in two ways:
 ---
 
 ## Load
-- `docs/product/design_system.md` — mandatory project-wide visual tokens and component contracts
+- `UX/design-system/README.md` — mandatory project-wide visual tokens and component contracts
 - rule `ARCH` (skip if already loaded this session — L1 is session-scoped)
 - rule `SUI`
 - rule `NAV`
@@ -94,7 +94,7 @@ the sliced lane; the stage itself is recorded by `android-implementation`): file
 - [ ] Composable screens do not contain business logic
 - [ ] All user-visible text uses `stringResource()` — no hardcoded strings (`grep -r '"[A-Z]' ui/`)
 - [ ] All interactive elements have `Modifier.testTag(...)` with a stable name
-- [ ] UI uses `docs/product/design_system.md` semantic tokens and registered components, and documents every approved exception
+- [ ] UI uses `UX/design-system/README.md` semantic tokens and registered components, and documents every approved exception
 - [ ] `bash harness/scripts/check-compose-rules.sh` exits 0
 - [ ] UiState covers loading, success, empty, and error states
 - [ ] Navigation arguments are serializable types

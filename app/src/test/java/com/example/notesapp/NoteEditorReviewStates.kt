@@ -598,7 +598,7 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
 private fun keyboardImage() = runCatching {
     var dir: File? = File("").absoluteFile
     while (dir != null) {
-        val candidate = File(dir, "docs/product/reference_components/iPhone 16/keyboard_light.png")
+        val candidate = File(dir, "UX/design-system/assets/reference_components/iPhone 16/keyboard_light.png")
         if (candidate.isFile) return@runCatching BitmapFactory.decodeFile(candidate.absolutePath).asImageBitmap()
         dir = dir.parentFile
     }

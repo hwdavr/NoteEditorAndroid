@@ -261,10 +261,10 @@ expect_failure "envelope-only assertions" \
 # Registered design-system components: a wrapped Material primitive may only be called by its wrapper.
 registry_project="$fixture_root/registry-project"
 registry_src="$registry_project/app/src/main/java/com/example/notesapp/ui"
-mkdir -p "$registry_src/components" "$registry_src/home" "$registry_project/docs/product"
+mkdir -p "$registry_src/components" "$registry_src/home" "$registry_project/docs/product" "$registry_project/UX/design-system"
 # The dynamic test-tag rule is out of scope here; reuse the project registry.
 export DOCUMENTED_DYNAMIC_TAGS_REGISTRY="$REPO_ROOT/docs/harness/documented-dynamic-test-tags.json"
-cat > "$registry_project/docs/product/design_system.md" <<'MD'
+cat > "$registry_project/UX/design-system/components.md" <<'MD'
 # Design System
 
 ### Component Registry
@@ -301,6 +301,21 @@ fun SettingsScreen() {
 KOTLIN
 expect_failure "CenterAlignedTopAppBar has a registered design-system wrapper; use TopActionBar" \
   bash "$COMPOSE_CHECKER" --project-root "$registry_project" --all "$registry_src"
+
+# A missing registry must fail: an empty one would silently stop enforcing the registered wrappers.
+rm "$registry_project/UX/design-system/components.md"
+expect_failure "missing design-system Component Registry" \
+  bash "$COMPOSE_CHECKER" --project-root "$registry_project" --all "$registry_src"
+
+# The real app reads the registry of the common harness that contains it, not an empty one.
+python3 - "$REPO_ROOT" <<'PY' || { echo "FAIL: the app does not resolve the common Component Registry" >&2; exit 1; }
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "harness/scripts"))
+import kotlin_ast_checker as checker
+assert "Shared shimmer" in {row[0] for row in checker.load_component_registry(root)}
+PY
 
 unset DOCUMENTED_DYNAMIC_TAGS_REGISTRY
 echo "PASS: Kotlin AST checker ignores rule-shaped comments/literals and rejects actual violations."

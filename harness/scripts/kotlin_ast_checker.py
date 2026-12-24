@@ -1160,24 +1160,24 @@ REGISTRY_HEADER = ["Component", "Pen component", "Composable", "Required testTag
 
 
 def product_docs_root(project_root: Path) -> Path:
-    """Product docs live in the common harness (mobile-harness-engineering) two levels above this app;
+    """Product docs live in the common harness (mobile-harness-engineering) directly above this app;
     a project root with its own docs/product/ (e.g. a contract fixture) keeps using it."""
     if (project_root / "docs" / "product").is_dir():
         return project_root
     override = os.environ.get("HARNESS_COMMON_ROOT")
-    common = Path(override) if override else Path(__file__).resolve().parents[4]
+    common = Path(override) if override else Path(__file__).resolve().parents[3]
     return common if (common / "docs" / "product").is_dir() else project_root
 
 
 def load_component_registry(project_root: Path) -> list[tuple[str, str, set[str]]]:
     """(component, wrapper path, wrapped Material primitives) from the design-system Component Registry."""
-    design_system = product_docs_root(project_root) / "docs" / "product" / "design_system.md"
+    design_system = product_docs_root(project_root) / "UX" / "design-system" / "components.md"
     if not design_system.is_file():
-        return []
+        raise ValueError(f"missing design-system Component Registry: {design_system}")
     lines = design_system.read_text(encoding="utf-8").splitlines()
     start = next((i for i, line in enumerate(lines) if re.match(r"^#{2,3} Component Registry(\s|$)", line)), None)
     if start is None:
-        return []
+        raise ValueError(f"{design_system} has no Component Registry section")
     level = len(lines[start].split(" ", 1)[0])
     rows: list[list[str]] = []
     for line in lines[start + 1:]:

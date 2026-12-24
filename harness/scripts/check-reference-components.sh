@@ -44,7 +44,7 @@ done
 [ -n "$DEVICE" ] || usage
 [ -z "$APPEARANCE" ] || [ "$APPEARANCE" = "light" ] || [ "$APPEARANCE" = "dark" ] || usage
 
-COMPONENT_DIR="$(harness_product_root "$PROJECT_ROOT")/docs/product/reference_components/$DEVICE"
+COMPONENT_DIR="$(harness_product_root "$PROJECT_ROOT")/UX/design-system/assets/reference_components/$DEVICE"
 MANIFEST="$COMPONENT_DIR/manifest.json"
 [ -s "$MANIFEST" ] || { echo "FAIL: missing reference-component manifest: $MANIFEST" >&2; exit 1; }
 

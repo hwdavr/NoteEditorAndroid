@@ -27,7 +27,8 @@ expect_failure() {
   }
 }
 
-COMPONENT_DIR="$FIXTURE_ROOT/docs/product/reference_components/Test Phone"
+COMPONENT_DIR="$FIXTURE_ROOT/UX/design-system/assets/reference_components/Test Phone"
+mkdir -p "$FIXTURE_ROOT/docs/product"  # marks a project root that carries its own product docs
 mkdir -p "$COMPONENT_DIR"
 printf '%s\n' \
   '{' \

@@ -23,7 +23,7 @@ Do not load or execute a Data, Domain, or UI section merely because another laye
 
 **Then load only triggered context:**
 - rule `API` when API is `Required` or excepted
-- rules `SUI`, `L10N`, `docs/product/design_system.md`, `UI_contract.md`, and its Pen/reference mappings when the slice affects UI
+- rules `SUI`, `L10N`, `UX/design-system/README.md`, `UI_contract.md`, and its Pen/reference mappings when the slice affects UI
 - rules `NAV`, `ANL`, and `OBS` only when their Rule Applicability decision is `Required` or excepted
 - rule `SEC` when `SEC` is Required or excepted, or the slice newly triggers authentication, sensitive storage, URI/IPC, exported components, networking/TLS, WebView, AI/model, SDK, or release-security scope
 
@@ -64,7 +64,7 @@ unaffected sections and their checklist rows; a skipped layer must be recorded a
 ### Layer 3 — UI Layer
 1. **ViewModel**: `StateFlow<UiState>` — one per screen. Handle all states: loading, success, empty, error, retry. Call use cases only (**never call repositories or data sources directly**). Emit one-off events via `Channel<Event>`. Add structured logs only when OBS is `Required`.
 2. **UI Models & Mappers**: Create UI models and Domain → UI mappers in Presentation layer when formatting is needed.
-3. **Composable Screen**: Split into stateless `Content` + stateful `Screen` wrapper. Read the state's `*.layout.json` and view its mockup before writing UI; take dimensions, gaps, paddings and text metrics from the layout, never from the PNG. All text via `stringResource()` (**no hardcoded strings**). Add `Modifier.testTag("stable_name")` to all interactive elements. Follow `docs/product/design_system.md` semantic tokens. If the slice owns visual verification (Visual verification Yes in the plan's `## Slices`), implement capture per contract.
+3. **Composable Screen**: Split into stateless `Content` + stateful `Screen` wrapper. Read the state's `*.layout.json` and view its mockup before writing UI; take dimensions, gaps, paddings and text metrics from the layout, never from the PNG. All text via `stringResource()` (**no hardcoded strings**). Add `Modifier.testTag("stable_name")` to all interactive elements. Follow `UX/design-system/README.md` semantic tokens. If the slice owns visual verification (Visual verification Yes in the plan's `## Slices`), implement capture per contract.
 4. **Navigation, Analytics & Strings**: Update nav graph with serializable args when NAV is `Required`. Fire analytics from ViewModel (not Composables) when ANL is `Required`; otherwise keep `analytics: none`. Add strings to `res/values/strings.xml`.
 
 ---

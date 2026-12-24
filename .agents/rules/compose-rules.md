@@ -231,7 +231,7 @@ The app Scaffold in `AppNavGraph` reports them only through its inner padding.
 - Native swipe-down and scrim dismissal are the default sheet exit affordances; any additional dismissal control requires a documented design reason and a stable test tag.
 
 ### Bottom Buttons
-- Space under bottom buttons follows `docs/product/design_system.md` → Bottom Buttons, for sheets and screens.
+- Space under bottom buttons follows `UX/design-system/visual-rules.md` → Bottom Buttons, for sheets and screens.
 - Use real `WindowInsets`, never a fixed system-bar height. In a bottom sheet, read the navigation bar height
   outside the sheet and pass it in; the sheet's window may report none.
 - Test the gap on a device or emulator with the keyboard open and closed.
