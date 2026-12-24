@@ -37,6 +37,7 @@ import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
+import com.example.notesapp.ui.editor.screen.EditorLinkRoutes
 import com.example.notesapp.ui.editor.screen.EditorScreen
 import com.example.notesapp.ui.editor.screen.LinkPickerCallbacks
 import com.example.notesapp.ui.editor.screen.LinkPickerContent
@@ -230,9 +231,10 @@ private fun SignedInHome(
                 EditorScreen(
                     editor,
                     hiltViewModel(),
-                    onPickLink = {
-                        navController.navigate(NoteEditorRoutes.linkPicker(noteId, editorState.title))
-                    }
+                    EditorLinkRoutes(
+                        pick = { navController.navigate(NoteEditorRoutes.linkPicker(noteId, editorState.title)) },
+                        open = { navController.navigate(NoteEditorRoutes.editor(it, false, false)) }
+                    )
                 ) {
                     navController.popBackStack()
                     home.refreshDrafts()

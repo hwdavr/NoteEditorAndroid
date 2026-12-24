@@ -18,5 +18,13 @@ internal fun EditorCallbacks.after(word: UnfinishedWord) = copy(
     pickLink = {
         word.handOver()
         pickLink()
+    },
+    openLink = {
+        word.handOver()
+        openLink(it)
+    },
+    removeLink = {
+        word.handOver()
+        removeLink()
     }
 )

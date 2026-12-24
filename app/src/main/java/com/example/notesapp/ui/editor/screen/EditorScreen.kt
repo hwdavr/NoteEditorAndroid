@@ -197,11 +197,16 @@ private fun ColumnScope.EditorBody(
             state.conflict,
             callbacks.recover,
             callbacks.formulaRender,
-            Modifier.weight(1f)
+            Modifier.weight(1f),
+            callbacks.openLink
         )
         else -> {
             NotePage(state, callbacks, word, onBodyFocus, Modifier.weight(1f))
             if (state.conflict?.view != ConflictView.ERROR && (!isKeyboardShown() || bodyFocused)) {
+                val link = state.linkAtCursor
+                if (link != null && bodyFocused) {
+                    EditorLinkBar({ callbacks.openLink(link.targetId) }, callbacks.removeLink)
+                }
                 EditorToolbar(state, callbacks)
             }
         }
@@ -370,15 +375,20 @@ private fun BodyField(
             onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
-                .pointerInput(marks, editable) {
+                .pointerInput(marks, editable, state.formatEnabled) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                        if (editable && up != null &&
-                            (up.position - down.position).getDistance() < viewConfiguration.touchSlop
-                        ) {
-                            val offset = bodyLayout?.getOffsetForPosition(up.position)
-                            offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
+                        if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
+                            // A note that cannot be changed opens a tapped link; an editable one places the cursor.
+                            val link = bodyLayout?.takeIf { !state.formatEnabled }
+                                ?.let { marks.linkUnder(it, up.position) }
+                            if (link != null) {
+                                callbacks.openLink(link.targetId)
+                            } else if (editable) {
+                                val offset = bodyLayout?.getOffsetForPosition(up.position)
+                                offset?.let(marks::formulaAt)?.let(callbacks.formulaOpen)
+                            }
                         }
                     }
                 }

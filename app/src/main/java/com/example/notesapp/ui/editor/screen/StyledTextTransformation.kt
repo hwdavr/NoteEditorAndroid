@@ -1,7 +1,9 @@
 package com.example.notesapp.ui.editor.screen
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -15,9 +17,11 @@ import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.linkOn
 import com.example.notesapp.ui.theme.AppColors
 
 // The look of a set of marks: bold, italic, underline and strikethrough as the type system has them, code monospace.
@@ -105,6 +109,15 @@ internal class StyledTextTransformation(
             added += length - 1
         }
         return null
+    }
+
+    // The link drawn under a point of the laid out text, found by the boxes of the characters beside it.
+    fun linkUnder(layout: TextLayoutResult, point: Offset): LinkSpan? {
+        val nearest = layout.getOffsetForPosition(point)
+        val shown = listOf(nearest - 1, nearest).firstOrNull {
+            it >= 0 && it < layout.layoutInput.text.length && layout.getBoundingBox(it).contains(point)
+        } ?: return null
+        return styled.linkOn(FormulaOffsetMapping(styled.formulas.map(::displayFor)).transformedToOriginal(shown))
     }
 
     fun transformedOffset(formulaOffset: Int): Int {

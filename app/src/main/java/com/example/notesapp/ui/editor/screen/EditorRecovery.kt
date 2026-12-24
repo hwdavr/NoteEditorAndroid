@@ -1,6 +1,9 @@
 package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,14 +22,20 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,6 +47,7 @@ import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.ui.editor.viewmodel.ConflictUi
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
+import com.example.notesapp.ui.editor.viewmodel.LinkNotice
 import com.example.notesapp.ui.items.viewmodel.BusyAction
 import com.example.notesapp.ui.theme.AppColors
 
@@ -58,7 +68,17 @@ private enum class Recovery(val title: Int, val message: Int, val tag: String) {
     LATEST(R.string.editor_latest_error_title, R.string.editor_draft_kept, "editor_conflict_error_dialog"),
     SAVE(R.string.editor_save_error_title, R.string.editor_draft_kept, "editor_save_error_dialog"),
     FAVORITE(R.string.editor_favorite_error, R.string.item_action_failed_message, "editor_action_failed_dialog"),
-    ARCHIVE(R.string.editor_archive_error, R.string.item_action_failed_message, "editor_action_failed_dialog")
+    ARCHIVE(R.string.editor_archive_error, R.string.item_action_failed_message, "editor_action_failed_dialog"),
+    LINK_UNAVAILABLE(
+        R.string.editor_link_unavailable_title,
+        R.string.editor_link_unavailable_message,
+        "editor_link_unavailable_dialog"
+    ),
+    LINK_UNREACHABLE(
+        R.string.editor_link_unreachable_title,
+        R.string.editor_link_unreachable_message,
+        "editor_link_unavailable_dialog"
+    )
 }
 
 // At most one recovery dialog is shown; the local-draft failure comes first because text is at risk.
@@ -94,6 +114,18 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
                 callbacks.recover(EditorRecovery.RETRY_SAVE)
             }
             RecoveryDialog(Recovery.SAVE, retry) { callbacks.recover(EditorRecovery.LEAVE) }
+        }
+        state.linkNotice != null -> {
+            val ok = DialogChoice(
+                R.string.editor_link_unavailable_ok,
+                "editor_link_unavailable_ok",
+                onClick = callbacks.dismissLinkNotice
+            )
+            val kind = when (state.linkNotice) {
+                LinkNotice.UNAVAILABLE -> Recovery.LINK_UNAVAILABLE
+                LinkNotice.UNREACHABLE -> Recovery.LINK_UNREACHABLE
+            }
+            RecoveryDialog(kind, ok, onBack = callbacks.dismissLinkNotice)
         }
     }
 }
@@ -186,7 +218,8 @@ internal fun ConflictDraft(
     conflict: ConflictUi,
     recover: (EditorRecovery) -> Unit,
     formulaRender: suspend (String, Float) -> FormulaImage?,
-    modifier: Modifier
+    modifier: Modifier,
+    openLink: (String) -> Unit = {}
 ) {
     val spaced = rememberSpacedFont(LineSpacing.RECOVERY)
     val clipboard = LocalClipboardManager.current
@@ -207,15 +240,30 @@ internal fun ConflictDraft(
         SelectionContainer {
             Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
                 Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                val unavailable = stringResource(R.string.editor_formula_unavailable)
+                val shown = StyledTextTransformation(
+                    conflict.draftBody,
+                    unavailable,
+                    sourceOnly = supported,
+                    spaced = spaced
+                )
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Text(
-                    conflict.draftBody.toAnnotatedString(
-                        stringResource(R.string.editor_formula_unavailable),
-                        supported,
-                        spaced
-                    ),
+                    conflict.draftBody.toAnnotatedString(unavailable, supported, spaced),
+                    Modifier.pointerInput(conflict.draftBody, supported) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                            val slop = viewConfiguration.touchSlop
+                            if (up != null && (up.position - down.position).getDistance() < slop) {
+                                layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
+                            }
+                        }
+                    },
                     color = AppColors.Text,
                     fontSize = 14.sp,
-                    fontFamily = spaced.family()
+                    fontFamily = spaced.family(),
+                    onTextLayout = { layout = it }
                 )
             }
         }

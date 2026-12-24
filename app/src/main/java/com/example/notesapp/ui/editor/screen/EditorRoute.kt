@@ -18,13 +18,14 @@ import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
 import com.example.notesapp.ui.items.viewmodel.ItemSheetUi
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onPickLink: () -> Unit, onBack: () -> Unit) {
+fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links: EditorLinkRoutes, onBack: () -> Unit) {
     val state = viewModel.state.collectAsState().value
     val itemState by items.uiState.collectAsState()
     var pendingChange by remember { mutableStateOf<BusyAction?>(null) }
     var failedChange by remember { mutableStateOf<BusyAction?>(null) }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(viewModel) { viewModel.backEvents.collect { onBack() } }
+    LaunchedEffect(viewModel) { viewModel.linkActions.opened.collect { links.open(it) } }
     LaunchedEffect(viewModel, items) {
         items.applied.collect { change ->
             pendingChange = null
@@ -108,7 +109,10 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onPick
             viewModel.formulaActions::cancel,
             viewModel.formulaActions::confirm,
             viewModel.formulaActions::render,
-            onPickLink
+            links.pick,
+            viewModel.linkActions::open,
+            viewModel.linkActions::remove,
+            viewModel.linkActions::dismissNotice
         ),
         busy
     )

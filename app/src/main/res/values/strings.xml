@@ -231,6 +231,12 @@
     <string name="note_link_picker_back">Back</string>
     <string name="note_link_picker_clear_search">Clear search</string>
     <string name="note_link_picker_loading">Loading notes…</string>
+    <string name="editor_link_open">Open note</string>
+    <string name="editor_link_unavailable_title">Note unavailable</string>
+    <string name="editor_link_unavailable_message">It was archived, deleted or is no longer shared with you.</string>
+    <string name="editor_link_unreachable_title">Couldn’t open note</string>
+    <string name="editor_link_unreachable_message">Check your connection and try again.</string>
+    <string name="editor_link_unavailable_ok">OK</string>
     <string name="note_link_picker_no_matches">No matching notes</string>
     <string name="note_link_picker_result_item_description">%1$s, %2$s</string>
     <string name="editor_mention_description">Mention</string>

@@ -11,12 +11,14 @@ import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.richtext.EditHistory
 import com.example.notesapp.domain.notes.editor.richtext.FormulaService
+import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.canLink
+import com.example.notesapp.domain.notes.editor.richtext.linkAt
 import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
@@ -80,6 +82,7 @@ data class EditorUiState(
     val loading: Boolean = true,
     val loadError: Boolean = false,
     val sessionEnded: Boolean = false,
+    val linkNotice: LinkNotice? = null,
     val status: DraftStatus = DraftStatus.NONE,
     val leaveError: Boolean = false,
     val more: Boolean = false,
@@ -99,6 +102,10 @@ data class EditorUiState(
 
     // Link needs an editable note and a place a link can go: one line, no formula or other link in the range.
     val linkEnabled: Boolean get() = formatEnabled && body.canLink(selection)
+
+    // The link the cursor is in, offered for Open and Remove while the note can be changed.
+    val linkAtCursor: LinkSpan?
+        get() = if (formatEnabled && selection.start == selection.end) body.linkAt(selection.start) else null
 
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
@@ -177,7 +184,14 @@ class EditorViewModel(
     }
 
     internal val linkActions by lazy(LazyThreadSafetyMode.NONE) {
-        EditorLinkActions(current = { mutableState.value }, accepting = { accepting }, commit = commit)
+        EditorLinkActions(
+            current = { mutableState.value },
+            update = { mutableState.value = it },
+            accepting = { accepting },
+            commit = commit,
+            load = { loadNote(it, drafts.sessionGeneration) },
+            scope = viewModelScope
+        )
     }
 
     init {

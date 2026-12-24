@@ -27,7 +27,10 @@ internal data class EditorCallbacks(
     val formulaCancel: () -> Unit = {},
     val formulaConfirm: () -> Unit = {},
     val formulaRender: suspend (String, Float) -> FormulaImage? = { _, _ -> null },
-    val pickLink: () -> Unit = {}
+    val pickLink: () -> Unit = {},
+    val openLink: (String) -> Unit = {},
+    val removeLink: () -> Unit = {},
+    val dismissLinkNotice: () -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.
@@ -42,3 +45,6 @@ internal data class LinkPickerCallbacks(
     val retry: () -> Unit,
     val pick: (NoteTitle) -> Unit
 )
+
+// Where a link leads out of the editor: to the picker, or to the note it names.
+data class EditorLinkRoutes(val pick: () -> Unit, val open: (String) -> Unit)

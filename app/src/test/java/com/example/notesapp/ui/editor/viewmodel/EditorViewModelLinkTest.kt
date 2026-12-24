@@ -9,6 +9,8 @@ import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
+import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
+import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
@@ -21,12 +23,15 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,15 +56,17 @@ class EditorViewModelLinkTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun note(id: String, access: EditorContentAccess) = EditorNote(
+        id,
+        "Plan",
+        "Saved body\nNext",
+        access,
+        version = 1,
+        paragraphs = listOf(NoteParagraph("p1", "Saved body"), NoteParagraph("p2", "Next"))
+    )
+
     private fun open(access: EditorContentAccess = EditorContentAccess.EDITABLE): EditorViewModel {
-        coEvery { repository.load(ID, 1) } returns EditorNote(
-            ID,
-            "Plan",
-            "Saved body\nNext",
-            access,
-            version = 1,
-            paragraphs = listOf(NoteParagraph("p1", "Saved body"), NoteParagraph("p2", "Next"))
-        )
+        coEvery { repository.load(ID, 1) } returns note(ID, access)
         return EditorViewModel(
             EditorInitialNote(ID, access = EditorAccess.EDITABLE, isNew = false),
             store.bound(FakeDraftAccount()),
@@ -98,6 +105,54 @@ class EditorViewModelLinkTest {
         assertTrue(model.state.value.body.links.isEmpty())
         model.replayHistory(true)
         assertEquals(listOf(LinkSpan(10, 22, "other")), model.state.value.body.links)
+    }
+
+    // note-editor#AC-137
+    @Test
+    fun removingALinkKeepsItsTextAndCanBeUndone() {
+        val model = open()
+        model.moveTo(TextSelection(0, 5))
+        model.linkActions.insert("other", "Release plan")
+        model.moveTo(TextSelection.cursor(2))
+        assertEquals(LinkSpan(0, 5, "other"), model.state.value.linkAtCursor)
+
+        model.linkActions.remove()
+
+        assertEquals("Saved body\nNext", model.state.value.body.text)
+        assertTrue(model.state.value.body.links.isEmpty())
+        assertTrue(store.records.getValue(ID).bodyLinks.isEmpty())
+        model.replayHistory(false)
+        assertEquals(listOf(LinkSpan(0, 5, "other")), model.state.value.body.links)
+    }
+
+    // note-editor#AC-136
+    @Test
+    fun aTargetThatLoadsIsOpened() = runTest {
+        val model = open()
+        coEvery { repository.load("other", 1) } returns note("other", EditorContentAccess.EDITABLE)
+
+        model.linkActions.open("other")
+
+        assertEquals("other", model.linkActions.opened.first())
+        assertNull(model.state.value.linkNotice)
+    }
+
+    // note-editor#AC-139 note-editor#AC-140
+    @Test
+    fun aTargetThatDoesNotLoadStaysOnTheNoteAndSaysWhy() {
+        val model = open()
+        val before = model.state.value.body
+        coEvery { repository.load("gone", 1) } throws EditorNoteLoadException(EditorNoteLoadFailure.NOT_FOUND)
+        coEvery { repository.load("far", 1) } throws EditorNoteLoadException(EditorNoteLoadFailure.UNAVAILABLE)
+
+        model.linkActions.open("gone")
+        assertEquals(LinkNotice.UNAVAILABLE, model.state.value.linkNotice)
+        model.linkActions.dismissNotice()
+        assertNull(model.state.value.linkNotice)
+        model.linkActions.open("far")
+
+        assertEquals(LinkNotice.UNREACHABLE, model.state.value.linkNotice)
+        assertEquals(before, model.state.value.body)
     }
 
     // note-editor#AC-128
