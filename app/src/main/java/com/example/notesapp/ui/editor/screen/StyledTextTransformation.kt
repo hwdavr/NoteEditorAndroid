@@ -17,7 +17,6 @@ import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
-import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.ui.theme.AppColors
 
@@ -50,12 +49,27 @@ internal fun StyledText.toAnnotatedString(
     return shown.filter(AnnotatedString(text)).text
 }
 
-private fun annotate(text: String, spans: List<MarkSpan>, spaced: SpacedFont?) = AnnotatedString.Builder(text).apply {
-    spans.forEach { span ->
+private fun annotate(text: String, styled: StyledText, spaced: SpacedFont?) = AnnotatedString.Builder(text).apply {
+    styled.spans.forEach { span ->
         val end = minOf(span.end, text.length)
         if (span.start < end) addStyle(styleOf(span.marks, spaced), span.start, end)
     }
+    styled.linkStyles().forEach { (start, end, style) ->
+        if (start < minOf(end, text.length)) addStyle(style, start, minOf(end, text.length))
+    }
 }.toAnnotatedString()
+
+// A link is drawn in the accent colour and underlined. A decoration replaces the one below it, so a struck-through
+// part of a label asks for both lines.
+private fun StyledText.linkStyles(): List<Triple<Int, Int, SpanStyle>> = links.flatMap { link ->
+    val struck = spans.filter { Mark.STRIKETHROUGH in it.marks && it.start < link.end && it.end > link.start }
+    val both = TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+    val style = SpanStyle(color = AppColors.Primary, textDecoration = TextDecoration.Underline)
+    listOf(Triple(link.start, link.end, style)) +
+        struck.map {
+            Triple(maxOf(it.start, link.start), minOf(it.end, link.end), SpanStyle(textDecoration = both))
+        }
+}
 
 // How far the body font reaches from the baseline, as parts of its size.
 private const val TEXT_ASCENT_EM = 0.92f
@@ -106,7 +120,7 @@ internal class StyledTextTransformation(
 
     override fun filter(text: AnnotatedString): TransformedText {
         if (text.text != styled.text || styled.formulas.isEmpty()) {
-            return TransformedText(annotate(text.text, styled.spans, spaced), OffsetMapping.Identity)
+            return TransformedText(annotate(text.text, styled, spaced), OffsetMapping.Identity)
         }
         val segments = styled.formulas.map(::displayFor)
         val mapping = FormulaOffsetMapping(segments)
@@ -124,6 +138,9 @@ internal class StyledTextTransformation(
                 mapping.originalToTransformed(span.start),
                 mapping.originalToTransformed(span.end)
             )
+        }
+        styled.linkStyles().forEach { (start, end, style) ->
+            builder.addStyle(style, mapping.originalToTransformed(start), mapping.originalToTransformed(end))
         }
         segments.forEach { segment ->
             if (segment.image != null) {

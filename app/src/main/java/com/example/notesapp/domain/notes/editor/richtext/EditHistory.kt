@@ -4,7 +4,12 @@ package com.example.notesapp.domain.notes.editor.richtext
 class EditHistory(private val clockMillis: () -> Long = System::currentTimeMillis) {
     enum class Kind { TYPING, PASTE, DELETE, FORMAT, REPLACE }
 
-    private data class Slice(val text: String, val spans: List<MarkSpan>, val formulas: List<FormulaElement>)
+    private data class Slice(
+        val text: String,
+        val spans: List<MarkSpan>,
+        val formulas: List<FormulaElement>,
+        val links: List<LinkSpan>
+    )
 
     private data class Step(
         val start: Int,
@@ -38,8 +43,11 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         if (old == new) return
         val change = if (old.text == new.text) {
             val differences = (old.formulas - new.formulas.toSet()) + (new.formulas - old.formulas.toSet())
-            val start = minOf(before.low, differences.minOfOrNull { it.offset } ?: before.low)
-            val end = maxOf(before.high, differences.maxOfOrNull { it.offset + 1 } ?: before.high)
+            val relinked = (old.links - new.links.toSet()) + (new.links - old.links.toSet())
+            val starts = differences.map { it.offset } + relinked.map { it.start } + before.low
+            val ends = differences.map { it.offset + 1 } + relinked.map { it.end } + before.high
+            val start = starts.min()
+            val end = ends.max()
             TextChange(start, end, end - start)
         } else {
             deriveTextChange(old.text, before, new.text, after)
@@ -61,7 +69,10 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 previous.inserted.spans + inserted.spans.map {
                     MarkSpan(it.start + shift, it.end + shift, it.marks)
                 },
-                previous.inserted.formulas + inserted.formulas.map { it.copy(offset = it.offset + shift) }
+                previous.inserted.formulas + inserted.formulas.map { it.copy(offset = it.offset + shift) },
+                previous.inserted.links + inserted.links.map {
+                    LinkSpan(it.start + shift, it.end + shift, it.targetId)
+                }
             )
             undo[undo.lastIndex] = previous.copy(inserted = combined, after = after, time = now)
         } else {
@@ -89,7 +100,8 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
     private fun slice(value: StyledText, start: Int, end: Int, marksOnly: Boolean): Slice = Slice(
         if (marksOnly) "" else value.text.substring(start, end),
         value.spansInRange(start, end),
-        value.formulas.filter { it.offset in start until end }.map { it.copy(offset = it.offset - start) }
+        value.formulas.filter { it.offset in start until end }.map { it.copy(offset = it.offset - start) },
+        value.linksInRange(start, end)
     )
 
     private fun apply(value: StyledText, step: Step, forward: Boolean): StyledText {
@@ -118,6 +130,11 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 else -> null
             }
         } + selected.formulas.map { it.copy(offset = it.offset + start) }
-        return StyledText.of(text, spans, formulas)
+        val links = value.linksInRange(0, start) +
+            value.linksInRange(end, value.length).map {
+                LinkSpan(it.start + end + shift, it.end + end + shift, it.targetId)
+            } +
+            selected.links.map { LinkSpan(it.start + start, it.end + start, it.targetId) }
+        return StyledText.of(text, spans, formulas, links)
     }
 }

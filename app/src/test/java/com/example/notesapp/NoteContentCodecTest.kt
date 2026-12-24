@@ -28,6 +28,7 @@ class NoteContentCodecTest {
     private val codec = NoteContentJsonCodec()
 
     // note-editor#AC-040 note-editor#AC-041 note-editor#AC-028 note-editor#AC-056 note-editor#AC-068
+    // note-editor#AC-133
     @Test
     fun sharedContentClassificationCasesHold() {
         val scenarioFile = File("../../sharedContracts/test-scenarios/note-editor-content-classification.json")
@@ -41,6 +42,11 @@ class NoteContentCodecTest {
                 val expected = case.getJSONArray("lines")
                 assertEquals(name, List(expected.length()) { expected.getString(it) }, read?.map { it.text })
                 case.optJSONArray("runs")?.let { assertEquals(name, expectedRuns(it), read?.map(::runsOf)) }
+                case.optJSONArray("links")?.let {
+                    assertEquals(name, expectedLinks(it), read?.map(::linksOf))
+                    val saved = codec.write(checkNotNull(read))
+                    assertEquals(name, expectedLinks(it), codec.read(saved)?.map(::linksOf))
+                }
             } else {
                 assertNull(name, read)
             }
@@ -104,6 +110,17 @@ class NoteContentCodecTest {
         assertEquals(listOf("a", "b"), result.map { it.id })
         assertEquals(listOf(MarkSpan(0, 3, MarkSet.of(Mark.ITALIC))), result[1].spans)
         assertTrue(result[0].spans.isEmpty())
+    }
+
+    // (label, target) pairs of one paragraph.
+    private fun linksOf(paragraph: NoteParagraph) =
+        paragraph.links.map { paragraph.text.substring(it.start, it.end) to it.targetId }
+
+    private fun expectedLinks(paragraphs: JSONArray) = List(paragraphs.length()) { line ->
+        val links = paragraphs.getJSONArray(line)
+        List(links.length()) {
+            links.getJSONObject(it).getString("text") to links.getJSONObject(it).getString("target")
+        }
     }
 
     // (text, marks) pairs of one paragraph; the text between marked spans is one unmarked run.

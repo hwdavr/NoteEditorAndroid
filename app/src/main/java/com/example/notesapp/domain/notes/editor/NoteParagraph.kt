@@ -1,6 +1,7 @@
 package com.example.notesapp.domain.notes.editor
 
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 
@@ -10,7 +11,8 @@ data class NoteParagraph(
     val id: String,
     val text: String,
     val spans: List<MarkSpan> = emptyList(),
-    val formulas: List<FormulaElement> = emptyList()
+    val formulas: List<FormulaElement> = emptyList(),
+    val links: List<LinkSpan> = emptyList()
 ) {
     override fun toString(): String = "NoteParagraph(length=${text.length}, spans=${spans.size})"
 }
@@ -26,13 +28,15 @@ interface NoteContentCodec {
 fun List<NoteParagraph>.toStyledText(): StyledText {
     val spans = ArrayList<MarkSpan>()
     val formulas = ArrayList<FormulaElement>()
+    val links = ArrayList<LinkSpan>()
     var offset = 0
     forEach { paragraph ->
+        paragraph.links.forEach { links.add(LinkSpan(it.start + offset, it.end + offset, it.targetId)) }
         paragraph.spans.forEach { spans.add(MarkSpan(it.start + offset, it.end + offset, it.marks)) }
         paragraph.formulas.forEach { formulas.add(it.copy(offset = it.offset + offset)) }
         offset += paragraph.text.length + 1
     }
-    return StyledText.of(joinToString("\n") { it.text }, spans, formulas)
+    return StyledText.of(joinToString("\n") { it.text }, spans, formulas, links)
 }
 
 private const val MAX_COMPARED_CELLS = 4_000_000
@@ -42,6 +46,9 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
     val lines = body.text.split("\n")
     val lineSpans = splitSpans(body, lines)
     val lineFormulas = splitFormulas(body, lines)
+    val lineLinks = splitByLine(lines, body.links, LinkSpan::start) { link, lineStart ->
+        LinkSpan(link.start - lineStart, link.end - lineStart, link.targetId)
+    }
     val anchors = unchangedPairs(previous.map { it.text }, lines) + (previous.size to lines.size)
     val result = ArrayList<NoteParagraph>(lines.size)
     var oldStart = 0
@@ -54,13 +61,20 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
                     old?.id ?: newId(),
                     lines[newStart + offset],
                     lineSpans[newStart + offset],
-                    lineFormulas[newStart + offset]
+                    lineFormulas[newStart + offset],
+                    lineLinks[newStart + offset]
                 )
             )
         }
         if (newAnchor < lines.size) {
             result.add(
-                NoteParagraph(previous[oldAnchor].id, lines[newAnchor], lineSpans[newAnchor], lineFormulas[newAnchor])
+                NoteParagraph(
+                    previous[oldAnchor].id,
+                    lines[newAnchor],
+                    lineSpans[newAnchor],
+                    lineFormulas[newAnchor],
+                    lineLinks[newAnchor]
+                )
             )
         }
         oldStart = oldAnchor + 1

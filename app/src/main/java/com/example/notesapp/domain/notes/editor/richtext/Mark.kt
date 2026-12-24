@@ -51,6 +51,17 @@ data class MarkSpan(val start: Int, val end: Int, val marks: MarkSet) {
     override fun toString(): String = "MarkSpan($start..$end, $marks)"
 }
 
+/** A half-open range of UTF-16 units whose text links to another note. */
+data class LinkSpan(val start: Int, val end: Int, val targetId: String) {
+    init {
+        require(start in 0 until end) { "A link must cover at least one unit" }
+        require(targetId.isNotBlank()) { "A link must name a target" }
+    }
+
+    // Never prints the target.
+    override fun toString(): String = "LinkSpan($start..$end)"
+}
+
 // A selection in UTF-16 units. start is where it began and end where it ended; either may be the lower one.
 data class TextSelection(val start: Int, val end: Int) {
     val low: Int get() = minOf(start, end)

@@ -4,10 +4,12 @@ import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.linksInRange
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.Moshi
@@ -19,6 +21,7 @@ import okio.Buffer
 private val DOCUMENT_KEYS = setOf("version", "blocks")
 private val BLOCK_KEYS = setOf("id", "type", "children", "checked")
 private val CHILD_KEYS = setOf("text", "marks")
+private val LINK_KEYS = CHILD_KEYS + "linkTargetId" + "inlineId"
 
 // Stored content is editable only when saving it again, with the five marks it may carry, cannot lose anything.
 class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
@@ -36,8 +39,11 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
 
     override fun write(paragraphs: List<NoteParagraph>): String {
         if (paragraphs.any { it.formulas.isNotEmpty() }) return writeFormulaDocument(paragraphs)
-        val canonical = paragraphs.map { it.copy(spans = StyledText.of(it.text, it.spans).spans) }
-        val marked = canonical.any { it.spans.isNotEmpty() }
+        val canonical = paragraphs.map {
+            val styled = StyledText.of(it.text, it.spans, links = it.links)
+            it.copy(spans = styled.spans, links = styled.links)
+        }
+        val marked = canonical.any { it.spans.isNotEmpty() || it.links.isNotEmpty() }
         return json.toJson(
             linkedMapOf(
                 "version" to 1,
@@ -56,14 +62,15 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
     // Formula payloads are embedded as validated JSON without re-encoding their unknown fields or numeric values.
     private fun writeFormulaDocument(paragraphs: List<NoteParagraph>): String {
         val blocks = paragraphs.joinToString(",") { paragraph ->
-            val body = StyledText.of(paragraph.text, paragraph.spans, paragraph.formulas)
+            val body = StyledText.of(paragraph.text, paragraph.spans, paragraph.formulas, paragraph.links)
             val children = mutableListOf<String>()
             var start = 0
             fun appendText(end: Int) {
                 if (end == start) return
                 val text = body.text.substring(start, end)
                 val spans = body.spansInRange(start, end)
-                children.addAll(runs(NoteParagraph(paragraph.id, text, spans)).map(json::toJson))
+                val links = body.linksInRange(start, end)
+                children.addAll(runs(NoteParagraph(paragraph.id, text, spans, links = links)).map(json::toJson))
             }
             body.formulas.forEach { formula ->
                 appendText(formula.offset)
@@ -90,21 +97,33 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return raw
     }
 
-    // The runs of a paragraph: marked spans and the plain text between them, none empty; a blank line keeps one.
+    // The runs of a paragraph: stretches of equal marks and link, none empty; a blank line keeps one.
     private fun runs(paragraph: NoteParagraph): List<Map<String, Any>> {
-        val out = mutableListOf<Map<String, Any>>()
-        var position = 0
+        val edges = sortedSetOf(0, paragraph.text.length)
         paragraph.spans.forEach {
-            if (it.start > position) out.add(child(paragraph.text.substring(position, it.start), MarkSet.EMPTY))
-            out.add(child(paragraph.text.substring(it.start, it.end), it.marks))
-            position = it.end
+            edges.add(it.start)
+            edges.add(it.end)
         }
-        if (position < paragraph.text.length) out.add(child(paragraph.text.substring(position), MarkSet.EMPTY))
+        paragraph.links.forEach {
+            edges.add(it.start)
+            edges.add(it.end)
+        }
+        val out = edges.toList().zipWithNext().map { (from, to) ->
+            val marks = paragraph.spans.firstOrNull { it.start <= from && it.end >= to }?.marks ?: MarkSet.EMPTY
+            val target = paragraph.links.firstOrNull { it.start <= from && it.end >= to }?.targetId
+            child(paragraph.text.substring(from, to), marks, target)
+        }
         return out.ifEmpty { listOf(child("", MarkSet.EMPTY)) }
     }
 
-    private fun child(text: String, marks: MarkSet): Map<String, Any> =
-        linkedMapOf("text" to text, "marks" to marks.toList().map { it.storedName })
+    private fun child(text: String, marks: MarkSet, targetId: String? = null): Map<String, Any> {
+        val child = linkedMapOf<String, Any>("text" to text, "marks" to marks.toList().map { it.storedName })
+        if (targetId != null) {
+            child["linkTargetId"] = targetId
+            child["inlineId"] = targetId
+        }
+        return child
+    }
 
     private fun readDocument(content: String): List<NoteParagraph>? {
         val document = try {
@@ -174,6 +193,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         val text = StringBuilder()
         val spans = ArrayList<MarkSpan>()
         val formulas = ArrayList<FormulaElement>()
+        val links = ArrayList<LinkSpan>()
         var valid = true
         children.forEachIndexed { index, value ->
             val child = value as? Map<*, *>
@@ -189,10 +209,13 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
                 }
             } else {
                 val run = run(value)
-                if (run == null || '\n' in run.first) {
+                if (run == null || '\n' in run.text) {
                     valid = false
                 } else {
-                    val (runText, marks) = run
+                    val (runText, marks, target) = run
+                    if (target != null && runText.isNotEmpty()) {
+                        links.add(LinkSpan(text.length, text.length + runText.length, target))
+                    }
                     if (!marks.isEmpty && runText.isNotEmpty()) {
                         spans.add(MarkSpan(text.length, text.length + runText.length, marks))
                     }
@@ -201,23 +224,35 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
             }
         }
         return if (valid) {
-            val body = StyledText.of(text.toString(), spans, formulas)
-            NoteParagraph(id, body.text, body.spans, body.formulas)
+            val body = StyledText.of(text.toString(), spans, formulas, links)
+            NoteParagraph(id, body.text, body.spans, body.formulas, body.links)
         } else {
             null
         }
     }
 
-    // A child is text with at most the five known marks, each once; anything else is not editable.
-    private fun run(value: Any?): Pair<String, MarkSet>? {
-        val child = (value as? Map<*, *>)?.takeIf { CHILD_KEYS.containsAll(it.keys) } ?: return null
+    // A child is text with at most the five known marks, each once, and optionally one note link; anything else is
+    // not editable.
+    private fun run(value: Any?): Run? {
+        val child = (value as? Map<*, *>)?.takeIf { LINK_KEYS.containsAll(it.keys) } ?: return null
         val text = child["text"] as? String ?: return null
         val marks = if ("marks" in child) child["marks"] as? List<*> ?: return null else emptyList<Any>()
         val known = marks.map { (it as? String)?.let(Mark::fromStoredName) }
-        return if (known.any { it == null } || known.toSet().size != known.size) {
+        val target = child["linkTargetId"] as? String
+        return if (known.any { it == null } || known.toSet().size != known.size || !isLinkSupported(child)) {
             null
         } else {
-            text to MarkSet.of(known.filterNotNull())
+            Run(text, MarkSet.of(known.filterNotNull()), target)
         }
     }
+
+    // A link names one non-blank target; an inline id, when present, repeats it.
+    private fun isLinkSupported(child: Map<*, *>): Boolean = if (child.keys.all { it in CHILD_KEYS }) {
+        true
+    } else {
+        val target = child["linkTargetId"]
+        target is String && target.isNotBlank() && ("inlineId" !in child || child["inlineId"] == target)
+    }
+
+    private data class Run(val text: String, val marks: MarkSet, val targetId: String?)
 }

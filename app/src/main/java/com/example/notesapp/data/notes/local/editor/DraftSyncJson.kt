@@ -20,6 +20,7 @@ internal object DraftSyncJson {
                 .put("parentId", it.parentId).put("sortKey", it.sortKey)
             DraftMarksJson.put(pending, "bodyMarks", it.bodyMarks)
             DraftFormulaJson.put(pending, "bodyFormulas", it.bodyFormulas)
+            DraftLinkJson.put(pending, "bodyLinks", it.bodyLinks)
             record.put("pending", pending)
         }
         return record
@@ -39,7 +40,8 @@ internal object DraftSyncJson {
                 parentId = it.optionalString("parentId"),
                 sortKey = it.optionalString("sortKey"),
                 bodyMarks = marks.read(it, "bodyMarks", body),
-                bodyFormulas = DraftFormulaJson.read(it, "bodyFormulas", body)
+                bodyFormulas = DraftFormulaJson.read(it, "bodyFormulas", body),
+                bodyLinks = DraftLinkJson.read(it, "bodyLinks", body)
             )
         },
         conflict = record.optBoolean("conflict", false),
@@ -49,7 +51,8 @@ internal object DraftSyncJson {
                 it.getString("title"),
                 body,
                 marks.read(it, "bodyMarks", body),
-                DraftFormulaJson.read(it, "bodyFormulas", body)
+                DraftFormulaJson.read(it, "bodyFormulas", body),
+                DraftLinkJson.read(it, "bodyLinks", body)
             )
         },
         dirty = record.optBoolean("dirty", true)
@@ -60,6 +63,7 @@ internal object DraftSyncJson {
             val item = JSONObject().put("id", it.id).put("text", it.text)
             DraftMarksJson.put(item, "marks", it.spans)
             DraftFormulaJson.put(item, "formulas", it.formulas)
+            DraftLinkJson.put(item, "links", it.links)
             put(item)
         }
     }
@@ -71,7 +75,8 @@ internal object DraftSyncJson {
             item.getString("id"),
             text,
             marks.read(item, "marks", text),
-            DraftFormulaJson.read(item, "formulas", text)
+            DraftFormulaJson.read(item, "formulas", text),
+            DraftLinkJson.read(item, "links", text)
         )
     }
 

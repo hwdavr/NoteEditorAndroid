@@ -71,7 +71,8 @@ const val FORMULA_PLACEHOLDER: Char = '\uFFFC'
 class StyledText private constructor(
     val text: String,
     val spans: List<MarkSpan>,
-    val formulas: List<FormulaElement>
+    val formulas: List<FormulaElement>,
+    val links: List<LinkSpan>
 ) {
     val length: Int get() = text.length
 
@@ -168,7 +169,7 @@ class StyledText private constructor(
                 else -> null
             }
         }
-        val next = of(nextText, edited.spans, kept + FormulaElement(low, source, payload))
+        val next = of(nextText, edited.spans, kept + FormulaElement(low, source, payload), edited.links)
         return StyledEdit(next, cursor, null)
     }
 
@@ -176,7 +177,7 @@ class StyledText private constructor(
     fun updateFormula(offset: Int, source: String, payload: String): StyledText {
         require(formulas.any { it.offset == offset })
         val updated = formulas.map { if (it.offset == offset) FormulaElement(offset, source, payload) else it }
-        return of(text, spans, updated)
+        return of(text, spans, updated, links)
     }
 
     private fun commonMarks(from: Int, to: Int): MarkSet {
@@ -229,7 +230,7 @@ class StyledText private constructor(
         }
         if (position < to) out.addPiece(text, position, to, change(MarkSet.EMPTY))
         out.addTail(spans.subList(index, spans.size), 0)
-        return StyledText(text, out, formulas)
+        return StyledText(text, out, formulas, links)
     }
 
     // Replaces the changed range; only spans after it are rebuilt (shifted), the ones before are reused as they are.
@@ -256,32 +257,35 @@ class StyledText private constructor(
                 else -> null
             }
         }
-        return StyledText(newText, out, formulasAfterEdit)
+        return StyledText(newText, out, formulasAfterEdit, normalizeLinks(newText, shiftLinks(links, change)))
     }
 
     override fun equals(other: Any?): Boolean =
-        other is StyledText && text == other.text && spans == other.spans && formulas == other.formulas
+        other is StyledText && text == other.text && spans == other.spans && formulas == other.formulas &&
+            links == other.links
 
-    override fun hashCode(): Int = listOf(text, spans, formulas).hashCode()
+    override fun hashCode(): Int = listOf(text, spans, formulas, links).hashCode()
 
     // Never prints the text.
     override fun toString(): String = "StyledText(length=$length, spans=${spans.size})"
 
     companion object {
-        val EMPTY = StyledText("", emptyList(), emptyList())
+        val EMPTY = StyledText("", emptyList(), emptyList(), emptyList())
 
-        fun plain(text: String) = StyledText(text, emptyList(), emptyList())
+        fun plain(text: String) = StyledText(text, emptyList(), emptyList(), emptyList())
 
         // Restores every invariant: clamps to the text, splits at line breaks, combines overlaps, merges neighbours.
         fun of(
             text: String,
             spans: Collection<MarkSpan>,
-            formulas: Collection<FormulaElement> = emptyList()
+            formulas: Collection<FormulaElement> = emptyList(),
+            links: Collection<LinkSpan> = emptyList()
         ): StyledText {
             val ordered = formulas.sortedBy { it.offset }
             require(ordered.zipWithNext().all { (left, right) -> left.offset != right.offset })
             require(ordered.all { it.offset in text.indices && text[it.offset] == FORMULA_PLACEHOLDER })
-            return StyledText(text, if (spans.isEmpty()) emptyList() else normalize(text, spans), ordered)
+            val marks = if (spans.isEmpty()) emptyList() else normalize(text, spans)
+            return StyledText(text, marks, ordered, normalizeLinks(text, links))
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.example.notesapp.domain.notes.editor
 
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import kotlinx.coroutines.flow.StateFlow
@@ -9,10 +10,11 @@ interface StyledDraftContent {
     val body: String
     val bodyMarks: List<MarkSpan>
     val bodyFormulas: List<FormulaElement>
+    val bodyLinks: List<LinkSpan>
 }
 
 val StyledDraftContent.styledBody: StyledText
-    get() = StyledText.of(body, bodyMarks, bodyFormulas)
+    get() = StyledText.of(body, bodyMarks, bodyFormulas, bodyLinks)
 
 /** Supplies the identity of the currently verified session, or null when signed out. */
 interface VerifiedDraftAccount {
@@ -46,7 +48,8 @@ data class PendingSave(
     val parentId: String? = null,
     val sortKey: String? = null,
     val bodyMarks: List<MarkSpan> = emptyList(),
-    val bodyFormulas: List<FormulaElement> = emptyList()
+    val bodyFormulas: List<FormulaElement> = emptyList(),
+    val bodyLinks: List<LinkSpan> = emptyList()
 ) {
     override fun toString(): String = "PendingSave(expectedVersion=$expectedVersion)"
 }
@@ -56,7 +59,8 @@ data class KeptDraft(
     val title: String,
     override val body: String,
     override val bodyMarks: List<MarkSpan> = emptyList(),
-    override val bodyFormulas: List<FormulaElement> = emptyList()
+    override val bodyFormulas: List<FormulaElement> = emptyList(),
+    override val bodyLinks: List<LinkSpan> = emptyList()
 ) : StyledDraftContent {
     override fun toString(): String = "KeptDraft()"
 }
@@ -82,7 +86,8 @@ class EditorDraft(
     val generation: Long,
     val sync: DraftSync = DraftSync(),
     override val bodyMarks: List<MarkSpan> = emptyList(),
-    override val bodyFormulas: List<FormulaElement> = emptyList()
+    override val bodyFormulas: List<FormulaElement> = emptyList(),
+    override val bodyLinks: List<LinkSpan> = emptyList()
 ) : StyledDraftContent {
     override fun toString(): String = "EditorDraft(generation=$generation)"
 }

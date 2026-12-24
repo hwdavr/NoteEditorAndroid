@@ -17,6 +17,7 @@ internal object DraftRecordJson {
         val record = JSONObject().put("title", draft.title).put("body", draft.body).put("generation", draft.generation)
         DraftMarksJson.put(record, "bodyMarks", draft.bodyMarks)
         DraftFormulaJson.put(record, "bodyFormulas", draft.bodyFormulas)
+        DraftLinkJson.put(record, "bodyLinks", draft.bodyLinks)
         return DraftSyncJson.write(record, draft.sync)
     }
 
@@ -24,6 +25,7 @@ internal object DraftRecordJson {
         val record = JSONObject().put("title", kept.title).put("body", kept.body)
         DraftMarksJson.put(record, "bodyMarks", kept.bodyMarks)
         DraftFormulaJson.put(record, "bodyFormulas", kept.bodyFormulas)
+        DraftLinkJson.put(record, "bodyLinks", kept.bodyLinks)
         return record
     }
 
@@ -44,7 +46,8 @@ internal object DraftRecordJson {
             record.getLong("generation"),
             DraftSyncJson.read(record, marks),
             marks.read(record, "bodyMarks", body),
-            DraftFormulaJson.read(record, "bodyFormulas", body)
+            DraftFormulaJson.read(record, "bodyFormulas", body),
+            DraftLinkJson.read(record, "bodyLinks", body)
         )
         if (marks.dropped) Log.w(TAG, "Dropped unreadable formatting from a stored draft; the text is kept")
         return draft
