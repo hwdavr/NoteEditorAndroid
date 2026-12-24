@@ -456,20 +456,7 @@ private fun FormulaPreviewOverlays(
                 Box(
                     Modifier.width(viewportWidth).height(imageHeight).clipToBounds().horizontalScroll(scrollState)
                 ) {
-                    Row {
-                        image.tiles.forEach { tile ->
-                            val bitmap = remember(tile) {
-                                BitmapFactory.decodeByteArray(tile.png, 0, tile.png.size)?.asImageBitmap()
-                            } ?: return@forEach
-                            Image(
-                                bitmap,
-                                contentDescription = null,
-                                modifier = Modifier.width(with(density) { tile.widthPx.toDp() })
-                                    .height(imageHeight),
-                                contentScale = ContentScale.FillBounds
-                            )
-                        }
-                    }
+                    FormulaTiles(image)
                 }
                 if (image.widthPx > viewportWidthPx) {
                     Canvas(
@@ -491,6 +478,26 @@ private fun FormulaPreviewOverlays(
                     }
                 }
             }
+        }
+    }
+}
+
+/** A rendered formula at its own size; a wide one arrives as tiles drawn side by side. */
+@Composable
+internal fun FormulaTiles(image: FormulaImage, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    Row(modifier) {
+        image.tiles.forEach { tile ->
+            val bitmap = remember(tile) {
+                BitmapFactory.decodeByteArray(tile.png, 0, tile.png.size)?.asImageBitmap()
+            } ?: return@forEach
+            Image(
+                bitmap,
+                contentDescription = null,
+                modifier = Modifier.width(with(density) { tile.widthPx.toDp() })
+                    .height(with(density) { image.heightPx.toDp() }),
+                contentScale = ContentScale.FillBounds
+            )
         }
     }
 }

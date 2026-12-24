@@ -25,6 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 // Captures go to the workspace evidence folder; they are reviewed beside the design, never compared pixel by pixel.
 private const val EVIDENCE = "../../.scratch/2026-12-19-note-editor-formatting/evidence/android/ui"
 private const val FORMULA_EVIDENCE = "../../.scratch/2026-12-20-note-editor-formulas/evidence/ui"
+private const val SHEET_EVIDENCE = "../../.scratch/2026-12-24-formula-sheet-preview/evidence/android/ui"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
@@ -209,19 +210,19 @@ class NoteEditorReviewCaptureTest {
 
     // state:formula-insert-empty
     @Test
-    fun formulaInsertEmpty() = capture("formula-insert-empty", evidence = FORMULA_EVIDENCE)
+    fun formulaInsertEmpty() = capture("formula-insert-empty", evidence = SHEET_EVIDENCE)
 
     // state:formula-insert-keyboard
     @Test
-    fun formulaInsertKeyboard() = capture("formula-insert-keyboard", evidence = FORMULA_EVIDENCE)
+    fun formulaInsertKeyboard() = capture("formula-insert-keyboard", evidence = SHEET_EVIDENCE)
 
     // state:formula-invalid
     @Test
-    fun formulaInvalid() = capture("formula-invalid", evidence = FORMULA_EVIDENCE)
+    fun formulaInvalid() = capture("formula-invalid", evidence = SHEET_EVIDENCE)
 
     // state:formula-edit-existing
     @Test
-    fun formulaEditExisting() = capture("formula-edit-existing", evidence = FORMULA_EVIDENCE)
+    fun formulaEditExisting() = capture("formula-edit-existing", evidence = SHEET_EVIDENCE)
 
     // state:formula-rendered
     @Test

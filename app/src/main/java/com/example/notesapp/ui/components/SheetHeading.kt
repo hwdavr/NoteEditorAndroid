@@ -32,7 +32,8 @@ private const val DIMMED_ALPHA = 0.38f
 @Composable
 fun SheetHeading(
     title: String,
-    subtitle: String,
+    // Null draws the title alone.
+    subtitle: String?,
     tag: String,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     titleTextAlign: TextAlign = TextAlign.Center,
@@ -58,14 +59,16 @@ fun SheetHeading(
             textAlign = titleTextAlign,
             modifier = Modifier.heightIn(min = 23.dp)
         )
-        Spacer(Modifier.height(subtitleTopSpacing))
-        Text(
-            subtitle,
-            color = subtitleColor,
-            fontSize = subtitleFontSize,
-            fontWeight = subtitleFontWeight,
-            textAlign = subtitleTextAlign
-        )
+        if (subtitle != null) {
+            Spacer(Modifier.height(subtitleTopSpacing))
+            Text(
+                subtitle,
+                color = subtitleColor,
+                fontSize = subtitleFontSize,
+                fontWeight = subtitleFontWeight,
+                textAlign = subtitleTextAlign
+            )
+        }
     }
 }
 

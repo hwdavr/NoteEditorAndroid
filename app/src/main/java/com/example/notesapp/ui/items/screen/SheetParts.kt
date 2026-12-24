@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,8 @@ internal fun OptionsBottomSheet(
     topCornerRadius: Dp = 28.dp,
     // The least space kept under the content for the system bar; the sheet's own window may report none.
     minBottomInset: Dp = 34.dp,
+    // The tallest the content below the drag handle may grow.
+    maxContentHeight: Dp = Dp.Unspecified,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inFlight by rememberUpdatedState(busy)
@@ -80,7 +83,7 @@ internal fun OptionsBottomSheet(
         windowInsets = windowInsets,
         modifier = Modifier.testTag(tag)
     ) {
-        Column {
+        Column(Modifier.heightIn(max = maxContentHeight)) {
             content()
             Spacer(Modifier.height(12.dp))
             val bottomInsets = WindowInsets.navigationBars.union(WindowInsets(bottom = minBottomInset))

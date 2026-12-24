@@ -205,6 +205,8 @@ private const val REVIEW_INLINE_FORMULA_PREFIX = "Energy is "
 private const val REVIEW_INLINE_FORMULA_SUFFIX = " today."
 private const val REVIEW_UNAVAILABLE_FORMULA_PREFIX = "The result is: "
 private const val REVIEW_UNAVAILABLE_FORMULA_SUFFIX = " for the next review."
+private const val REVIEW_MATRIX_FORMULA = "\\begin{pmatrix}\\sum_{i=1}^{n}x_i\\\\\\int_{0}^{1}f(x)\\,dx" +
+    "\\\\\\frac{a}{b}\\end{pmatrix}"
 private const val REVIEW_WIDE_FORMULA =
     "\\sum_{i=1}^{n}(a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i " +
         "+ a_i + b_i + c_i + d_i + e_i + f_i + g_i + h_i + i_i + j_i + k_i + l_i + m_i + n_i " +
@@ -469,18 +471,22 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
             status = DraftStatus.SAVED
         ),
         CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
-            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+            "formula_sheet", "formula_source", "formula_preview", "formula_cancel", "formula_confirm"
         )
     ),
     state(
         "formula-insert-keyboard",
         editorState(
             body = formulaReviewBackgroundBody(),
-            formulaSheet = FormulaSheetState("x^2", TextSelection.cursor(0), validation = FormulaValidation.VALID),
+            formulaSheet = FormulaSheetState(
+                REVIEW_MATRIX_FORMULA,
+                TextSelection.cursor(0),
+                validation = FormulaValidation.VALID
+            ),
             status = DraftStatus.SAVED
         ),
         CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
-            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+            "formula_sheet", "formula_source", "formula_preview", "formula_cancel", "formula_confirm"
         ),
         keyboard = true,
         focusTag = "formula_source"
@@ -497,7 +503,7 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
             status = DraftStatus.SAVED
         ),
         CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
-            "formula_sheet", "formula_source", "formula_error", "formula_cancel", "formula_confirm"
+            "formula_sheet", "formula_source", "formula_preview", "formula_error", "formula_cancel", "formula_confirm"
         ),
         keyboard = true,
         focusTag = "formula_source"
@@ -516,7 +522,7 @@ internal val NOTE_EDITOR_REVIEW_STATES: Map<String, NoteEditorReviewState> = lis
             canUndo = true
         ),
         CHROME_TAGS + PAGE_TAGS + "editor_sync_status" + listOf(
-            "formula_sheet", "formula_source", "formula_cancel", "formula_confirm"
+            "formula_sheet", "formula_source", "formula_preview", "formula_cancel", "formula_confirm"
         )
     ),
     state(

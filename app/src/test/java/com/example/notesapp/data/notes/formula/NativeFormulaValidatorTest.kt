@@ -23,6 +23,14 @@ class NativeFormulaValidatorTest {
         assertEquals("∴", MTMathAtom.atomForLatexSymbolName("therefore")?.nucleus)
     }
 
+    // note-editor#AC-122
+    @Test
+    fun matricesHoldingSumsIntegralsAndFractionsAreAccepted() = runBlocking {
+        val cells = "\\sum_{i=1}^{n}x_i\\\\\\int_{0}^{1}f(x)\\,dx\\\\\\frac{a}{b}"
+        assertTrue(NativeFormulaValidator.supports("\\begin{pmatrix}$cells\\end{pmatrix}"))
+        assertTrue(NativeFormulaValidator.supports("\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}"))
+    }
+
     // note-editor#AC-117 note-editor#AC-119
     @Test
     fun sharedNativeParserCorpusHasTheSameOutcomes() = runBlocking {

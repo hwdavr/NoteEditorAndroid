@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -67,6 +68,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+private const val TALL_PREVIEW_SWIPES = 6
 private const val WAIT_MILLIS = 10_000L
 private const val HOME_ADD = "home_floating_add"
 private const val HOME_NOTE = "notes_title_card"
@@ -510,6 +512,74 @@ class NoteEditorFormattingPlatformTest {
 
         // The formula is drawn as room after the text, so the word has to open the body.
         assertTrue(bodyText(), bodyText().startsWith("word") && bodyText().length > "word".length)
+    }
+
+    // note-editor#AC-122
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun aMatrixIsDrawnInTheNoteAfterItIsInserted() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        compose.onNodeWithTag("formula_source").performClick()
+            .performTextInput("\\begin{bmatrix}\\frac{a}{b}\\\\\\int_{0}^{1}x\\end{bmatrix}")
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onNodeWithTag("formula_confirm").fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.Disabled) == null
+        }
+        compose.onNodeWithTag("formula_confirm").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("editor_formula_rendered"), WAIT_MILLIS)
+
+        // Two stacked rows stand well above a line of text.
+        val height = compose.onNodeWithTag("editor_formula_rendered").fetchSemanticsNode().boundsInRoot.height
+        assertTrue("height $height", height > 40 * compose.density.density)
+    }
+
+    // note-editor#AC-120
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("titlesLoaded")
+    fun aTallMatrixPreviewScrollsInsideTheSheetAboveTheKeyboard() {
+        // Shared scenario: notes-authenticated-titles.json (fixture base)
+        openNewEditor()
+        compose.onNodeWithTag(FORMAT).performClick()
+        compose.onNodeWithTag("editor_format_formula").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_source"), WAIT_MILLIS)
+        val rows = List(14) { "\\frac{a}{b}" }.joinToString("\\\\")
+        compose.onNodeWithTag("formula_source").performClick()
+            .performTextInput("\\begin{pmatrix}$rows\\end{pmatrix}")
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitUntilAtLeastOneExists(hasTestTag("formula_preview_image"), WAIT_MILLIS)
+        val preview = compose.onNodeWithTag("formula_preview_image")
+        val confirm = compose.onNodeWithTag("formula_confirm")
+        fun previewEnd() = preview.fetchSemanticsNode().run { positionInRoot.y + size.height }
+        fun buttonsTop() = confirm.fetchSemanticsNode().positionInRoot.y
+        assertTrue("The matrix is not taller than the sheet", previewEnd() > buttonsTop())
+
+        repeat(TALL_PREVIEW_SWIPES) {
+            if (previewEnd() > buttonsTop()) {
+                compose.onNodeWithText("Preview").performTouchInput {
+                    swipe(center, center - Offset(0f, 200.dp.toPx()))
+                }
+                compose.waitForIdle()
+            }
+        }
+        assertTrue("The preview end is not reachable", previewEnd() <= buttonsTop())
+        compose.onNodeWithTag("formula_cancel").assertIsDisplayed()
+        confirm.assertIsDisplayed()
+        var room = 0
+        onUi {
+            val window = compose.activity.window.decorView
+            val insets = checkNotNull(ViewCompat.getRootWindowInsets(window))
+            room = window.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom -
+                insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+        }
+        // The sheet ends on the keyboard, so this height is what keeps its top below the status bar.
+        val height = compose.onNodeWithTag("formula_sheet").fetchSemanticsNode().size.height
+        assertTrue("sheet height $height, room $room", height <= room + 1)
     }
 
     // note-editor#AC-009 note-editor#AC-052 repro:fix-editor-unfinished-word

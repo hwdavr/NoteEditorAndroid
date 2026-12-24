@@ -31,5 +31,33 @@
         "widthPx": 192
       }
     ]
+  },
+  {
+    "source": "x^2",
+    "fontSizePx": 20,
+    "widthPx": 23,
+    "heightPx": 21,
+    "baselinePx": 19,
+    "tiles": [
+      {
+        "file": "square-preview-0.png",
+        "offsetPx": 0,
+        "widthPx": 23
+      }
+    ]
+  },
+  {
+    "source": "\\begin{pmatrix}\\sum_{i=1}^{n}x_i\\\\\\int_{0}^{1}f(x)\\,dx\\\\\\frac{a}{b}\\end{pmatrix}",
+    "fontSizePx": 20,
+    "widthPx": 126,
+    "heightPx": 85,
+    "baselinePx": 48,
+    "tiles": [
+      {
+        "file": "matrix-preview-0.png",
+        "offsetPx": 0,
+        "widthPx": 126
+      }
+    ]
   }
 ]
