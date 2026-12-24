@@ -20,7 +20,11 @@ import org.junit.Test
 private const val MOTION_MESSAGE = "Run with animator_duration_scale 1; ValueAnimator reports animators disabled"
 
 class NoteEditorMotionAllowedTest {
-    @get:Rule
+    // The runner turns animations off, so this test turns the animator on for itself, before the screen exists.
+    @get:Rule(order = 0)
+    val motion = AnimatorScaleRule(1f)
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     // note-editor#AC-085 intent#SC-003

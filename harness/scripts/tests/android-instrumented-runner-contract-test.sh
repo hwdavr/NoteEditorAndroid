@@ -68,6 +68,14 @@ case "$*" in
       echo 'package:/data/app/main/base.apk'
     fi
     ;;
+  *"shell settings get global animator_duration_scale")
+    echo 1.0
+    ;;
+  *"shell settings get global "*)
+    echo null
+    ;;
+  *"shell settings "*)
+    ;;
   *"install -r"*)
     echo Success
     ;;
@@ -140,6 +148,7 @@ bash "$RUNNER" "${long_args[@]}" --output-dir "$long_output" > "$FIXTURE_ROOT/lo
 [ "$(find "$long_output" -name 'TEST-*.xml' | wc -l | tr -d ' ')" = 2 ] \
   || { echo 'FAIL: different long selector lists produced the same evidence filename' >&2; exit 1; }
 
+: > "$FAKE_ADB_LOG"
 failure_log="$FIXTURE_ROOT/failure"
 if FAKE_TEST_FAILURE=true bash "$RUNNER" --class com.example.notesapp.ExampleTest --output-dir "$failure_log" \
   > "$FIXTURE_ROOT/failure.out" 2>&1; then
@@ -151,6 +160,12 @@ grep -Fq 'failures="1"' "$failure_xml" \
   || { echo 'FAIL: failed run did not produce failing JUnit XML evidence' >&2; exit 1; }
 grep -Fq 'pm path com.example.notesapp' "$FAKE_ADB_LOG" \
   || { echo 'FAIL: runner skipped the post-run package check after a test failure' >&2; exit 1; }
+grep -Fq 'shell settings put global animator_duration_scale 0' "$FAKE_ADB_LOG" \
+  || { echo 'FAIL: runner did not turn animations off' >&2; exit 1; }
+grep -Fq 'shell settings put global animator_duration_scale 1.0' "$FAKE_ADB_LOG" \
+  || { echo 'FAIL: runner did not restore the animation scale after a test failure' >&2; exit 1; }
+grep -Fq 'shell settings delete global window_animation_scale' "$FAKE_ADB_LOG" \
+  || { echo 'FAIL: runner did not restore an unset animation scale' >&2; exit 1; }
 
 empty_log="$FIXTURE_ROOT/empty"
 if FAKE_EMPTY_TESTS=true bash "$RUNNER" --class com.example.notesapp.ExampleTest --output-dir "$empty_log" \

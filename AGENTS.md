@@ -14,3 +14,7 @@ bash harness/scripts/check-full-source-rules.sh
 ./gradlew :app:koverXmlReportDebug && bash harness/scripts/check-coverage.sh app/build/reports/kover/reportDebug.xml
 ANDROID_SERIAL=<device> bash harness/scripts/run-android-instrumented-tests.sh --all
 ```
+
+## Full UI test runs — only with approval
+- Run a full UI suite only when there is a need, and only after the user approves that run.
+- A change to both apps runs this suite at the same time as the iOS UI suite (separate devices), not one after the other.

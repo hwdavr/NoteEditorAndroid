@@ -283,8 +283,9 @@ captures remain appearance evidence; they do not establish real IME window geome
 
 ### Instrumented UI tests (when UI changed)
 ```bash
-bash harness/scripts/run-android-instrumented-tests.sh --all
+bash harness/scripts/run-android-instrumented-tests.sh --class <fully.qualified.TestClass>
 ```
-Run when the change modifies Composable screens or navigation. Set `ANDROID_SERIAL` to the
+Run when the change modifies Composable screens or navigation: the classes for the changed screens and the affected
+journeys. Run a full UI suite only when there is a need, and only after the user approves that run. The full run is `--all`. Set `ANDROID_SERIAL` to the
 intended emulator/device; the runner installs APKs in place, runs `AndroidJUnitRunner` directly,
 and verifies the app remains installed after the test.

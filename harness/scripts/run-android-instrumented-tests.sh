@@ -167,6 +167,31 @@ if [ "${#SELECTORS[@]}" -gt 0 ]; then
 fi
 runner_args+=("$TEST_PACKAGE/$TEST_RUNNER")
 
+# Animations are off during the run to save time; the device's own scales come back on any exit.
+# ANDROID_TEST_KEEP_ANIMATIONS=1 leaves them alone. A test that needs motion turns them on itself.
+if [ "${ANDROID_TEST_KEEP_ANIMATIONS:-0}" != "1" ]; then
+  restore_commands=()
+  for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    previous=$("$ADB_BIN" -s "$SERIAL" shell settings get global "$scale" | tr -d '\r')
+    if [ -z "$previous" ] || [ "$previous" = null ]; then
+      restore_commands+=("delete global $scale")
+    else
+      restore_commands+=("put global $scale $previous")
+    fi
+  done
+  restore_animations() {
+    for command in "${restore_commands[@]}"; do
+      # shellcheck disable=SC2086
+      "$ADB_BIN" -s "$SERIAL" shell settings $command >/dev/null ||
+        echo "WARNING: could not restore an animation scale: settings $command" >&2
+    done
+  }
+  trap restore_animations EXIT
+  for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    "$ADB_BIN" -s "$SERIAL" shell settings put global "$scale" 0
+  done
+fi
+
 printf 'COMMAND:' | tee "$RUN_LOG"
 printf ' %q' "${runner_args[@]}" | tee -a "$RUN_LOG"
 printf '\n' | tee -a "$RUN_LOG"
