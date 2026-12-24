@@ -39,7 +39,7 @@ import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.editor.screen.EditorLinkRoutes
 import com.example.notesapp.ui.editor.screen.EditorScreen
 import com.example.notesapp.ui.editor.screen.LinkPickerCallbacks
-import com.example.notesapp.ui.editor.screen.LinkPickerContent
+import com.example.notesapp.ui.editor.screen.LinkPickerScreenContent
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorInitialNote
 import com.example.notesapp.ui.editor.viewmodel.EditorSource
@@ -284,7 +284,7 @@ private fun NavGraphBuilder.linkPickerDestination(
             )
             val state by picker.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
             val untitled = stringResource(R.string.home_untitled_note)
-            LinkPickerContent(
+            LinkPickerScreenContent(
                 state,
                 entry.arguments?.getString(NoteEditorRoutes.TITLE).orEmpty(),
                 LinkPickerCallbacks(

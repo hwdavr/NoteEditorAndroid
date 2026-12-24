@@ -39,7 +39,7 @@ import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
 import com.example.notesapp.ui.editor.screen.LinkPickerCallbacks
-import com.example.notesapp.ui.editor.screen.LinkPickerContent
+import com.example.notesapp.ui.editor.screen.LinkPickerScreenContent
 import com.example.notesapp.ui.editor.viewmodel.DraftStatus
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
@@ -162,7 +162,7 @@ class NoteLinkReviewCaptureTest {
 
     private fun picker(name: String, candidates: LinkCandidates, query: String = "", keyboard: Boolean = false) {
         val callbacks = LinkPickerCallbacks(back = {}, search = {}, retry = {}, pick = {})
-        show(keyboard) { LinkPickerContent(LinkPickerUiState(query, candidates), "Meeting notes", callbacks) }
+        show(keyboard) { LinkPickerScreenContent(LinkPickerUiState(query, candidates), "Meeting notes", callbacks) }
         if (keyboard) focus("link_picker_search", query.length..query.length)
         capture(name)
     }

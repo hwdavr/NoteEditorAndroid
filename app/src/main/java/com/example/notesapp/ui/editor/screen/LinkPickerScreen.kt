@@ -52,7 +52,7 @@ import com.example.notesapp.ui.theme.AppColors
 // The full-screen choice of a note to link to: the header of the Move to picker, the search field and the All Notes
 // cards. [currentTitle] names the note that will hold the link.
 @Composable
-internal fun LinkPickerContent(state: LinkPickerUiState, currentTitle: String, callbacks: LinkPickerCallbacks) {
+internal fun LinkPickerScreenContent(state: LinkPickerUiState, currentTitle: String, callbacks: LinkPickerCallbacks) {
     Column(
         Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().navigationBarsPadding()
             .imePadding().testTag("link_picker_screen")

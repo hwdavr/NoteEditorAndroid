@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.notesapp.domain.notes.model.NoteTitle
 import com.example.notesapp.ui.editor.screen.LinkPickerCallbacks
-import com.example.notesapp.ui.editor.screen.LinkPickerContent
+import com.example.notesapp.ui.editor.screen.LinkPickerScreenContent
 import com.example.notesapp.ui.editor.viewmodel.LinkCandidates
 import com.example.notesapp.ui.editor.viewmodel.LinkPickerUiState
 import org.junit.Assert.assertEquals
@@ -33,7 +33,7 @@ class LinkPickerStructureTest {
     private val notes = listOf(NoteTitle("a", "Release plan", "Freeze on Friday"), NoteTitle("b", null, null))
 
     private fun show(candidates: LinkCandidates, query: String = "") = compose.setContent {
-        LinkPickerContent(
+        LinkPickerScreenContent(
             LinkPickerUiState(query, candidates),
             "Meeting notes",
             LinkPickerCallbacks(
