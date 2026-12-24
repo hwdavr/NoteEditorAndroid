@@ -151,7 +151,7 @@ fun AppSearch(input: SearchInput, avatarSize: Dp = 38.dp) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SearchField(input, Modifier.weight(1f))
+        AppSearchField(input, Modifier.weight(1f))
         Box(
             Modifier.size(avatarSize).background(AppColors.Avatar, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
@@ -177,7 +177,11 @@ fun rememberKeyboardDismissOnDrag(): NestedScrollConnection {
 
 // The search key only closes the keyboard: results already follow every edit.
 @Composable
-private fun SearchField(input: SearchInput, modifier: Modifier = Modifier) {
+fun AppSearchField(
+    input: SearchInput,
+    modifier: Modifier = Modifier,
+    placeholder: Int = R.string.search_notes_field_placeholder
+) {
     val focusManager = LocalFocusManager.current
     BasicTextField(
         value = input.query,
@@ -199,7 +203,7 @@ private fun SearchField(input: SearchInput, modifier: Modifier = Modifier) {
                 Box(Modifier.weight(1f).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
                     // The placeholder stays in the tree, unseen once text is entered, so it keeps labelling the field.
                     AppText(
-                        R.string.search_notes_field_placeholder,
+                        placeholder,
                         color = AppColors.Secondary,
                         modifier = Modifier.alpha(if (input.query.isEmpty()) 1f else 0f)
                     )

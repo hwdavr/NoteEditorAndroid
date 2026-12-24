@@ -13,8 +13,10 @@ import com.example.notesapp.domain.notes.editor.richtext.EditHistory
 import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
+import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.richtext.canLink
 import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
@@ -95,6 +97,9 @@ data class EditorUiState(
     // The top-bar status and the draft banner, derived from the fields above.
     val display: EditorStatusDisplay get() = deriveEditorStatus(this)
 
+    // Link needs an editable note and a place a link can go: one line, no formula or other link in the range.
+    val linkEnabled: Boolean get() = formatEnabled && body.canLink(selection)
+
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
 
@@ -142,29 +147,37 @@ class EditorViewModel(
     private var replacements = 0L
     private val history = EditHistory()
 
+    // A change the model makes to the text itself: the field is reset and it is one step of history.
+    private val commit: (EditorUiState, StyledEdit) -> Unit = { current, result ->
+        if (result.text == current.body) {
+            mutableState.value = current.copy(formulaSheet = null)
+        } else {
+            edit(
+                current.copy(
+                    body = result.text,
+                    selection = result.selection,
+                    typingOverride = null,
+                    formulaSheet = null,
+                    replaceToken = ++replacements
+                ),
+                EditHistory.Kind.REPLACE
+            )
+        }
+    }
+
     internal val formulaActions by lazy(LazyThreadSafetyMode.NONE) {
         EditorFormulaActions(
             current = { mutableState.value },
             update = { mutableState.value = it },
             accepting = { accepting },
             service = formulaService,
-            scope = viewModelScope
-        ) { current, result ->
-            if (result.text == current.body) {
-                mutableState.value = current.copy(formulaSheet = null)
-            } else {
-                edit(
-                    current.copy(
-                        body = result.text,
-                        selection = result.selection,
-                        typingOverride = null,
-                        formulaSheet = null,
-                        replaceToken = ++replacements
-                    ),
-                    EditHistory.Kind.REPLACE
-                )
-            }
-        }
+            scope = viewModelScope,
+            commit = commit
+        )
+    }
+
+    internal val linkActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorLinkActions(current = { mutableState.value }, accepting = { accepting }, commit = commit)
     }
 
     init {

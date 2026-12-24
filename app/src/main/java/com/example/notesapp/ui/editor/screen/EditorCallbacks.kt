@@ -3,6 +3,7 @@ package com.example.notesapp.ui.editor.screen
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.model.NoteTitle
 
 internal data class EditorCallbacks(
     val title: (String) -> Unit,
@@ -25,7 +26,8 @@ internal data class EditorCallbacks(
     val formulaSource: (String) -> Unit = {},
     val formulaCancel: () -> Unit = {},
     val formulaConfirm: () -> Unit = {},
-    val formulaRender: suspend (String, Float) -> FormulaImage? = { _, _ -> null }
+    val formulaRender: suspend (String, Float) -> FormulaImage? = { _, _ -> null },
+    val pickLink: () -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.
@@ -33,3 +35,10 @@ internal enum class EditorRecovery { RETRY_SAVE, LEAVE, VIEW_DRAFT, VIEW_LATEST 
 
 // The More rows that can run.
 internal enum class EditorManage { FAVORITE, MOVE, RENAME, ARCHIVE }
+
+internal data class LinkPickerCallbacks(
+    val back: () -> Unit,
+    val search: (String) -> Unit,
+    val retry: () -> Unit,
+    val pick: (NoteTitle) -> Unit
+)

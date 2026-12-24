@@ -2,8 +2,6 @@ package com.example.notesapp.ui.folders.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +24,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionKind
+import com.example.notesapp.ui.components.ItemTitle
+import com.example.notesapp.ui.components.NoteCard
 import com.example.notesapp.ui.folders.viewmodel.CollectionRowUi
-import com.example.notesapp.ui.tabs.screen.AppIcon
 import com.example.notesapp.ui.theme.AppColors
 
 private val itemShape = RoundedCornerShape(18.dp)
@@ -110,29 +108,13 @@ private fun CollectionHeader(kind: CollectionKind, onBack: () -> Unit) {
 
 @Composable
 private fun NoteItem(item: CollectionRowUi.Note, onOpenNote: ((String) -> Unit)?) {
-    Column(
-        Modifier.fillMaxWidth().testTag("collection_note_card")
-            .background(AppColors.Surface, itemShape)
-            .border(1.dp, AppColors.Border, itemShape)
-            .heightIn(min = 48.dp)
-            .then(if (onOpenNote != null) Modifier.clickable { onOpenNote(item.id) } else Modifier)
-            .padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = if (item.preview == null) 14.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        ItemTitle(item.name ?: stringResource(R.string.home_untitled_note), R.drawable.ic_file_text)
-        item.preview?.let {
-            Text(
-                it,
-                modifier = Modifier.padding(start = 28.dp).testTag("collection_note_preview"),
-                color = AppColors.Secondary,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    NoteCard(
+        item.name,
+        item.preview,
+        "collection_note_card",
+        "collection_note_preview",
+        onOpenNote?.let { open -> { open(item.id) } }
+    )
 }
 
 @Composable
@@ -145,23 +127,5 @@ private fun FolderItem(item: CollectionRowUi.Folder) {
         contentAlignment = Alignment.CenterStart
     ) {
         ItemTitle(item.name ?: stringResource(R.string.folders_untitled_folder), R.drawable.ic_folder)
-    }
-}
-
-@Composable
-private fun ItemTitle(name: String, icon: Int) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AppIcon(icon, AppColors.IconFolder)
-        Text(
-            name,
-            color = AppColors.Text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

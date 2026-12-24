@@ -171,7 +171,7 @@ class NoteEditorJourneyTest {
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("titlesLoaded")
-    fun onlyFormatIsEnabledAndTheOtherEightToolsStayDisabled() {
+    fun formatAndLinkAreEnabledAndTheOtherToolsStayDisabled() {
         Auth0Scenarios.load("notes-authenticated-titles.json").case("titlesLoaded")
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_NOTE), WAIT_MILLIS)
         compose.waitUntilAtLeastOneExists(hasTestTag(HOME_ADD), WAIT_MILLIS)
@@ -181,7 +181,6 @@ class NoteEditorJourneyTest {
         listOf(
             "editor_tool_add",
             "editor_tool_checklist",
-            "editor_tool_link",
             "editor_tool_mention",
             "editor_tool_comment",
             "editor_tool_smile",
@@ -189,6 +188,7 @@ class NoteEditorJourneyTest {
             "editor_tool_redo"
         ).forEach { tag -> compose.onNodeWithTag(tag).assertIsNotEnabled() }
         compose.onNodeWithTag("editor_tool_format").assertIsEnabled()
+        compose.onNodeWithTag("editor_tool_link").assertIsEnabled()
     }
 
     // note-editor#AC-031 note-editor#AC-033 note-editor#AC-036

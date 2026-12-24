@@ -18,7 +18,7 @@ import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
 import com.example.notesapp.ui.items.viewmodel.ItemSheetUi
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack: () -> Unit) {
+fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onPickLink: () -> Unit, onBack: () -> Unit) {
     val state = viewModel.state.collectAsState().value
     val itemState by items.uiState.collectAsState()
     var pendingChange by remember { mutableStateOf<BusyAction?>(null) }
@@ -107,7 +107,8 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, onBack
             viewModel.formulaActions::sourceChanged,
             viewModel.formulaActions::cancel,
             viewModel.formulaActions::confirm,
-            viewModel.formulaActions::render
+            viewModel.formulaActions::render,
+            onPickLink
         ),
         busy
     )

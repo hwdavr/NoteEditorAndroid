@@ -14,5 +14,9 @@ internal fun EditorCallbacks.after(word: UnfinishedWord) = copy(
     formulaOpen = { offset ->
         word.handOver()
         formulaOpen(offset)
+    },
+    pickLink = {
+        word.handOver()
+        pickLink()
     }
 )

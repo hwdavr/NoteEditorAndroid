@@ -43,7 +43,6 @@ private sealed interface Glyph {
 
 private enum class Action { BODY, MARK, LINK, FORMULA, COLLAPSE }
 
-// Link remains visible but unavailable.
 private class FormatControl(
     val tag: String,
     val description: Int,
@@ -109,14 +108,14 @@ internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
     ) {
         CONTROLS.forEach { control ->
             val active = control.mark?.let { it in state.activeMarks }
-            val inert = control.action == Action.LINK
-            FormatButton(control, active, state.formatEnabled && !inert) {
+            val enabled = if (control.action == Action.LINK) state.linkEnabled else state.formatEnabled
+            FormatButton(control, active, enabled) {
                 when (control.action) {
                     Action.MARK -> control.mark?.let(callbacks.toggleMark)
                     Action.BODY -> callbacks.clearFormatting()
                     Action.COLLAPSE -> callbacks.formatRow(false)
                     Action.FORMULA -> callbacks.formulaOpen(null)
-                    Action.LINK -> Unit
+                    Action.LINK -> callbacks.pickLink()
                 }
             }
         }

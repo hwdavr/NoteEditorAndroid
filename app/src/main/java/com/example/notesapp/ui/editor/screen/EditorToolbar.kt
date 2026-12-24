@@ -39,6 +39,8 @@ internal const val DISABLED_CONTENT_ALPHA = 0.38f
 
 internal const val FORMAT_TOOL_TAG = "editor_tool_format"
 
+private const val LINK_TOOL_TAG = "editor_tool_link"
+
 // The bottom bar: the nine-tool rail, or the text-format row in its place when it is open. Both sit on the screen
 // background in a 16 dp inset, each a white rail with 16 dp corners, and are one bar the screen keeps above the keyboard.
 @Composable
@@ -82,6 +84,7 @@ private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
                 "editor_tool_redo" -> ToolTile(action, state.formatEnabled && state.canRedo) {
                     callbacks.history(true)
                 }
+                LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, callbacks.pickLink)
                 else -> ToolTile(action, false, DisabledEditorTool)
             }
         }

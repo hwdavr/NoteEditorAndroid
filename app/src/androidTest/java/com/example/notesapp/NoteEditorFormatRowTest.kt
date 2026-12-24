@@ -64,6 +64,7 @@ class NoteEditorFormatRowTest {
     private val clears = mutableListOf<Unit>()
     private val openCalls = mutableListOf<Boolean>()
     private val formulaCalls = mutableListOf<Int?>()
+    private var pickLinkCalls = 0
     private lateinit var state: MutableState<EditorUiState>
 
     // state:UI-14 note-editor#AC-029
@@ -112,9 +113,10 @@ class NoteEditorFormatRowTest {
 
     // state:UI-15 note-editor#AC-059
     @Test
-    fun linkIsDisabledAndFormulaOpensTheEditor() {
+    fun linkOpensThePickerAndFormulaOpensTheEditor() {
         host(editable(open = true))
-        compose.onNodeWithTag("editor_format_link").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_format_link").assertIsEnabled().performClick()
+        assertEquals(1, pickLinkCalls)
         compose.onNodeWithTag("editor_format_formula").assertIsEnabled().performClick()
         assertEquals(listOf(null), formulaCalls)
         assertTrue(toggled.isEmpty() && clears.isEmpty() && openCalls.isEmpty())
@@ -319,7 +321,8 @@ class NoteEditorFormatRowTest {
                 openCalls += it
                 state.value = state.value.copy(formatRowOpen = it)
             },
-            formulaOpen = { formulaCalls += it }
+            formulaOpen = { formulaCalls += it },
+            pickLink = { pickLinkCalls += 1 }
         )
         compose.setContent {
             Box(Modifier.width(390.dp).height(640.dp)) { EditorScreenContent(state.value, callbacks) }

@@ -14,11 +14,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -28,16 +31,20 @@ import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
+import com.example.notesapp.domain.notes.usecase.LoadLinkCandidatesUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
 import com.example.notesapp.ui.auth.screen.AuthRoot
 import com.example.notesapp.ui.auth.screen.OnboardingScreen
 import com.example.notesapp.ui.auth.screen.RestoringScreen
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.editor.screen.EditorScreen
+import com.example.notesapp.ui.editor.screen.LinkPickerCallbacks
+import com.example.notesapp.ui.editor.screen.LinkPickerContent
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorInitialNote
 import com.example.notesapp.ui.editor.viewmodel.EditorSource
 import com.example.notesapp.ui.editor.viewmodel.EditorViewModel
+import com.example.notesapp.ui.editor.viewmodel.LinkPickerViewModel
 import com.example.notesapp.ui.folders.viewmodel.FoldersViewModel
 import com.example.notesapp.ui.items.screen.ItemActions
 import com.example.notesapp.ui.items.viewmodel.ItemActionsViewModel
@@ -60,6 +67,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var syncNote: NoteSyncUseCase
 
+    @Inject lateinit var loadLinkCandidates: LoadLinkCandidatesUseCase
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NativeFormulaValidator.initialize(applicationContext)
@@ -69,7 +78,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
-        setContent { MaterialTheme { AppHost(editorDrafts, EditorUseCases(loadEditorNote, syncNote)) } }
+        val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates)
+        setContent { MaterialTheme { AppHost(editorDrafts, editorUseCases) } }
     }
 }
 
@@ -206,11 +216,79 @@ private fun SignedInHome(
                 LaunchedEffect(editorState.synced) {
                     if (editorState.synced) entry.savedStateHandle[NoteEditorRoutes.SYNCED] = true
                 }
-                EditorScreen(editor, hiltViewModel()) {
+                // The picker hands its choice back through this entry.
+                val picked by entry.savedStateHandle.getStateFlow<String?>(NoteEditorRoutes.PICKED_ID, null)
+                    .collectAsStateWithLifecycle()
+                LaunchedEffect(picked, editorState.loading) {
+                    val targetId = picked
+                    if (targetId != null && !editorState.loading) {
+                        val title = entry.savedStateHandle.get<String>(NoteEditorRoutes.PICKED_TITLE).orEmpty()
+                        editor.linkActions.insert(targetId, title)
+                        entry.savedStateHandle[NoteEditorRoutes.PICKED_ID] = null
+                    }
+                }
+                EditorScreen(
+                    editor,
+                    hiltViewModel(),
+                    onPickLink = {
+                        navController.navigate(NoteEditorRoutes.linkPicker(noteId, editorState.title))
+                    }
+                ) {
                     navController.popBackStack()
                     home.refreshDrafts()
                 }
             }
+        }
+        linkPickerDestination(navController, editorDrafts, editorUseCases)
+    }
+}
+
+private fun NavGraphBuilder.linkPickerDestination(
+    navController: NavController,
+    editorDrafts: EditorDraftUseCase,
+    editorUseCases: EditorUseCases
+) {
+    composable(
+        route = NoteEditorRoutes.LINK_PICKER,
+        arguments = listOf(
+            navArgument(NoteEditorRoutes.NOTE_ID) { type = NavType.StringType },
+            navArgument(NoteEditorRoutes.TITLE) {
+                type = NavType.StringType
+                defaultValue = ""
+            }
+        )
+    ) { entry ->
+        val noteId = entry.arguments?.getString(NoteEditorRoutes.NOTE_ID).orEmpty()
+        val generation = remember(entry) { editorDrafts.bindToCurrentSession()?.sessionGeneration }
+        if (generation == null) {
+            LaunchedEffect(entry) { navController.popBackStack() }
+            RestoringScreen()
+        } else {
+            val picker: LinkPickerViewModel = viewModel(
+                viewModelStoreOwner = entry,
+                key = "link_picker_$noteId",
+                factory = remember(noteId, generation) {
+                    LinkPickerViewModelFactory(noteId, generation, editorUseCases.linkCandidates)
+                }
+            )
+            val state by picker.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
+            val untitled = stringResource(R.string.home_untitled_note)
+            LinkPickerContent(
+                state,
+                entry.arguments?.getString(NoteEditorRoutes.TITLE).orEmpty(),
+                LinkPickerCallbacks(
+                    back = { navController.popBackStack() },
+                    search = picker::search,
+                    retry = picker::load,
+                    pick = { note ->
+                        navController.previousBackStackEntry?.savedStateHandle?.let {
+                            it[NoteEditorRoutes.PICKED_TITLE] = note.title ?: untitled
+                            it[NoteEditorRoutes.PICKED_ID] = note.id
+                        }
+                        navController.popBackStack()
+                    }
+                )
+            )
         }
     }
 }
@@ -233,7 +311,11 @@ private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseC
     }
 }
 
-private class EditorUseCases(val load: LoadEditorNoteUseCase, val sync: NoteSyncUseCase)
+private class EditorUseCases(
+    val load: LoadEditorNoteUseCase,
+    val sync: NoteSyncUseCase,
+    val linkCandidates: LoadLinkCandidatesUseCase
+)
 
 private object NoteEditorRoutes {
     const val TABS = "note_tabs"
@@ -242,9 +324,25 @@ private object NoteEditorRoutes {
     const val NEW_NOTE = "newNote"
     const val LOCAL_DRAFT = "localDraft"
     const val SYNCED = "synced"
+    const val LINK_PICKER = "link_picker/{noteId}?title={title}"
+    const val TITLE = "title"
+    const val PICKED_ID = "linkTargetId"
+    const val PICKED_TITLE = "linkTargetTitle"
+
+    fun linkPicker(noteId: String, title: String): String =
+        "link_picker/${Uri.encode(noteId)}?title=${Uri.encode(title)}"
 
     fun editor(noteId: String, isNew: Boolean, isLocalDraft: Boolean): String =
         "note_editor/${Uri.encode(noteId)}?newNote=$isNew&localDraft=$isLocalDraft"
+}
+
+private class LinkPickerViewModelFactory(
+    private val noteId: String,
+    private val generation: Long,
+    private val loadCandidates: LoadLinkCandidatesUseCase
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        modelClass.cast(LinkPickerViewModel(noteId, generation, loadCandidates))
 }
 
 private class EditorViewModelFactory(
