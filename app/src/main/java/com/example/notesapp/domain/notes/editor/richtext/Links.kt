@@ -21,12 +21,7 @@ internal fun normalizeLinks(text: String, raw: Collection<LinkSpan>): List<LinkS
 
 private fun MutableList<LinkSpan>.addLink(start: Int, end: Int, targetId: String) {
     if (start >= end) return
-    val last = lastOrNull()
-    if (last != null && last.end == start && last.targetId == targetId) {
-        this[lastIndex] = LinkSpan(last.start, end, targetId)
-    } else {
-        add(LinkSpan(start, end, targetId))
-    }
+    addJoined(LinkSpan(start, end, targetId), { it.targetId == targetId }) { last, to -> last.copy(end = to) }
 }
 
 // Carries links across a text change. Text typed strictly inside a label, or replacing part of it, belongs to the
@@ -62,11 +57,8 @@ internal fun shiftLinks(links: List<LinkSpan>, change: TextChange): List<LinkSpa
 }
 
 /** Clips links to the requested range and returns offsets relative to the range start. */
-fun StyledText.linksInRange(start: Int, end: Int): List<LinkSpan> = links.mapNotNull { link ->
-    val left = maxOf(start, link.start)
-    val right = minOf(end, link.end)
-    if (left < right) LinkSpan(left - start, right - start, link.targetId) else null
-}
+fun StyledText.linksInRange(start: Int, end: Int): List<LinkSpan> =
+    links.clippedTo(start, end) { link, from, to -> link.copy(start = from, end = to) }
 
 // The link whose label the cursor is inside. A one-character label has no inside, so touching it counts.
 fun StyledText.linkAt(cursor: Int): LinkSpan? = links.firstOrNull { link ->

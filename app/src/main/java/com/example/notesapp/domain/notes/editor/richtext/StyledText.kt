@@ -77,11 +77,8 @@ class StyledText private constructor(
     val length: Int get() = text.length
 
     /** Clips spans to the requested range and returns offsets relative to the range start. */
-    fun spansInRange(start: Int, end: Int): List<MarkSpan> = spans.mapNotNull { span ->
-        val left = maxOf(start, span.start)
-        val right = minOf(end, span.end)
-        if (left < right) MarkSpan(left - start, right - start, span.marks) else null
-    }
+    fun spansInRange(start: Int, end: Int): List<MarkSpan> =
+        spans.clippedTo(start, end) { span, from, to -> span.copy(start = from, end = to) }
 
     // The marks of the character at index, or none for a plain character or a line break.
     fun marksAt(index: Int): MarkSet {
@@ -304,12 +301,7 @@ private fun MutableList<MarkSpan>.addPiece(text: String, start: Int, end: Int, m
 
 private fun MutableList<MarkSpan>.addMerged(start: Int, end: Int, marks: MarkSet) {
     if (start >= end || marks.isEmpty) return
-    val last = lastOrNull()
-    if (last != null && last.end == start && last.marks == marks) {
-        this[lastIndex] = MarkSpan(last.start, end, marks)
-    } else {
-        add(MarkSpan(start, end, marks))
-    }
+    addJoined(MarkSpan(start, end, marks), { it.marks == marks }) { last, to -> last.copy(end = to) }
 }
 
 private fun MutableList<MarkSpan>.addTail(tail: List<MarkSpan>, delta: Int) {

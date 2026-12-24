@@ -41,8 +41,32 @@ value class MarkSet private constructor(private val bits: Int) {
     }
 }
 
+// A half-open range of UTF-16 code units.
+sealed interface TextSpan {
+    val start: Int
+    val end: Int
+}
+
+/** Clips spans to the requested range and returns offsets relative to the range start. */
+internal fun <S : TextSpan> List<S>.clippedTo(start: Int, end: Int, moved: (S, Int, Int) -> S): List<S> =
+    mapNotNull { span ->
+        val left = maxOf(start, span.start)
+        val right = minOf(end, span.end)
+        if (left < right) moved(span, left - start, right - start) else null
+    }
+
+/** Appends a span, joining it to the last one when they touch and [sameValue] says they carry the same thing. */
+internal fun <S : TextSpan> MutableList<S>.addJoined(span: S, sameValue: (S) -> Boolean, endingAt: (S, Int) -> S) {
+    val last = lastOrNull()
+    if (last != null && last.end == span.start && sameValue(last)) {
+        this[lastIndex] = endingAt(last, span.end)
+    } else {
+        add(span)
+    }
+}
+
 // A half-open range of UTF-16 code units that carries marks.
-data class MarkSpan(val start: Int, val end: Int, val marks: MarkSet) {
+data class MarkSpan(override val start: Int, override val end: Int, val marks: MarkSet) : TextSpan {
     init {
         require(start in 0 until end) { "A span must cover at least one unit" }
         require(!marks.isEmpty) { "A span must carry a mark" }
@@ -52,7 +76,7 @@ data class MarkSpan(val start: Int, val end: Int, val marks: MarkSet) {
 }
 
 /** A half-open range of UTF-16 units whose text links to another note. */
-data class LinkSpan(val start: Int, val end: Int, val targetId: String) {
+data class LinkSpan(override val start: Int, override val end: Int, val targetId: String) : TextSpan {
     init {
         require(start in 0 until end) { "A link must cover at least one unit" }
         require(targetId.isNotBlank()) { "A link must name a target" }
