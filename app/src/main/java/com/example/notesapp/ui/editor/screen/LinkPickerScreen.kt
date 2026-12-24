@@ -150,10 +150,14 @@ private fun CandidateList(notes: List<NoteTitle>, pick: (NoteTitle) -> Unit) {
     }
 }
 
+// State messages sit in the middle of the space left below the search field and above Retry or the keyboard.
 @Composable
 private fun LoadingNotes() {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(127.dp))
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         CircularProgressIndicator(
             Modifier.size(24.dp).testTag("link_picker_loading"),
             color = AppColors.Primary,
@@ -166,8 +170,7 @@ private fun LoadingNotes() {
 
 @Composable
 private fun PickerMessage(text: Int, color: Color) {
-    Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(91.dp))
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
         MessageText(text, color)
     }
 }

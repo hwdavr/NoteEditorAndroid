@@ -1,6 +1,7 @@
 package com.example.notesapp
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+
+private const val CENTER_TOLERANCE_DP = 12f
 
 @RunWith(RobolectricTestRunner::class)
 class LinkPickerStructureTest {
@@ -95,6 +98,11 @@ class LinkPickerStructureTest {
         show(LinkCandidates.Ready(emptyList(), none = true))
 
         compose.onNodeWithText("No notes to link to yet").assertIsDisplayed()
+        val screen = compose.onNodeWithTag("link_picker_screen").getUnclippedBoundsInRoot()
+        val search = compose.onNodeWithTag("link_picker_search").getUnclippedBoundsInRoot()
+        val message = compose.onNodeWithTag("link_picker_message").getUnclippedBoundsInRoot()
+        val middle = (search.bottom + screen.bottom) / 2
+        assertEquals(middle.value, ((message.top + message.bottom) / 2).value, CENTER_TOLERANCE_DP)
     }
 
     // state:link-picker-failed note-editor#AC-126
