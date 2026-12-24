@@ -28,6 +28,8 @@ done
 
 APP_ROOT="$PROJECT_ROOT/app"
 MAIN_ROOT="$APP_ROOT/src/main"
+PACKAGE_PATH="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["app_package"].replace(".", "/"))' "$SCRIPT_DIR/../app.json")"
+NAV_HOST="$MAIN_ROOT/java/$PACKAGE_PATH/navigation/AppNavigationHost.kt"
 ANDROID_TEST_ROOT="$APP_ROOT/src/androidTest"
 
 if [[ ! -d "$ANDROID_TEST_ROOT" ]]; then
@@ -85,8 +87,8 @@ for file in "${fixture_files[@]}"; do
             graph_owner=0
             if rg -q 'createAndroidComposeRule<HiltTestActivity>' "$owner" &&
                 rg -q 'AppNavigationHost\(' "$owner" &&
-                [[ -f "$MAIN_ROOT/java/com/example/notesapp/navigation/AppNavigationHost.kt" ]] &&
-                rg -q 'fun[[:space:]]+AppNavigationHost\(' "$MAIN_ROOT/java/com/example/notesapp/navigation/AppNavigationHost.kt"; then
+                [[ -f "$NAV_HOST" ]] &&
+                rg -q 'fun[[:space:]]+AppNavigationHost\(' "$NAV_HOST"; then
                 graph_owner=1
             fi
             rule_name=$(awk -v fixture="$class_name" '

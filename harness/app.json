@@ -1,0 +1,63 @@
+{
+  "app_package": "com.example.notesapp",
+  "journey_areas": {
+    "app/src/main/java/com/example/notesapp/ui/editor/": "Note editor",
+    "app/src/main/java/com/example/notesapp/ui/folders/": "Folders"
+  },
+  "navigation": {
+    "route_names": [
+      "onboarding",
+      "notes",
+      "folders",
+      "settings",
+      "collectionNotes",
+      "moveTo",
+      "folderDescription",
+      "editor",
+      "voiceRecorder",
+      "exportNote",
+      "sharedUsers",
+      "shareInvite",
+      "manageAccess"
+    ],
+    "encoded_arguments": [
+      "noteId",
+      "folderId",
+      "type"
+    ],
+    "required_arguments": {
+      "MoveTo": [
+        "itemType",
+        "itemId"
+      ],
+      "ExportNote": [
+        "noteId"
+      ],
+      "SharedUsers": [
+        "noteId"
+      ],
+      "ManageAccess": [
+        "noteId"
+      ],
+      "ShareInvite": [
+        "noteId"
+      ]
+    },
+    "optional_arguments": {
+      "CollectionNotes": [
+        "type",
+        "folderId",
+        "label"
+      ],
+      "Editor": [
+        "noteId",
+        "folderId"
+      ],
+      "VoiceRecorder": [
+        "noteId",
+        "source",
+        "focusedBlockId"
+      ]
+    }
+  }
+}

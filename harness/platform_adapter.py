@@ -8,9 +8,13 @@ app's harness/scripts/ on sys.path (for kotlin_ast_checker).
 Messages are part of the contract: the common contract tests assert them.
 """
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+# The app's own names and routes: the one file to change for another app.
+APP_CONFIG = json.loads(Path(__file__).with_name("app.json").read_text(encoding="utf-8"))
 
 NAME = "android"
 LANGUAGE = "Kotlin"
@@ -21,9 +25,11 @@ MAIN_SOURCE_DIR = "app/src/main"
 TEST_SOURCE_DIR = "app/src/test"
 ASSET_ROOTS = ["app/src/main/assets"]
 ASSET_URL_PREFIX = "file:///android_asset/"
-APP_PACKAGE = "com.example.notesapp"
+APP_PACKAGE = APP_CONFIG["app_package"]
 APP_PACKAGE_PATH = APP_PACKAGE.replace(".", "/")
 DESTINATIONS_FILE = f"app/src/main/java/{APP_PACKAGE_PATH}/navigation/Destinations.kt"
+# Feature-owned paths (from the app root) -> journey destination; see lib/journey_impact.py.
+JOURNEY_AREAS = APP_CONFIG["journey_areas"]
 
 RUNNER = "harness/scripts/run-android-instrumented-tests.sh"
 METHOD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")

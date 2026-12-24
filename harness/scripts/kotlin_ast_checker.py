@@ -1772,6 +1772,14 @@ def navigation_route_name(source_file: KotlinFile, call: CallNode) -> Optional[s
     return None
 
 
+def navigation_config(project_root: Path) -> dict:
+    """The app's routes: the inspected project's harness/app.json, else the one beside this checker."""
+    config = project_root / "harness" / "app.json"
+    if not config.is_file():
+        config = Path(__file__).resolve().parents[1] / "app.json"
+    return json.loads(config.read_text(encoding="utf-8"))["navigation"]
+
+
 def run_navigation(args: argparse.Namespace) -> int:
     project_root = (args.project_root or args.project_root_arg or repository_root()).resolve()
     result = Result(project_root)
@@ -1795,21 +1803,8 @@ def run_navigation(args: argparse.Namespace) -> int:
 
     visit_rule(result, "Required navigation source files", check_required_files)
 
-    route_names = {
-        "onboarding",
-        "notes",
-        "folders",
-        "settings",
-        "collectionNotes",
-        "moveTo",
-        "folderDescription",
-        "editor",
-        "voiceRecorder",
-        "exportNote",
-        "sharedUsers",
-        "shareInvite",
-        "manageAccess",
-    }
+    navigation = navigation_config(project_root)
+    route_names = set(navigation["route_names"])
 
     destination_ast = KotlinFile(destinations_path) if destinations_path is not None and destinations_path.is_file() else None
     graph_ast = KotlinFile(graph_path) if graph_path is not None and graph_path.is_file() else None
@@ -1854,7 +1849,7 @@ def run_navigation(args: argparse.Namespace) -> int:
     def check_unencoded_route_arguments() -> None:
         if destination_ast is None:
             return
-        names = {"noteId", "folderId", "type"}
+        names = set(navigation["encoded_arguments"])
         for index, token in enumerate(destination_ast.tokens):
             if not token.is_string or not token_has_string_template(token, names):
                 continue
@@ -1867,18 +1862,8 @@ def run_navigation(args: argparse.Namespace) -> int:
 
     visit_rule(result, "Encoded dynamic route arguments", check_unencoded_route_arguments)
 
-    required_arguments = {
-        "MoveTo": {"itemType", "itemId"},
-        "ExportNote": {"noteId"},
-        "SharedUsers": {"noteId"},
-        "ManageAccess": {"noteId"},
-        "ShareInvite": {"noteId"},
-    }
-    optional_arguments = {
-        "CollectionNotes": {"type", "folderId", "label"},
-        "Editor": {"noteId", "folderId"},
-        "VoiceRecorder": {"noteId", "source", "focusedBlockId"},
-    }
+    required_arguments = {name: set(values) for name, values in navigation["required_arguments"].items()}
+    optional_arguments = {name: set(values) for name, values in navigation["optional_arguments"].items()}
 
     # Route-argument contracts only exist for the Navigation Compose DSL. State-driven
     # navigation (`enum class AppScreen`) has no route arguments to validate.
