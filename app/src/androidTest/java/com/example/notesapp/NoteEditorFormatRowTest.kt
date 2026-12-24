@@ -69,11 +69,12 @@ class NoteEditorFormatRowTest {
 
     // state:UI-14 note-editor#AC-029
     @Test
-    fun onlyFormatActsOnAnEditableNoteAndTheOtherEightToolsAreDisabledAndInert() {
+    fun onlyFormatAndLinkActOnAnEditableNoteAndTheOtherSevenToolsAreDisabledAndInert() {
         host(editable())
 
         compose.onNodeWithTag("editor_tool_format").assertIsEnabled()
-        RAIL.filter { it != "editor_tool_format" }.forEach { tag ->
+        compose.onNodeWithTag("editor_tool_link").assertIsEnabled()
+        RAIL.filter { it != "editor_tool_format" && it != "editor_tool_link" }.forEach { tag ->
             compose.onNodeWithTag(tag).assertIsNotEnabled()
             compose.onNodeWithTag(tag).performClick()
         }

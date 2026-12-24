@@ -119,6 +119,7 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
             val ok = DialogChoice(
                 R.string.editor_link_unavailable_ok,
                 "editor_link_unavailable_ok",
+                ActionStyle.SECONDARY,
                 onClick = callbacks.dismissLinkNotice
             )
             val kind = when (state.linkNotice) {

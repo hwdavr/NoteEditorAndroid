@@ -608,7 +608,7 @@ private fun keyboardImage() = runCatching {
 // The shared keyboard image is review chrome, never app UI. It is drawn over the bottom of the frame
 // while the production screen receives the matching IME inset.
 @Composable
-private fun BoxScope.KeyboardImage() {
+internal fun BoxScope.KeyboardImage() {
     val bitmap = remember { keyboardImage() } ?: return
     Image(
         bitmap = bitmap,

@@ -28,7 +28,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
-import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.LoadLinkCandidatesUseCase
@@ -206,7 +205,15 @@ private fun SignedInHome(
                     source = if (fromDevice) EditorSource.LOCAL else EditorSource.REMOTE
                 )
                 val factory = remember(initial, bound, editorUseCases) {
-                    EditorViewModelFactory(initial, bound, editorUseCases)
+                    SingleViewModelFactory {
+                        EditorViewModel(
+                            initial,
+                            bound,
+                            editorUseCases.load,
+                            editorUseCases.sync,
+                            NativeFormulaValidator
+                        )
+                    }
                 }
                 val editor: EditorViewModel = viewModel(
                     viewModelStoreOwner = entry,
@@ -270,7 +277,9 @@ private fun NavGraphBuilder.linkPickerDestination(
                 viewModelStoreOwner = entry,
                 key = "link_picker_$noteId",
                 factory = remember(noteId, generation) {
-                    LinkPickerViewModelFactory(noteId, generation, editorUseCases.linkCandidates)
+                    SingleViewModelFactory {
+                        LinkPickerViewModel(noteId, generation, editorUseCases.linkCandidates)
+                    }
                 }
             )
             val state by picker.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
@@ -338,20 +347,7 @@ private object NoteEditorRoutes {
         "note_editor/${Uri.encode(noteId)}?newNote=$isNew&localDraft=$isLocalDraft"
 }
 
-private class LinkPickerViewModelFactory(
-    private val noteId: String,
-    private val generation: Long,
-    private val loadCandidates: LoadLinkCandidatesUseCase
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        modelClass.cast(LinkPickerViewModel(noteId, generation, loadCandidates))
-}
-
-private class EditorViewModelFactory(
-    private val initial: EditorInitialNote,
-    private val drafts: BoundEditorDraftUseCase,
-    private val useCases: EditorUseCases
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        modelClass.cast(EditorViewModel(initial, drafts, useCases.load, useCases.sync, NativeFormulaValidator))
+// Builds the one view model a destination owns.
+private class SingleViewModelFactory(private val build: () -> ViewModel) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = requireNotNull(modelClass.cast(build()))
 }

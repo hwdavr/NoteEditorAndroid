@@ -44,7 +44,7 @@ class LinkPickerStructureTest {
 
     private fun count(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    // state:link-picker-results note-editor#AC-124 note-editor#AC-127
+    // state:link-picker-results note-editor#AC-124 note-editor#AC-127 note-editor#AC-131
     @Test
     fun resultsShowACardPerNoteAndBackLeaves() {
         show(LinkCandidates.Ready(notes, none = false))

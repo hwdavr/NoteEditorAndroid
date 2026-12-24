@@ -1,6 +1,7 @@
 package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,7 +38,8 @@ private data class LinkButtonLook(val container: Color, val content: Color, val 
 @Composable
 internal fun EditorLinkBar(open: () -> Unit, remove: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp).testTag("editor_link_bar"),
+        Modifier.fillMaxWidth().background(AppColors.Background)
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp).testTag("editor_link_bar"),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         LinkButton(
