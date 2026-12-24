@@ -1,19 +1,25 @@
 package com.example.notesapp
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.ui.editor.screen.EditorCallbacks
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
+import com.example.notesapp.ui.editor.viewmodel.ConflictUi
+import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import com.example.notesapp.ui.editor.viewmodel.LinkNotice
@@ -100,5 +106,41 @@ class EditorLinkScreenTest {
 
         compose.onNodeWithText("Couldn’t open note").assertIsDisplayed()
         compose.onNodeWithText("Check your connection and try again.").assertIsDisplayed()
+    }
+
+    // note-editor#AC-141
+    @Test
+    fun aScreenReaderFindsAndOpensEachLinkInAReadOnlyNote() {
+        val two = StyledText.of(
+            "Roadmap and dates",
+            emptyList(),
+            emptyList(),
+            listOf(LinkSpan(0, 7, "other"), LinkSpan(12, 17, "second"))
+        )
+        show(editable.copy(access = EditorAccess.READ_ONLY, body = two))
+
+        compose.onNodeWithContentDescription("Link, Roadmap").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Link, dates").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf("other", "second"), opened)
+    }
+
+    // note-editor#AC-141
+    @Test
+    fun aScreenReaderFindsAndOpensALinkInTheKeptDraft() {
+        val conflict = ConflictUi(ConflictView.DRAFT, "Plan", body)
+        show(editable.copy(conflict = conflict))
+
+        compose.onNodeWithContentDescription("Link, Roadmap").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf("other"), opened)
+    }
+
+    // note-editor#AC-141
+    @Test
+    fun anEditableNoteAddsNoLinkNodes() {
+        show(editable)
+
+        compose.onAllNodesWithTag("editor_link_node").assertCountEquals(0)
     }
 }

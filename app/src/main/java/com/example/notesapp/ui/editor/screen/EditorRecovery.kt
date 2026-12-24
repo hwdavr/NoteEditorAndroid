@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -249,23 +250,26 @@ internal fun ConflictDraft(
                     spaced = spaced
                 )
                 var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                Text(
-                    conflict.draftBody.toAnnotatedString(unavailable, supported, spaced),
-                    Modifier.pointerInput(conflict.draftBody, supported) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                            val slop = viewConfiguration.touchSlop
-                            if (up != null && (up.position - down.position).getDistance() < slop) {
-                                layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
+                Box {
+                    Text(
+                        conflict.draftBody.toAnnotatedString(unavailable, supported, spaced),
+                        Modifier.pointerInput(conflict.draftBody, supported) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                                val slop = viewConfiguration.touchSlop
+                                if (up != null && (up.position - down.position).getDistance() < slop) {
+                                    layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
+                                }
                             }
-                        }
-                    },
-                    color = AppColors.Text,
-                    fontSize = 14.sp,
-                    fontFamily = spaced.family(),
-                    onTextLayout = { layout = it }
-                )
+                        },
+                        color = AppColors.Text,
+                        fontSize = 14.sp,
+                        fontFamily = spaced.family(),
+                        onTextLayout = { layout = it }
+                    )
+                    LinkAccessibilityNodes(conflict.draftBody, shown, layout, openLink)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

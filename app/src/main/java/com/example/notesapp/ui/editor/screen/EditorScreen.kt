@@ -414,6 +414,9 @@ private fun BodyField(
                         fieldWidthPx,
                         callbacks.formulaOpen
                     )
+                    if (!state.formatEnabled) {
+                        LinkAccessibilityNodes(shown, marks, bodyLayout, callbacks.openLink)
+                    }
                 }
             }
         )

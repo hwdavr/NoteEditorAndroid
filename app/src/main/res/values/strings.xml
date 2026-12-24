@@ -232,6 +232,7 @@
     <string name="note_link_picker_clear_search">Clear search</string>
     <string name="note_link_picker_loading">Loading notes…</string>
     <string name="editor_link_open">Open note</string>
+    <string name="editor_link_accessibility">Link, %1$s</string>
     <string name="editor_link_unavailable_title">Note unavailable</string>
     <string name="editor_link_unavailable_message">It was archived, deleted or is no longer shared with you.</string>
     <string name="editor_link_unreachable_title">Couldn’t open note</string>
