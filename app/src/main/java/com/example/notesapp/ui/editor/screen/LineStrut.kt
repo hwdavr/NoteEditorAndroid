@@ -10,8 +10,7 @@ import android.graphics.fonts.FontStyle
 internal class LineStrut(resources: Resources, strut: Int) {
     private val family = FontFamily.Builder(Font.Builder(resources, strut).build()).build()
 
-    fun typeface(bold: Boolean, italic: Boolean): Typeface {
-        val weight = if (bold) FontStyle.FONT_WEIGHT_BOLD else FontStyle.FONT_WEIGHT_NORMAL
+    fun typeface(weight: Int, italic: Boolean): Typeface {
         val slant = if (italic) FontStyle.FONT_SLANT_ITALIC else FontStyle.FONT_SLANT_UPRIGHT
         return Typeface.CustomFallbackBuilder(family)
             .setSystemFallback("sans-serif")

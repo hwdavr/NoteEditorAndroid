@@ -88,6 +88,15 @@ fun StyledText.spokenLine(start: Int): String {
 /** The lines that carry a checkbox. */
 val StyledText.todos: List<LineBlock> get() = blocks.filter { it.type == BlockType.TODO }
 
+/** The number shown before each numbered line, by its start. Numbering starts again after any other line. */
+fun StyledText.lineNumbers(): Map<Int, Int> {
+    val numbers = LinkedHashMap<Int, Int>()
+    blocks.filter { it.type == BlockType.NUMBERED }.forEach {
+        numbers[it.start] = if (it.start == 0) 1 else (numbers[lineStart(it.start - 1)] ?: 0) + 1
+    }
+    return numbers
+}
+
 /** True for a place in a ticked to-do. */
 fun StyledText.isTicked(offset: Int): Boolean = lineStart(offset).let { start ->
     blocks.any { it.start == start && it.checked }

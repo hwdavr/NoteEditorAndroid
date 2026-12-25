@@ -254,7 +254,7 @@ internal fun ConflictDraft(
                     val style = LocalTextStyle.current.merge(
                         TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = spaced.family())
                     )
-                    val room = rememberChecklistRoom(style, widthPx)
+                    val room = rememberBlockRoom(style, widthPx)
                     val shown = remember(conflict.draftBody, unavailable, supported, room) {
                         StyledTextTransformation(
                             conflict.draftBody,
@@ -284,6 +284,7 @@ internal fun ConflictDraft(
                             style = style,
                             onTextLayout = { layout = it }
                         )
+                        BlockDecorations(conflict.draftBody, shown, layout, widthPx)
                         ChecklistBoxes(conflict.draftBody, shown, layout, enabled = false, onTick = {})
                         LinkAccessibilityNodes(conflict.draftBody, shown, layout, openLink)
                     }

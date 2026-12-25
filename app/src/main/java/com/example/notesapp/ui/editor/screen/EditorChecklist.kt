@@ -26,13 +26,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -49,42 +44,6 @@ private val CHECKBOX_GAP = 8.dp
 // The approved target (design-system exception, 2026-12-24): from the screen edge to the text, one row high.
 private val TARGET_WIDTH = 44.dp
 private val ROW_HEIGHT = 32.dp
-private const val MAX_KEPT_WRAPS = 1000
-
-/**
- * Room for the checkboxes: how far item text is set in, how tall a one-line item is, and where an item's text wraps in
- * the width that is left. Wraps are kept by text, so an edit measures only the item it changes.
- */
-internal class ChecklistRoom(
-    private val measurer: TextMeasurer,
-    private val style: TextStyle,
-    density: Density,
-    private val fieldWidthPx: Int
-) {
-    val indentPx = with(density) { (CHECKBOX + CHECKBOX_GAP).toPx() }
-    val rowPx = with(density) { ROW_HEIGHT.toPx() }
-    private val wraps = object : LinkedHashMap<AnnotatedString, List<Int>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<AnnotatedString, List<Int>>) =
-            size > MAX_KEPT_WRAPS
-    }
-
-    // Where each shown line of an item begins, the first left out. Nothing wraps before the field has a width.
-    fun lineStarts(text: AnnotatedString): List<Int> {
-        val width = (fieldWidthPx - indentPx - 1).toInt()
-        if (width <= 0 || text.isEmpty()) return emptyList()
-        return wraps.getOrPut(text) {
-            val layout = measurer.measure(text, style, constraints = Constraints(maxWidth = width))
-            (1 until layout.lineCount).map(layout::getLineStart)
-        }
-    }
-}
-
-@Composable
-internal fun rememberChecklistRoom(style: TextStyle, fieldWidthPx: Int): ChecklistRoom {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    return remember(measurer, style, density, fieldWidthPx) { ChecklistRoom(measurer, style, density, fieldWidthPx) }
-}
 
 /** The checkbox of every item, over the room left for it. A checkbox that cannot be changed is dimmed. */
 @Composable
@@ -120,7 +79,7 @@ private fun StyledTextTransformation.checkboxTarget(
 ): Rect? {
     val spacer = itemSpacer(item.start)?.takeIf { it < layout.layoutInput.text.length } ?: return null
     val room = layout.getBoundingBox(spacer)
-    val center = room.top + firstLineCenter(room.height)
+    val center = room.top + firstLineCenter(item, room.height)
     return with(density) {
         val width = TARGET_WIDTH.toPx()
         val top = center - ROW_HEIGHT.toPx() / 2

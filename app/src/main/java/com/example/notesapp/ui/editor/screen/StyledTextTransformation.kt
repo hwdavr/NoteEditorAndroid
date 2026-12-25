@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
@@ -24,21 +25,23 @@ import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.lineStart
 import com.example.notesapp.domain.notes.editor.richtext.lineText
 import com.example.notesapp.domain.notes.editor.richtext.linkOn
-import com.example.notesapp.domain.notes.editor.richtext.todos
 import com.example.notesapp.ui.theme.AppColors
 
 // The look of a set of marks: bold, italic, underline and strikethrough as the type system has them, code monospace.
-internal fun styleOf(marks: MarkSet, spaced: SpacedFont? = null): SpanStyle {
+internal fun styleOf(marks: MarkSet, spaced: SpacedFont? = null, lineWeight: FontWeight? = null): SpanStyle {
     val decorations = buildList {
         if (Mark.UNDERLINE in marks) add(TextDecoration.Underline)
         if (Mark.STRIKETHROUGH in marks) add(TextDecoration.LineThrough)
     }
     return SpanStyle(
-        fontWeight = if (Mark.BOLD in marks) FontWeight.Bold else null,
+        fontWeight = if (Mark.BOLD in marks) FontWeight.Bold else lineWeight,
         fontStyle = if (Mark.ITALIC in marks) FontStyle.Italic else null,
         fontFamily = when {
             Mark.CODE in marks -> FontFamily.Monospace
-            Mark.BOLD in marks || Mark.ITALIC in marks -> spaced?.family(Mark.BOLD in marks, Mark.ITALIC in marks)
+            Mark.BOLD in marks || Mark.ITALIC in marks -> spaced?.family(
+                if (Mark.BOLD in marks) FontWeight.Bold else lineWeight ?: FontWeight.Normal,
+                Mark.ITALIC in marks
+            )
             else -> null
         },
         textDecoration = decorations.takeIf { it.isNotEmpty() }?.let { TextDecoration.combine(it) }
@@ -48,9 +51,12 @@ internal fun styleOf(marks: MarkSet, spaced: SpacedFont? = null): SpanStyle {
 // Spans past the end of the text (the field can be one change ahead of the model for a frame) are cut so drawing never
 // fails.
 private fun annotate(text: String, styled: StyledText, spaced: SpacedFont?) = AnnotatedString.Builder(text).apply {
+    styled.lineStyles(spaced).forEach { (start, end, style) ->
+        if (start < minOf(end, text.length)) addStyle(style, start, minOf(end, text.length))
+    }
     styled.spans.forEach { span ->
         val end = minOf(span.end, text.length)
-        if (span.start < end) addStyle(styleOf(span.marks, spaced), span.start, end)
+        if (span.start < end) addStyle(styleOf(span.marks, spaced, styled.weightAt(span.start)), span.start, end)
     }
     (styled.linkStyles() + styled.tickStyles()).forEach { (start, end, style) ->
         if (start < minOf(end, text.length)) addStyle(style, start, minOf(end, text.length))
@@ -109,25 +115,27 @@ internal class StyledTextTransformation(
     private val spaced: SpacedFont? = null,
     // Offsets of formulas shown as their source alone, without an image or the unavailable label.
     private val sourceOnly: Set<Int> = emptySet(),
-    // Room for the checkboxes of checklist items; without it items are drawn as plain lines.
-    private val room: ChecklistRoom? = null
+    // Room for the markers of typed lines; without it they are drawn as plain lines.
+    private val room: BlockRoom? = null
 ) : VisualTransformation {
     private val formulaMapping by lazy(LazyThreadSafetyMode.NONE) {
         FormulaOffsetMapping(styled.formulas.map(::displayFor))
     }
     private val shown by lazy(LazyThreadSafetyMode.NONE) { indented(withFormulas()) }
 
-    // Room above and below an item's text, so a one-line item is a full row.
-    private val itemPaddingPx: Float
-        get() = maxOf(((room?.rowPx ?: 0f) - fontSizePx * TEXT_EM) / 2, fontSizePx * lineSpacingEm)
+    // Room above and below a typed line's text, so a one-line block is as tall as its row.
+    private fun padding(metrics: BlockMetrics): Float =
+        maxOf((metrics.rowPx - metrics.fontPx * TEXT_EM) / 2, metrics.fontPx * lineSpacingEm)
 
-    // Where the room for an item's checkbox is in the shown text.
+    // Where the room for a line's marker is in the shown text.
     fun itemSpacer(start: Int): Int? = if (room == null) null else transformedOffset(start) - INDENT.length
 
-    // The middle of an item's first line, below its top. A line made tall by a formula is centred as a whole.
-    fun firstLineCenter(height: Float): Float {
-        val text = fontSizePx * TEXT_EM
-        return if (height > text + 2 * itemPaddingPx + 1) height / 2 else itemPaddingPx + text / 2
+    // The middle of a line's first shown row, below its top. A row made tall by a formula is centred as a whole.
+    fun firstLineCenter(block: LineBlock, height: Float): Float {
+        val metrics = room?.metrics(block.type) ?: return height / 2
+        val text = metrics.fontPx * TEXT_EM
+        val above = padding(metrics) + room.marginAbove(styled, block)
+        return if (height > text + above + padding(metrics) + 1) height / 2 else above + text / 2
     }
 
     fun formulaAt(displayOffset: Int): Int? = styled.formulas.firstOrNull { formula ->
@@ -165,9 +173,16 @@ internal class StyledTextTransformation(
             start = formula.offset + 1
         }
         builder.append(styled.text.substring(start))
+        styled.lineStyles(spaced).forEach { (from, to, style) ->
+            builder.addStyle(
+                style,
+                formulaMapping.originalToTransformed(from),
+                formulaMapping.originalToTransformed(to)
+            )
+        }
         styled.spans.forEach { span ->
             builder.addStyle(
-                styleOf(span.marks, spaced),
+                styleOf(span.marks, spaced, styled.weightAt(span.start)),
                 formulaMapping.originalToTransformed(span.start),
                 formulaMapping.originalToTransformed(span.end)
             )
@@ -181,24 +196,27 @@ internal class StyledTextTransformation(
         }
         styled.formulas.forEach { formula ->
             val image = displayFor(formula).image ?: return@forEach
-            val inItem = room != null && styled.todos.any { it.start == styled.lineStart(formula.offset) }
-            val width = if (inItem) fieldWidthPx - (room?.indentPx ?: 0f).toInt() - 1 else fieldWidthPx
+            val lineStart = styled.lineStart(formula.offset)
+            val block = styled.blocks.firstOrNull { it.start == lineStart }
+            val metrics = block?.let { room?.metrics(it.type) }
+            val width = metrics?.let { fieldWidthPx - (it.indentPx + it.endPx).toInt() - 1 } ?: fieldWidthPx
             reserve(builder, formulaMapping.originalToTransformed(formula.offset), image, width)
         }
         return builder.toAnnotatedString()
     }
 
-    // Sets every shown line of an item in. A paragraph style would add a line of its own at each break, so the lines
-    // are broken here where they wrap in the narrower width, and each begins with blank room as wide as the checkbox.
+    // Sets every shown line of a typed line in. A paragraph style would add a line of its own at each break, so the
+    // lines are broken here where they wrap in the narrower width, and each begins with blank room as wide as the marker.
     private fun indented(text: AnnotatedString): TransformedText {
-        if (room == null || styled.todos.isEmpty()) return TransformedText(text, formulaMapping)
+        if (room == null || styled.blocks.isEmpty()) return TransformedText(text, formulaMapping)
         val builder = AnnotatedString.Builder()
         val inserted = ArrayList<Insertion>()
         var copied = 0
-        styled.todos.forEach { item ->
-            val start = formulaMapping.originalToTransformed(item.start)
-            val end = formulaMapping.originalToTransformed(item.start + styled.lineText(item.start).length)
-            val starts = listOf(0) + room.lineStarts(text.subSequence(start, end))
+        styled.blocks.forEach { block ->
+            val metrics = room.metrics(block.type)
+            val start = formulaMapping.originalToTransformed(block.start)
+            val end = formulaMapping.originalToTransformed(block.start + styled.lineText(block.start).length)
+            val starts = listOf(0) + room.lineStarts(text.subSequence(start, end), metrics)
             starts.forEachIndexed { index, lineStart ->
                 val at = start + lineStart
                 builder.append(text.subSequence(copied, at))
@@ -206,9 +224,17 @@ internal class StyledTextTransformation(
                 val wrapped = index > 0 && text.text[at - 1] != '\n'
                 val added = builder.length
                 if (wrapped) builder.append('\n')
-                val above = fontSizePx * TEXT_ASCENT_EM + if (index == 0) itemPaddingPx else 0f
-                val spacing = if (index == starts.lastIndex) itemPaddingPx else fontSizePx * lineSpacingEm
-                builder.appendRoom(room.indentPx, above, fontSizePx * TEXT_DESCENT_EM + spacing)
+                val top = if (index == 0) padding(metrics) + room.marginAbove(styled, block) else 0f
+                val bottom = if (index == starts.lastIndex) {
+                    padding(metrics) + room.marginBelow(styled, block)
+                } else {
+                    metrics.fontPx * lineSpacingEm
+                }
+                builder.appendRoom(
+                    metrics.indentPx,
+                    metrics.fontPx * TEXT_ASCENT_EM + top,
+                    metrics.fontPx * TEXT_DESCENT_EM + bottom
+                )
                 builder.addStringAnnotation(ROOM, "", added, builder.length)
                 inserted.add(Insertion(at, INDENT.length + if (wrapped) 1 else 0))
             }
@@ -240,7 +266,7 @@ internal class StyledTextTransformation(
                 fontFamily = SPACE_ABOVE,
                 fontSize = pxToSp(above).sp,
                 // The font's one glyph is as wide as its size.
-                textGeometricTransform = TextGeometricTransform(scaleX = width / above)
+                textGeometricTransform = TextGeometricTransform(scaleX = maxOf(width, MIN_ROOM_PX) / above)
             ),
             first,
             first + 1
@@ -269,7 +295,10 @@ private data class FormulaDisplay(
 
 private const val ROOM = "room"
 
-/** The text without the room and line breaks that were added to draw checklist items. */
+// A heading has no marker, but its room still sets how tall its row is.
+private const val MIN_ROOM_PX = 0.01f
+
+/** The text without the room and line breaks that were added to draw typed lines. */
 internal fun AnnotatedString.withoutRoom(): AnnotatedString {
     val builder = AnnotatedString.Builder()
     var copied = 0

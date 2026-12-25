@@ -47,7 +47,7 @@ class EditorLineFontTest {
         listOf(R.font.line_strut_4, R.font.line_strut_7).forEach { strut ->
             val resources = RuntimeEnvironment.getApplication().resources
             val paint = Paint().apply {
-                typeface = LineStrut(resources, strut).typeface(bold = false, italic = false)
+                typeface = LineStrut(resources, strut).typeface(weight = 400, italic = false)
                 textSize = 1000f
             }
 

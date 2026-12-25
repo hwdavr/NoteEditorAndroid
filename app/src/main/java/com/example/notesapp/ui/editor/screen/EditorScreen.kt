@@ -335,7 +335,7 @@ private fun BodyField(
             renderedSources[formula.source]?.let { formula.offset to it }
         }.toMap()
     }
-    val room = rememberChecklistRoom(style, fieldWidthPx)
+    val room = rememberBlockRoom(style, fieldWidthPx)
     val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx, room) {
         StyledTextTransformation(
             shown,
@@ -409,6 +409,7 @@ private fun BodyField(
                             style = style.copy(color = AppColors.Secondary)
                         )
                     }
+                    BlockDecorations(shown, marks, bodyLayout, fieldWidthPx)
                     inner()
                     FormulaPreviewOverlays(
                         shown,
@@ -419,6 +420,7 @@ private fun BodyField(
                         callbacks.formulaOpen
                     )
                     ChecklistBoxes(shown, marks, bodyLayout, state.formatEnabled, callbacks.tick)
+                    BlockAccessibilityNodes(shown, marks, bodyLayout, fieldWidthPx)
                     if (!state.formatEnabled) {
                         LinkAccessibilityNodes(shown, marks, bodyLayout, callbacks.openLink)
                     }

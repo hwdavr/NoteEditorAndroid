@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Typeface
 import com.example.notesapp.R
 
@@ -17,10 +18,10 @@ internal enum class LineSpacing(val strut: Int, val extraEm: Float) {
 // The spaced body font in each weight and slant. A font family made from a typeface is drawn exactly as given, so bold
 // and italic text need their own.
 internal class SpacedFont(private val strut: LineStrut) {
-    private val variants = mutableMapOf<Pair<Boolean, Boolean>, FontFamily>()
+    private val variants = mutableMapOf<Pair<Int, Boolean>, FontFamily>()
 
-    fun family(bold: Boolean = false, italic: Boolean = false): FontFamily =
-        variants.getOrPut(bold to italic) { FontFamily(Typeface(strut.typeface(bold, italic))) }
+    fun family(weight: FontWeight = FontWeight.Normal, italic: Boolean = false): FontFamily =
+        variants.getOrPut(weight.weight to italic) { FontFamily(Typeface(strut.typeface(weight.weight, italic))) }
 }
 
 @Composable

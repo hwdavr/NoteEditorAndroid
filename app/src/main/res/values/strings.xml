@@ -773,6 +773,19 @@
     <string name="editor_draft_error_message">Your unsaved changes are still here.</string>
     <string name="editor_retry_label">Retry</string>
     <string name="editor_discard_label">Discard</string>
+    <string name="editor_block_heading_1">Heading 1</string>
+    <string name="editor_block_heading_2">Heading 2</string>
+    <string name="editor_block_heading_3">Heading 3</string>
+    <string name="editor_block_heading_4">Heading 4</string>
+    <string name="editor_block_bulleted">Bulleted list</string>
+    <string name="editor_block_numbered">Numbered list</string>
+    <string name="editor_block_todo">To-do list</string>
+    <string name="editor_block_toggle">Toggle list</string>
+    <string name="editor_block_callout">Callout</string>
+    <string name="editor_block_quote">Quote</string>
+    <string name="editor_bullet_marker" translatable="false">•</string>
+    <string name="editor_number_marker">%1$d.</string>
+    <string name="editor_block_line_description">%1$s, %2$s</string>
     <string name="editor_tool_add">Add block</string>
     <string name="editor_tool_format">Format</string>
     <string name="editor_tool_checklist">Checklist</string>

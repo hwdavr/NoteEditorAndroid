@@ -45,6 +45,16 @@ class BlockModelTest {
         }
     }
 
+    // note-editor#AC-165
+    @Test
+    fun numbersCountUpAndStartAgainAfterAnyOtherLine() {
+        val text = "a\nb\nc\nd\ne"
+        val numbered = listOf(0, 2, 6, 8).map { LineBlock(it, type = BlockType.NUMBERED) }
+        val styled = StyledText.of(text, emptyList(), blocks = numbered)
+
+        assertEquals(mapOf(0 to 1, 2 to 2, 6 to 1, 8 to 2), styled.lineNumbers())
+    }
+
     private fun row(case: JSONObject): Row {
         val before = StyledText.of(case.getString("text"), emptyList(), blocks = blocks(case.getJSONArray("blocks")))
         val selection = selection(case.getJSONObject("selection"))
