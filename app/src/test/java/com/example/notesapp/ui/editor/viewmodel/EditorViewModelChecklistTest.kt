@@ -10,8 +10,10 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.richtext.blockType
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
@@ -112,6 +114,38 @@ class EditorViewModelChecklistTest {
         assertEquals(TextSelection.cursor(1), model.state.value.selection)
         assertEquals(token, model.state.value.replaceToken)
         assertEquals(listOf(LineBlock(4, true)), store.records.getValue(ID).bodyBlocks)
+    }
+
+    // note-editor#AC-161 note-editor#AC-162
+    @Test
+    fun aPanelTileChangesTheTouchedLinesAndClosesThePanel() {
+        val model = open()
+        model.moveTo(TextSelection(0, 5))
+        model.checklistActions.showPanel(true)
+        assertTrue(model.state.value.blocksPanelShown)
+
+        model.checklistActions.setType(BlockType.HEADING_2)
+
+        assertFalse(model.state.value.blocksPanelShown)
+        assertEquals(BlockType.HEADING_2, model.state.value.body.blockType(TextSelection(0, 5)))
+        assertEquals("One\nTwo", model.state.value.body.text)
+        model.checklistActions.setType(null)
+        assertTrue(model.state.value.body.blocks.isEmpty())
+        model.replayHistory(false)
+        assertEquals(2, model.state.value.body.blocks.size)
+    }
+
+    // note-editor#AC-163
+    @Test
+    fun aReadOnlyNoteShowsNoPanelAndKeepsItsLines() {
+        val model = open(EditorContentAccess.READ_ONLY)
+        val before = model.state.value.body.blocks
+        model.checklistActions.showPanel(true)
+
+        model.checklistActions.setType(BlockType.QUOTE)
+
+        assertFalse(model.state.value.blocksPanelShown)
+        assertEquals(before, model.state.value.body.blocks)
     }
 
     // note-editor#AC-150 note-editor#AC-151

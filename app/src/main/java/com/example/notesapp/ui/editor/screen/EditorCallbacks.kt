@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.screen
 
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
@@ -35,7 +36,10 @@ internal data class EditorCallbacks(
     // Ticks or unticks the item whose line starts at the offset.
     val tick: (Int) -> Unit = {},
     // Backspace before the first character; true when it ended an item.
-    val backspaceAtStart: () -> Boolean = { false }
+    val backspaceAtStart: () -> Boolean = { false },
+    val blocksPanel: (Boolean) -> Unit = {},
+    // Null is body text.
+    val blockType: (BlockType?) -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.

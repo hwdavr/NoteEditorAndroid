@@ -76,6 +76,8 @@ data class EditorUiState(
     // Changes whenever the model replaces the text itself (load, latest version), so the field resets its value.
     val replaceToken: Long = 0,
     val formatRowOpen: Boolean = false,
+    // The blocks panel below the toolbar, as the user left it; see blocksPanelShown.
+    val blocksPanelOpen: Boolean = false,
     val formulaSheet: FormulaSheetState? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -110,6 +112,9 @@ data class EditorUiState(
 
     // The Checklist tool shows as active while every line the cursor or selection touches is an item.
     val checklistActive: Boolean get() = formatEnabled && body.isChecklist(selection)
+
+    // A note that stops being changeable has no panel to offer.
+    val blocksPanelShown: Boolean get() = blocksPanelOpen && formatEnabled
 
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
@@ -202,6 +207,7 @@ class EditorViewModel(
         EditorChecklistActions(
             current = { mutableState.value },
             accepting = { accepting },
+            update = { mutableState.value = it },
             apply = { current, body -> edit(current.copy(body = body), EditHistory.Kind.FORMAT) },
             commit = commit
         )

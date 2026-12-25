@@ -1,9 +1,11 @@
 package com.example.notesapp.roborazzi
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import com.example.notesapp.NO_OP
@@ -44,6 +46,18 @@ class NoteBlocksReviewCaptureTest {
     @Test
     fun editorBlocksMore() = editor("editor-blocks-more", blocksMore())
 
+    // state:editor-blocks-panel
+    @Test
+    fun editorBlocksPanel() = editor("editor-blocks-panel", blocksReady().copy(blocksPanelOpen = true))
+
+    // state:editor-blocks-panel-advanced
+    @Test
+    fun editorBlocksPanelAdvanced() {
+        editor("editor-blocks-panel-advanced", blocksReady().copy(blocksPanelOpen = true)) {
+            compose.onNodeWithTag("basic_blocks_panel").performScrollToNode(hasTestTag("editor_block_pie_chart"))
+        }
+    }
+
     // state:editor-blocks-keyboard keyboard-open:editor_body
     @Test
     fun editorBlocksKeyboard() = editor("editor-blocks-keyboard", blocksTyping(), keyboard = true)
@@ -52,7 +66,7 @@ class NoteBlocksReviewCaptureTest {
     @Test
     fun editorBlocksReadOnly() = editor("editor-blocks-readonly", blocksReadOnly())
 
-    private fun editor(name: String, state: EditorUiState, keyboard: Boolean = false) {
+    private fun editor(name: String, state: EditorUiState, keyboard: Boolean = false, before: () -> Unit = {}) {
         compose.mainClock.autoAdvance = false
         compose.setContent { LinkReviewFrame(keyboard, dimmed = false) { EditorScreenContent(state, NO_OP) } }
         compose.mainClock.advanceTimeBy(100)
@@ -65,6 +79,9 @@ class NoteBlocksReviewCaptureTest {
         }
         compose.mainClock.advanceTimeBy(200)
         compose.waitForIdle()
+        compose.mainClock.autoAdvance = true
+        before()
+        compose.mainClock.advanceTimeBy(500)
         val directory = File(BLOCKS_EVIDENCE).canonicalFile.apply { mkdirs() }
         captureScreenRoboImage(File(directory, "$name.png").absolutePath)
     }

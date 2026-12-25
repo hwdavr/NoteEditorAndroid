@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
@@ -7,11 +8,13 @@ import com.example.notesapp.domain.notes.editor.richtext.endBlock
 import com.example.notesapp.domain.notes.editor.richtext.endBlockAtStart
 import com.example.notesapp.domain.notes.editor.richtext.toggleChecklist
 import com.example.notesapp.domain.notes.editor.richtext.toggleTick
+import com.example.notesapp.domain.notes.editor.richtext.withBlockType
 
-/** Changes to checklist items, kept separate from the editor's broader state model. */
+/** Changes to the types of lines and to checklist items, kept separate from the editor's broader state model. */
 internal class EditorChecklistActions(
     private val current: () -> EditorUiState,
     private val accepting: () -> Boolean,
+    private val update: (EditorUiState) -> Unit,
     // One history step that leaves the text, the selection and the field as they are.
     private val apply: (EditorUiState, StyledText) -> Unit,
     // One history step after which the field shows the model's text again.
@@ -21,6 +24,15 @@ internal class EditorChecklistActions(
     fun toggle() {
         val state = current()
         if (accepting()) apply(state, state.body.toggleChecklist(state.selection))
+    }
+
+    fun showPanel(open: Boolean) = update(current().copy(blocksPanelOpen = open))
+
+    // A tile of the blocks panel: every touched line takes the type, or becomes body text, and the panel closes.
+    fun setType(type: BlockType?) {
+        val state = current()
+        if (accepting()) apply(state, state.body.withBlockType(state.selection, type))
+        showPanel(false)
     }
 
     fun tick(lineStart: Int) {

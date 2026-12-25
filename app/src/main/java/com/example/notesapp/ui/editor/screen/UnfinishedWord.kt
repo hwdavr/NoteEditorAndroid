@@ -19,6 +19,14 @@ internal fun EditorCallbacks.after(word: UnfinishedWord) = copy(
         word.handOver()
         pickLink()
     },
+    blocksPanel = { open ->
+        word.handOver()
+        blocksPanel(open)
+    },
+    blockType = { type ->
+        word.handOver()
+        blockType(type)
+    },
     openLink = {
         word.handOver()
         openLink(it)

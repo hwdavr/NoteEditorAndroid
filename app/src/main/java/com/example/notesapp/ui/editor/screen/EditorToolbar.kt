@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,6 +45,8 @@ internal const val FORMAT_TOOL_TAG = "editor_tool_format"
 private const val LINK_TOOL_TAG = "editor_tool_link"
 
 private const val CHECKLIST_TOOL_TAG = "editor_tool_checklist"
+
+private const val ADD_TOOL_TAG = "editor_tool_add"
 
 // The bottom bar: the nine-tool rail, or the text-format row in its place when it is open. Both sit on the screen
 // background in a 16 dp inset, each a white rail with 16 dp corners, and are one bar the screen keeps above the keyboard.
@@ -111,24 +114,64 @@ private val DisabledEditorTool: () -> Unit = {}
 
 @Composable
 private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
+    // Any other tool closes the blocks panel and then acts.
+    fun closingPanel(action: () -> Unit): () -> Unit = {
+        if (state.blocksPanelOpen) callbacks.blocksPanel(false)
+        action()
+    }
     Row(
         Modifier.scrollableEditorRail(48),
         verticalAlignment = Alignment.CenterVertically
     ) {
         EditorActions.toolbar.forEach { action ->
             when (action.tag) {
-                FORMAT_TOOL_TAG -> ToolTile(action, state.formatEnabled) { callbacks.formatRow(true) }
-                "editor_tool_undo" -> ToolTile(action, state.formatEnabled && state.canUndo) {
-                    callbacks.history(false)
-                }
-                "editor_tool_redo" -> ToolTile(action, state.formatEnabled && state.canRedo) {
-                    callbacks.history(true)
-                }
-                LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, onClick = callbacks.pickLink)
-                CHECKLIST_TOOL_TAG ->
-                    ToolTile(action, state.formatEnabled, state.checklistActive, callbacks.checklist)
+                ADD_TOOL_TAG -> AddTool(action, state, callbacks)
+                FORMAT_TOOL_TAG ->
+                    ToolTile(action, state.formatEnabled, onClick = closingPanel { callbacks.formatRow(true) })
+                "editor_tool_undo" -> ToolTile(
+                    action,
+                    state.formatEnabled && state.canUndo,
+                    onClick = closingPanel { callbacks.history(false) }
+                )
+                "editor_tool_redo" -> ToolTile(
+                    action,
+                    state.formatEnabled && state.canRedo,
+                    onClick = closingPanel { callbacks.history(true) }
+                )
+                LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, onClick = closingPanel(callbacks.pickLink))
+                CHECKLIST_TOOL_TAG -> ToolTile(
+                    action,
+                    state.formatEnabled,
+                    state.checklistActive,
+                    closingPanel(callbacks.checklist)
+                )
                 else -> ToolTile(action, false, onClick = DisabledEditorTool)
             }
+        }
+    }
+}
+
+// Add opens and closes the blocks panel; open, its glyph is a white plus on a disc.
+@Composable
+private fun RowScope.AddTool(action: EditorAction, state: EditorUiState, callbacks: EditorCallbacks) {
+    val open = state.blocksPanelShown
+    Box(
+        Modifier.weight(1f)
+            .toolTarget(action.tag, stringResource(action.label), state.formatEnabled) { callbacks.blocksPanel(!open) }
+            .activeState(open),
+        contentAlignment = Alignment.Center
+    ) {
+        if (open) {
+            Box(Modifier.size(24.dp).background(AppColors.Primary, CircleShape), Alignment.Center) {
+                Icon(action.icon, contentDescription = null, Modifier.size(18.dp), tint = AppColors.Surface)
+            }
+        } else {
+            Icon(
+                painterResource(toolbarDesignIcons.getValue(action.tag)),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = AppColors.Text
+            )
         }
     }
 }

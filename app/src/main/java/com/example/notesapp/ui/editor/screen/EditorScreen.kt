@@ -1,6 +1,7 @@
 package com.example.notesapp.ui.editor.screen
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,6 +82,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -127,6 +129,10 @@ internal fun EditorScreenContent(
     // The toolbar follows the body's focus while the keyboard is open: the body keeps it, the title dismisses it.
     var bodyFocused by remember { mutableStateOf(false) }
     val word = remember { UnfinishedWord() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The panel takes the keyboard's place. The body keeps its focus, and so its selection.
+    LaunchedEffect(state.blocksPanelShown) { if (state.blocksPanelShown) keyboard?.hide() }
+    BackHandler(enabled = state.blocksPanelShown) { callbacks.blocksPanel(false) }
     // The insets keep the whole screen, and so the toolbar at its bottom, directly above the keyboard.
     Column(
         Modifier.fillMaxSize().background(AppColors.Background).statusBarsPadding().navigationBarsPadding()
@@ -155,7 +161,9 @@ private fun EditorTopBar(state: EditorUiState, status: EditorStatus, callbacks: 
         verticalAlignment = Alignment.CenterVertically
     ) {
         val backLabel = stringResource(R.string.editor_back_description)
-        IconButton(onClick = callbacks.back, modifier = Modifier.size(48.dp).testTag("editor_back")) {
+        // Back closes an open blocks panel before it leaves.
+        val goBack = { if (state.blocksPanelShown) callbacks.blocksPanel(false) else callbacks.back() }
+        IconButton(onClick = goBack, modifier = Modifier.size(48.dp).testTag("editor_back")) {
             AppIcon(
                 R.drawable.ic_chevron_left,
                 AppColors.Text,
@@ -208,12 +216,14 @@ private fun ColumnScope.EditorBody(
         )
         else -> {
             NotePage(state, callbacks, word, onBodyFocus, Modifier.weight(1f))
-            if (state.conflict?.view != ConflictView.ERROR && (!isKeyboardShown() || bodyFocused)) {
+            val keyboardElsewhere = isKeyboardShown() && !bodyFocused && !state.blocksPanelShown
+            if (state.conflict?.view != ConflictView.ERROR && !keyboardElsewhere) {
                 val link = state.linkAtCursor
                 if (link != null && bodyFocused) {
                     EditorLinkBar({ callbacks.openLink(link.targetId) }, callbacks.removeLink)
                 }
                 EditorToolbar(state, callbacks)
+                if (state.blocksPanelShown) EditorBlocksPanel(callbacks.blockType)
             }
         }
     }
@@ -260,7 +270,7 @@ private fun NotePage(
         }
         val editable = state.access == EditorAccess.EDITABLE && !state.actionRunning &&
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
-        TitleField(state.title, callbacks.title, editable)
+        TitleField(state.title, callbacks.title, editable) { callbacks.blocksPanel(false) }
         Spacer(Modifier.height(3.dp))
         BodyField(state, callbacks, word, editable, onBodyFocus)
         if (latest) {
@@ -271,13 +281,14 @@ private fun NotePage(
 }
 
 @Composable
-private fun TitleField(value: String, onChange: (String) -> Unit, editable: Boolean) {
+private fun TitleField(value: String, onChange: (String) -> Unit, editable: Boolean, onFocus: () -> Unit) {
     val style = TextStyle(color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     BasicTextField(
         value = value, onValueChange = onChange, readOnly = !editable, singleLine = true,
         textStyle = style, cursorBrush = SolidColor(AppColors.Primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_title"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_title")
+            .onFocusChanged { if (it.isFocused) onFocus() },
         decorationBox = { inner ->
             Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) {
                 if (value.isEmpty()) {
@@ -446,6 +457,8 @@ private fun Modifier.bodyTaps(
         val shown = layout() ?: return@awaitEachGesture
         val moved = (up.position - down.position).getDistance() >= viewConfiguration.touchSlop
         if (moved || marks.isOnCheckbox(items, shown, up.position, this)) return@awaitEachGesture
+        // A tap on the text closes the blocks panel and places the cursor.
+        callbacks.blocksPanel(false)
         val link = if (formatEnabled) null else marks.linkUnder(shown, up.position)
         if (link != null) {
             callbacks.openLink(link.targetId)
