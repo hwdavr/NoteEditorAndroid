@@ -109,7 +109,7 @@ class NoteChecklistJourneyTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
     }
 
-    // note-editor#AC-160 note-editor#AC-171 keyboard-open:editor_body
+    // note-editor#AC-160 note-editor#AC-171 keyboard-open:editor_body state:editor-blocks-keyboard
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])
@@ -118,6 +118,7 @@ class NoteChecklistJourneyTest {
         focusAtEnd()
         chooseBlock("editor_block_heading_1")
         focusAt(0)
+        assertAboveKeyboard()
 
         val connection = inputConnection()
         compose.runOnUiThread { connection.deleteSurroundingText(1, 0) }
@@ -128,7 +129,7 @@ class NoteChecklistJourneyTest {
         compose.onNodeWithTag(BODY).assertTextContains("Milk, eggs, bread")
     }
 
-    // note-editor#AC-174 note-editor#AC-177 note-editor#AC-178 keyboard-open:editor_body
+    // note-editor#AC-174 note-editor#AC-177 note-editor#AC-178
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])

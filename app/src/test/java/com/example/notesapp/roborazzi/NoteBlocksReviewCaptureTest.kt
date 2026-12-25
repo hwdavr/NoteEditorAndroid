@@ -58,7 +58,7 @@ class NoteBlocksReviewCaptureTest {
         }
     }
 
-    // state:editor-blocks-keyboard keyboard-open:editor_body
+    // state:editor-blocks-keyboard
     @Test
     fun editorBlocksKeyboard() = editor("editor-blocks-keyboard", blocksTyping(), keyboard = true)
 
