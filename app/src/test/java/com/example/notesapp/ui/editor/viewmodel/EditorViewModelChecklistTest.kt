@@ -116,7 +116,7 @@ class EditorViewModelChecklistTest {
         assertEquals(listOf(LineBlock(4, true)), store.records.getValue(ID).bodyBlocks)
     }
 
-    // note-editor#AC-161 note-editor#AC-162
+    // note-editor#AC-161 note-editor#AC-162 document-blocks#AC-002
     @Test
     fun aPanelTileChangesTheTouchedLinesAndClosesThePanel() {
         val model = open()

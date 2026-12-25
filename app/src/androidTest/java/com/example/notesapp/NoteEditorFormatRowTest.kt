@@ -69,10 +69,10 @@ class NoteEditorFormatRowTest {
 
     // state:UI-14 note-editor#AC-029
     @Test
-    fun onlyFormatChecklistAndLinkActOnAnEditableNoteAndTheOtherSixToolsAreDisabledAndInert() {
+    fun onlyAddFormatChecklistAndLinkActOnAnEditableNoteAndTheOtherFiveToolsAreDisabledAndInert() {
         host(editable())
 
-        val acting = listOf("editor_tool_format", "editor_tool_checklist", "editor_tool_link")
+        val acting = listOf("editor_tool_add", "editor_tool_format", "editor_tool_checklist", "editor_tool_link")
         acting.forEach { compose.onNodeWithTag(it).assertIsEnabled() }
         RAIL.filterNot(acting::contains).forEach { tag ->
             compose.onNodeWithTag(tag).assertIsNotEnabled()

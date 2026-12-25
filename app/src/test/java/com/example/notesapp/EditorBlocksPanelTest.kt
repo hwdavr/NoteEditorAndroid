@@ -54,7 +54,7 @@ class EditorBlocksPanelTest {
         assertEquals(listOf(true), opened)
     }
 
-    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161
+    // state:editor-blocks-panel note-editor#AC-160 note-editor#AC-161 document-blocks#AC-001
     @Test
     fun eachBasicTileAsksForItsType() {
         show(blocksReady().copy(blocksPanelOpen = true))
@@ -88,7 +88,7 @@ class EditorBlocksPanelTest {
         assertEquals(1, converted)
     }
 
-    // state:editor-blocks-panel-advanced note-editor#AC-187
+    // state:editor-blocks-panel-advanced note-editor#AC-187 document-blocks#AC-001
     @Test
     fun advancedBlocksAreShownDisabled() {
         show(blocksReady().copy(blocksPanelOpen = true))

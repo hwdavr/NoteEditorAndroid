@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -539,6 +540,15 @@ class NoteEditorSyncJourneyTest {
         assertEquals("A failed action sends no second request", 1, notes.changes().size)
     }
 
+    // A closed toggle hides the body lines after it, up to the next typed line.
+    private fun hiddenByToggle(case: JSONObject, line: Int): Boolean {
+        val types = case.optJSONArray("types") ?: return false
+        val closed = case.optJSONArray("closed") ?: return false
+        if (!types.isNull(line)) return false
+        val toggle = (line - 1 downTo 0).firstOrNull { !types.isNull(it) } ?: return false
+        return (0 until closed.length()).any { closed.getInt(it) == toggle }
+    }
+
     // TC-US-2-10: note-editor#AC-040 note-editor#AC-110. Stored formula content reopens and renders its source.
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -556,7 +566,9 @@ class NoteEditorSyncJourneyTest {
                 val lines = JSONArray(case.getJSONArray("lines").toString())
                 for (line in 0 until lines.length()) {
                     val text = lines.getString(line)
-                    if (text.isNotEmpty() && !text.contains(FORMULA_PLACEHOLDER)) {
+                    if (hiddenByToggle(case, line)) {
+                        compose.onNodeWithTag(EDITOR_BODY).assert(!hasText(text, substring = true))
+                    } else if (text.isNotEmpty() && !text.contains(FORMULA_PLACEHOLDER)) {
                         compose.onNodeWithTag(EDITOR_BODY).assertTextContains(text, substring = true)
                     }
                 }
