@@ -109,6 +109,65 @@ class NoteChecklistJourneyTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
     }
 
+    // note-editor#AC-160 note-editor#AC-171 keyboard-open:editor_body
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun backspaceFromTheOnScreenKeyboardEndsAHeadingOnTheFirstLine() {
+        openGroceries()
+        focusAtEnd()
+        chooseBlock("editor_block_heading_1")
+        focusAt(0)
+
+        val connection = inputConnection()
+        compose.runOnUiThread { connection.deleteSurroundingText(1, 0) }
+
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithTag("editor_line_heading_1").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag(BODY).assertTextContains("Milk, eggs, bread")
+    }
+
+    // note-editor#AC-174 note-editor#AC-177 note-editor#AC-178 keyboard-open:editor_body
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun aDeleteFromTheKeyboardOpensAClosedToggleAndKeepsItsLines() {
+        openGroceries()
+        focusAtEnd()
+        chooseBlock("editor_block_toggle")
+        focusAt("Milk, eggs, bread".length)
+        type("\n")
+        type("Hidden")
+        compose.onNodeWithTag("editor_toggle").performClick()
+        compose.waitUntil(WAIT_MILLIS) { toggleState() == "closed" }
+        focusAt("Milk, eggs, bread".length)
+
+        // A forward delete at the end of the toggle's text would join the first hidden line.
+        val connection = inputConnection()
+        compose.runOnUiThread { connection.deleteSurroundingText(0, 1) }
+
+        compose.waitUntil(WAIT_MILLIS) { toggleState() == "open" }
+        compose.onNodeWithTag(BODY).assertTextContains("Hidden", substring = true)
+    }
+
+    private fun chooseBlock(tile: String) {
+        compose.onNodeWithTag("editor_tool_add").performClick()
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.onNodeWithTag(tile).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun focusAt(offset: Int) {
+        compose.onNodeWithTag(BODY).performClick()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(offset))
+        compose.waitForIdle()
+    }
+
+    private fun toggleState() =
+        compose.onNodeWithTag("editor_toggle").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
     private fun endsTheFirstItem(backspace: () -> Unit) {
         openGroceries()
         focusAtEnd()
