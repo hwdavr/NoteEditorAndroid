@@ -6,7 +6,10 @@ import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.endBlock
 import com.example.notesapp.domain.notes.editor.richtext.endBlockAtStart
+import com.example.notesapp.domain.notes.editor.richtext.outOfHiddenLines
+import com.example.notesapp.domain.notes.editor.richtext.revealInstead
 import com.example.notesapp.domain.notes.editor.richtext.toggleChecklist
+import com.example.notesapp.domain.notes.editor.richtext.toggleOpen
 import com.example.notesapp.domain.notes.editor.richtext.toggleTick
 import com.example.notesapp.domain.notes.editor.richtext.withBlockType
 
@@ -33,6 +36,28 @@ internal class EditorChecklistActions(
         val state = current()
         if (accepting()) apply(state, state.body.withBlockType(state.selection, type))
         showPanel(false)
+    }
+
+    // A toggle's arrow. A note that cannot be changed opens and closes on screen only. The cursor leaves lines that
+    // are about to be hidden.
+    fun toggleOpen(lineStart: Int) {
+        val state = current()
+        val body = state.body.toggleOpen(lineStart)
+        val selection = body.outOfHiddenLines(state.selection)
+        val moved = state.copy(selection = selection)
+        when {
+            !accepting() -> update(moved.copy(body = body))
+            selection == state.selection -> apply(state, body)
+            else -> commit(state, StyledEdit(body, selection, state.typingOverride))
+        }
+    }
+
+    // An edit that would delete or join hidden text opens the toggle and is not made.
+    fun revealInstead(text: String, selection: TextSelection): Boolean {
+        val state = current()
+        val opened = state.body.revealInstead(state.selection, text, selection) ?: return false
+        commit(state, StyledEdit(opened, state.selection, state.typingOverride))
+        return true
     }
 
     fun tick(lineStart: Int) {

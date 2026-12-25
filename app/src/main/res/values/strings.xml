@@ -812,4 +812,6 @@
     <string name="editor_format_body_description">Body, remove formatting</string>
     <string name="editor_format_state_active">active</string>
     <string name="editor_format_state_inactive">inactive</string>
+    <string name="editor_toggle_open">open</string>
+    <string name="editor_toggle_closed">closed</string>
 </resources>

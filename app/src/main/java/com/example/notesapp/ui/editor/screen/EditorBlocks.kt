@@ -1,6 +1,8 @@
 package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,9 +23,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -334,5 +339,37 @@ internal fun BlockAccessibilityNodes(
                 .semantics(mergeDescendants = true) { contentDescription = description }
                 .testTag(line.look.tag)
         )
+    }
+}
+
+/** The arrow of every toggle, over the one drawn for it: as large as a checkbox's target, and never disabled. */
+@Composable
+internal fun ToggleArrows(
+    styled: StyledText,
+    transformation: StyledTextTransformation,
+    layout: TextLayoutResult?,
+    onToggle: (Int) -> Unit
+) {
+    val density = LocalDensity.current
+    styled.blocks.filter { it.type == BlockType.TOGGLE }.forEach { block ->
+        val target = layout?.let { transformation.checkboxTarget(block, it, density) } ?: return@forEach
+        val text = styled.spokenLine(block.start)
+        val state = stringResource(if (block.open) R.string.editor_toggle_open else R.string.editor_toggle_closed)
+        key(block.start) {
+            Box(
+                Modifier.absoluteOffset { IntOffset(target.left.roundToInt(), target.top.roundToInt()) }
+                    .size(with(density) { target.width.toDp() }, with(density) { target.height.toDp() })
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button
+                    ) { onToggle(block.start) }
+                    .semantics {
+                        contentDescription = text
+                        stateDescription = state
+                    }
+                    .testTag("editor_toggle")
+            )
+        }
     }
 }

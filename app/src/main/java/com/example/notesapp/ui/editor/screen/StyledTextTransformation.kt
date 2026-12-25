@@ -22,6 +22,8 @@ import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.hiddenLines
+import com.example.notesapp.domain.notes.editor.richtext.hidesCharacter
 import com.example.notesapp.domain.notes.editor.richtext.lineStart
 import com.example.notesapp.domain.notes.editor.richtext.lineText
 import com.example.notesapp.domain.notes.editor.richtext.linkOn
@@ -121,7 +123,9 @@ internal class StyledTextTransformation(
     private val formulaMapping by lazy(LazyThreadSafetyMode.NONE) {
         FormulaOffsetMapping(styled.formulas.map(::displayFor))
     }
-    private val shown by lazy(LazyThreadSafetyMode.NONE) { indented(withFormulas()) }
+    private val shown by lazy(LazyThreadSafetyMode.NONE) {
+        withoutHidden(indented(withFormulas()))
+    }
 
     // Room above and below a typed line's text, so a one-line block is as tall as its row.
     private fun padding(metrics: BlockMetrics): Float =
@@ -140,7 +144,8 @@ internal class StyledTextTransformation(
 
     fun formulaAt(displayOffset: Int): Int? = styled.formulas.firstOrNull { formula ->
         val start = transformedOffset(formula.offset)
-        displayOffset in start until maxOf(start + 1, transformedOffset(formula.offset + 1))
+        !styled.hidesCharacter(formula.offset) &&
+            displayOffset in start until maxOf(start + 1, transformedOffset(formula.offset + 1))
     }?.offset
 
     // The link drawn under a point of the laid out text, found by the boxes of the characters beside it.
@@ -243,6 +248,22 @@ internal class StyledTextTransformation(
         return TransformedText(builder.toAnnotatedString(), IndentOffsetMapping(formulaMapping, inserted))
     }
 
+    // Takes the lines a closed toggle hides out of the shown text. The field's own text keeps them.
+    private fun withoutHidden(shown: TransformedText): TransformedText {
+        val cuts = styled.hiddenLines.map {
+            shown.offsetMapping.originalToTransformed(it.start) to shown.offsetMapping.originalToTransformed(it.end)
+        }
+        if (cuts.isEmpty()) return shown
+        val builder = AnnotatedString.Builder()
+        var copied = 0
+        cuts.forEach { (from, to) ->
+            builder.append(shown.text.subSequence(copied, from))
+            copied = to
+        }
+        builder.append(shown.text.subSequence(copied, shown.text.length))
+        return TransformedText(builder.toAnnotatedString(), CutOffsetMapping(shown.offsetMapping, cuts))
+    }
+
     private fun AnnotatedString.Builder.appendRoom(width: Float, above: Float, below: Float) {
         val start = length
         append(INDENT)
@@ -329,6 +350,23 @@ private class IndentOffsetMapping(
             before += it.length
         }
         return inner.transformedToOriginal(offset - before)
+    }
+}
+
+// Ranges taken out of the shown text. A place inside one is shown where it began.
+private class CutOffsetMapping(
+    private val inner: OffsetMapping,
+    private val cuts: List<Pair<Int, Int>>
+) : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int {
+        val shown = inner.originalToTransformed(offset)
+        return shown - cuts.sumOf { (from, to) -> (minOf(shown, to) - from).coerceAtLeast(0) }
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        var removed = 0
+        cuts.forEach { (from, to) -> if (offset > from - removed) removed += to - from }
+        return inner.transformedToOriginal(offset + removed)
     }
 }
 

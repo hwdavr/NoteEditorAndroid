@@ -194,4 +194,91 @@ class EditorViewModelChecklistTest {
         assertEquals(before, items(model))
         assertFalse(model.state.value.checklistActive)
     }
+
+    // "One" made a toggle over the Body line "Two".
+    private fun toggled(access: EditorContentAccess = EditorContentAccess.EDITABLE): EditorViewModel {
+        val model = open(access, second = null)
+        if (access == EditorContentAccess.EDITABLE) {
+            model.moveTo(TextSelection.cursor(0))
+            model.checklistActions.setType(BlockType.TOGGLE)
+        }
+        return model
+    }
+
+    private fun isOpen(model: EditorViewModel) = items(model).first().open
+
+    // note-editor#AC-174 note-editor#AC-180 note-editor#AC-181 note-editor#AC-182
+    @Test
+    fun closingAToggleIsASavedHistoryStepThatMovesTheCursorOut() {
+        val model = toggled()
+        model.moveTo(TextSelection.cursor(6))
+
+        model.checklistActions.toggleOpen(0)
+
+        assertFalse(isOpen(model))
+        assertEquals(TextSelection.cursor(3), model.state.value.selection)
+        assertFalse(store.records.getValue(ID).bodyBlocks.first().open)
+        model.replayHistory(false)
+        assertTrue(isOpen(model))
+        model.replayHistory(true)
+        assertFalse(isOpen(model))
+    }
+
+    // note-editor#AC-177
+    @Test
+    fun enterOnAClosedToggleOpensItAndAddsABodyLine() {
+        val model = toggled()
+        model.checklistActions.toggleOpen(0)
+        model.moveTo(TextSelection.cursor(3))
+
+        model.bodyEdited("One\n\nTwo", TextSelection.cursor(4))
+
+        assertEquals("One\n\nTwo", model.state.value.body.text)
+        assertTrue(isOpen(model))
+        assertEquals(1, items(model).size)
+    }
+
+    // note-editor#AC-178
+    @Test
+    fun aDeleteThatReachesHiddenTextOnlyOpensTheToggle() {
+        val model = toggled()
+        model.checklistActions.toggleOpen(0)
+        model.moveTo(TextSelection.cursor(3))
+        val token = model.state.value.replaceToken
+
+        model.bodyEdited("OneTwo", TextSelection.cursor(3))
+
+        assertEquals("One\nTwo", model.state.value.body.text)
+        assertTrue(isOpen(model))
+        assertTrue("the field shows the model's text again", model.state.value.replaceToken > token)
+    }
+
+    // note-editor#AC-179
+    @Test
+    fun aReadOnlyToggleOpensOnScreenOnly() {
+        coEvery { repository.load(ID, 1) } returns EditorNote(
+            ID,
+            "Plan",
+            "One\nTwo",
+            EditorContentAccess.READ_ONLY,
+            version = 1,
+            paragraphs = listOf(
+                NoteParagraph("p1", "One", block = LineBlock(0, type = BlockType.TOGGLE, open = false)),
+                NoteParagraph("p2", "Two")
+            )
+        )
+        val model = EditorViewModel(
+            EditorInitialNote(ID, access = EditorAccess.EDITABLE, isNew = false),
+            store.bound(FakeDraftAccount()),
+            LoadEditorNoteUseCase(repository),
+            NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
+            NativeFormulaValidator
+        )
+
+        model.checklistActions.toggleOpen(0)
+
+        assertTrue(isOpen(model))
+        assertTrue(store.records.isEmpty())
+        assertFalse(model.state.value.canUndo)
+    }
 }

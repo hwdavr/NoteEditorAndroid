@@ -101,12 +101,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
+import com.example.notesapp.domain.notes.editor.richtext.hidesCharacter
 import com.example.notesapp.domain.notes.editor.richtext.isTicked
-import com.example.notesapp.domain.notes.editor.richtext.todos
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorStatus
@@ -403,7 +404,7 @@ private fun BodyField(
             onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
-                .bodyTaps(marks, shown.todos, state.formatEnabled, editable, callbacks) { bodyLayout }
+                .bodyTaps(marks, shown.withMarkerButtons, state.formatEnabled, editable, callbacks) { bodyLayout }
                 .onFocusChanged { onFocus(it.isFocused) }
                 .onPreviewKeyEvent {
                     val available = editable && field.composition == null
@@ -432,6 +433,10 @@ private fun BodyField(
                     )
                     ChecklistBoxes(shown, marks, bodyLayout, state.formatEnabled, callbacks.tick)
                     BlockAccessibilityNodes(shown, marks, bodyLayout, fieldWidthPx)
+                    ToggleArrows(shown, marks, bodyLayout) {
+                        word.handOver()
+                        callbacks.toggleOpen(it)
+                    }
                     if (!state.formatEnabled) {
                         LinkAccessibilityNodes(shown, marks, bodyLayout, callbacks.openLink)
                     }
@@ -476,6 +481,10 @@ private fun lineBaseline(layout: TextLayoutResult, line: Int, measurer: TextMeas
     return layout.getLineBottom(line) - (alone.size.height - alone.firstBaseline)
 }
 
+// The typed lines whose marker takes a tap of its own.
+private val StyledText.withMarkerButtons: List<LineBlock>
+    get() = blocks.filter { it.type == BlockType.TODO || it.type == BlockType.TOGGLE }
+
 private val FORMULA_SCROLL_BAR = 6.dp
 
 @Composable
@@ -491,7 +500,7 @@ private fun FormulaPreviewOverlays(
     val formulaLabel = stringResource(R.string.editor_formula_action)
     val measurer = rememberTextMeasurer()
     styled.formulas.forEach { formula ->
-        val image = images[formula.offset] ?: return@forEach
+        val image = images[formula.offset]?.takeIf { !styled.hidesCharacter(formula.offset) } ?: return@forEach
         val transformedOffset = transformation.transformedOffset(formula.offset)
         val textLayout = layout?.takeIf { transformedOffset < it.layoutInput.text.length } ?: return@forEach
         val bounds = textLayout.getBoundingBox(transformedOffset)

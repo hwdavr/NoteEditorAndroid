@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.hidesCharacter
 import com.example.notesapp.ui.theme.AppColors
 import kotlin.math.roundToInt
 
@@ -95,7 +96,7 @@ internal fun LinkAccessibilityNodes(
     onOpen: (String) -> Unit
 ) {
     val density = LocalDensity.current
-    styled.links.forEach { link ->
+    styled.links.filterNot { styled.hidesCharacter(it.start) }.forEach { link ->
         val start = transformation.transformedOffset(link.start)
         val end = transformation.transformedOffset(link.end)
         val textLayout = layout?.takeIf { end <= it.layoutInput.text.length } ?: return@forEach

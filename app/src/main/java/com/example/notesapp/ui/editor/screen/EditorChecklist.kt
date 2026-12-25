@@ -72,7 +72,7 @@ internal fun StyledTextTransformation.isOnCheckbox(
 ): Boolean = items.any { checkboxTarget(it, layout, density)?.contains(point) == true }
 
 // From the edge of the screen to the item's text, centred on the item's first line.
-private fun StyledTextTransformation.checkboxTarget(
+internal fun StyledTextTransformation.checkboxTarget(
     item: LineBlock,
     layout: TextLayoutResult,
     density: Density

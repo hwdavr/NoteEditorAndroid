@@ -39,7 +39,9 @@ internal data class EditorCallbacks(
     val backspaceAtStart: () -> Boolean = { false },
     val blocksPanel: (Boolean) -> Unit = {},
     // Null is body text.
-    val blockType: (BlockType?) -> Unit = {}
+    val blockType: (BlockType?) -> Unit = {},
+    // Opens or closes the toggle whose line starts at the offset.
+    val toggleOpen: (Int) -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.

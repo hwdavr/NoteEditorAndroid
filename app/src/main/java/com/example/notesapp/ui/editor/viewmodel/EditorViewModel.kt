@@ -20,6 +20,7 @@ import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.canLink
 import com.example.notesapp.domain.notes.editor.richtext.isChecklist
 import com.example.notesapp.domain.notes.editor.richtext.linkAt
+import com.example.notesapp.domain.notes.editor.richtext.revealing
 import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
@@ -310,7 +311,8 @@ class EditorViewModel(
     // the cursor and ends a pending toggle; a changed text is an edit and the marks follow it (data-model.md section 2).
     fun bodyEdited(text: String, selection: TextSelection, pasted: Boolean = false) {
         val current = mutableState.value
-        if (!accepting || (!pasted && checklistActions.endBlock(text, selection))) return
+        if (!accepting || checklistActions.revealInstead(text, selection)) return
+        if (!pasted && checklistActions.endBlock(text, selection)) return
         val result = current.body.applyEdit(current.selection, text, selection, current.typingOverride, pasted)
         if (current.body == result.text && current.selection != selection) history.breakTypingRun()
         val kind = when {
@@ -369,10 +371,14 @@ class EditorViewModel(
             mutableState.value = current.copy(selection = next.selection, typingOverride = next.typingOverride)
             return
         }
-        if (kind != null) history.record(current.body, current.selection, next.body, next.selection, kind)
+        // A change never leaves the cursor in hidden lines. Undo and redo restore the toggles as they were.
+        val changed = kind != null && next.body != current.body
+        val body = if (changed) next.body.revealing(next.selection) else next.body
+        if (kind != null) history.record(current.body, current.selection, body, next.selection, kind)
         revision++
         mutableState.value = next.copy(
-            status = DraftStatus.WRITING, actionTarget = null, canUndo = history.canUndo, canRedo = history.canRedo
+            body = body, status = DraftStatus.WRITING, actionTarget = null,
+            canUndo = history.canUndo, canRedo = history.canRedo
         )
         viewModelScope.launch { if (persistPending()) synchronize() }
     }

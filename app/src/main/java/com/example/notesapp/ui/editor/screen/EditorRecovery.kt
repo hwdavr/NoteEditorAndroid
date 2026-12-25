@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.toggleOpen
 import com.example.notesapp.ui.editor.viewmodel.ConflictUi
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
@@ -255,9 +256,11 @@ internal fun ConflictDraft(
                         TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = spaced.family())
                     )
                     val room = rememberBlockRoom(style, widthPx)
-                    val shown = remember(conflict.draftBody, unavailable, supported, room) {
+                    // Toggles open and close here too, so that hidden lines can be read and copied.
+                    var body by remember(conflict.draftBody) { mutableStateOf(conflict.draftBody) }
+                    val shown = remember(body, unavailable, supported, room) {
                         StyledTextTransformation(
-                            conflict.draftBody,
+                            body,
                             unavailable,
                             fontSizePx = fontSizePx,
                             pxToSp = { px -> with(density) { px.toSp().value } },
@@ -270,7 +273,7 @@ internal fun ConflictDraft(
                     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                     Box(Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width }) {
                         Text(
-                            shown.filter(AnnotatedString(conflict.draftBody.text)).text,
+                            shown.filter(AnnotatedString(body.text)).text,
                             Modifier.pointerInput(shown) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -284,9 +287,10 @@ internal fun ConflictDraft(
                             style = style,
                             onTextLayout = { layout = it }
                         )
-                        BlockDecorations(conflict.draftBody, shown, layout, widthPx)
-                        ChecklistBoxes(conflict.draftBody, shown, layout, enabled = false, onTick = {})
-                        LinkAccessibilityNodes(conflict.draftBody, shown, layout, openLink)
+                        BlockDecorations(body, shown, layout, widthPx)
+                        ChecklistBoxes(body, shown, layout, enabled = false, onTick = {})
+                        ToggleArrows(body, shown, layout) { body = body.toggleOpen(it) }
+                        LinkAccessibilityNodes(body, shown, layout, openLink)
                     }
                 }
             }

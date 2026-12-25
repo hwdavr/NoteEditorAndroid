@@ -1,13 +1,19 @@
 package com.example.notesapp
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.sp
+import com.example.notesapp.domain.notes.editor.richtext.toggleOpen
 import com.example.notesapp.ui.editor.screen.BlockLook
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +67,32 @@ class EditorBlocksScreenTest {
             listOf("Toggle list, Open questions", "Toggle list, Last year's notes"),
             description("editor_line_toggle")
         )
+    }
+
+    // state:editor-blocks-more note-editor#AC-174 note-editor#AC-175 note-editor#AC-179
+    @Test
+    fun aToggleArrowSaysItsStateAndAClosedToggleDrawsNoLinesBelow() {
+        var state by mutableStateOf(blocksMore())
+        compose.setContent {
+            val toggle: (Int) -> Unit = { state = state.copy(body = state.body.toggleOpen(it)) }
+            EditorScreenContent(state, NO_OP.copy(toggleOpen = toggle))
+        }
+        compose.waitForIdle()
+        fun states() = compose.onAllNodesWithTag("editor_toggle").fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.StateDescription] }
+        fun calloutTop() = compose.onNodeWithTag("editor_line_callout").fetchSemanticsNode().boundsInRoot.top
+        assertEquals(listOf("open", "closed"), states())
+        val target = compose.onAllNodesWithTag("editor_toggle")[0].fetchSemanticsNode().boundsInRoot
+        assertEquals(44f to 32f, Math.round(target.width).toFloat() to Math.round(target.height).toFloat())
+        val before = calloutTop()
+
+        compose.onAllNodesWithTag("editor_toggle")[0].performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("closed", "closed"), states())
+        assertTrue(calloutTop() < before)
+        compose.onAllNodesWithTag("editor_toggle")[0].performClick()
+        compose.waitForIdle()
+        assertEquals(before, calloutTop(), 0.5f)
     }
 }
