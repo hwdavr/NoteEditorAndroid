@@ -53,12 +53,8 @@ internal class EditorChecklistActions(
     }
 
     // An edit that would delete or join hidden text opens the toggle and is not made.
-    fun revealInstead(text: String, selection: TextSelection): Boolean {
-        val state = current()
-        val opened = state.body.revealInstead(state.selection, text, selection) ?: return false
-        commit(state, StyledEdit(opened, state.selection, state.typingOverride))
-        return true
-    }
+    fun revealInstead(text: String, selection: TextSelection) =
+        showInstead { it.body.revealInstead(it.selection, text, selection) }
 
     fun tick(lineStart: Int) {
         val state = current()
@@ -74,10 +70,14 @@ internal class EditorChecklistActions(
     }
 
     // Enter in a blank item, or Backspace at an item's start: the item ends and the typed change is not made.
-    fun endBlock(text: String, selection: TextSelection): Boolean {
+    fun endBlock(text: String, selection: TextSelection) =
+        showInstead { it.body.endBlock(it.selection, text, selection) }
+
+    // Shows another body in place of a typed change, which is not made. False when there is none.
+    private fun showInstead(change: (EditorUiState) -> StyledText?): Boolean {
         val state = current()
-        val ended = state.body.endBlock(state.selection, text, selection) ?: return false
-        commit(state, StyledEdit(ended, state.selection, state.typingOverride))
+        val body = change(state) ?: return false
+        commit(state, StyledEdit(body, state.selection, state.typingOverride))
         return true
     }
 }
