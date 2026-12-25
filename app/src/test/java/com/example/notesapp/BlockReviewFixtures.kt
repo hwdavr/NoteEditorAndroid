@@ -37,7 +37,7 @@ private val MORE = listOf(
     Line("Do we tell beta users first?"),
     Line("Last year's notes", BlockType.TOGGLE, open = false),
     Line("The store review takes about a week, so submit early.", BlockType.CALLOUT),
-    Line("Small releases are easier to test.", BlockType.QUOTE),
+    Line("Small releases are easier to trust.", BlockType.QUOTE),
     Line("Said at the retro.", BlockType.QUOTE)
 )
 
@@ -55,7 +55,7 @@ private val READ_ONLY = listOf(
     Line("Freeze the design", BlockType.NUMBERED),
     Line("Book the demo room", BlockType.TODO),
     Line("Last year's notes", BlockType.TOGGLE, open = false),
-    Line("The store review takes about a week.", BlockType.CALLOUT)
+    Line("The store review takes about a week, so submit early.", BlockType.CALLOUT)
 )
 
 internal fun blocksReady(): EditorUiState = blocksState(READY)
