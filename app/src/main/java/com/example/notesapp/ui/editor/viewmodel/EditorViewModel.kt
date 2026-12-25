@@ -304,7 +304,7 @@ class EditorViewModel(
     // the cursor and ends a pending toggle; a changed text is an edit and the marks follow it (data-model.md section 2).
     fun bodyEdited(text: String, selection: TextSelection, pasted: Boolean = false) {
         val current = mutableState.value
-        if (!accepting || (!pasted && checklistActions.endItem(text, selection))) return
+        if (!accepting || (!pasted && checklistActions.endBlock(text, selection))) return
         val result = current.body.applyEdit(current.selection, text, selection, current.typingOverride, pasted)
         if (current.body == result.text && current.selection != selection) history.breakTypingRun()
         val kind = when {

@@ -7,6 +7,8 @@ import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.reconcileParagraphs
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -28,7 +30,7 @@ class NoteContentCodecTest {
     private val codec = NoteContentJsonCodec()
 
     // note-editor#AC-040 note-editor#AC-041 note-editor#AC-028 note-editor#AC-056 note-editor#AC-068
-    // note-editor#AC-133
+    // note-editor#AC-133 note-editor#AC-183 note-editor#AC-184 note-editor#AC-185
     @Test
     fun sharedContentClassificationCasesHold() {
         val scenarioFile = File("../../sharedContracts/test-scenarios/note-editor-content-classification.json")
@@ -41,12 +43,9 @@ class NoteContentCodecTest {
             if (case.getBoolean("editable")) {
                 val expected = case.getJSONArray("lines")
                 assertEquals(name, List(expected.length()) { expected.getString(it) }, read?.map { it.text })
-                val checked = case.optJSONArray("checked")
-                val ticks = expected.length().let { size ->
-                    List(size) { checked?.takeIf { array -> !array.isNull(it) }?.getBoolean(it) }
-                }
-                assertEquals(name, ticks, read?.map { it.checked })
-                assertEquals(name, ticks, codec.read(codec.write(checkNotNull(read)))?.map { it.checked })
+                val blocks = expectedBlocks(case, expected.length())
+                assertEquals(name, blocks, read?.map { it.block })
+                assertEquals(name, blocks, codec.read(codec.write(checkNotNull(read)))?.map { it.block })
                 case.optJSONArray("runs")?.let { assertEquals(name, expectedRuns(it), read?.map(::runsOf)) }
                 case.optJSONArray("links")?.let {
                     assertEquals(name, expectedLinks(it), read?.map(::linksOf))
@@ -141,6 +140,21 @@ class NoteContentCodecTest {
         }
         if (position < paragraph.text.length) runs.add(paragraph.text.substring(position) to emptyList())
         return runs
+    }
+
+    // types lists each line's stored type, null for body text; without it a listed tick still means a to-do.
+    private fun expectedBlocks(case: JSONObject, lines: Int): List<LineBlock?> {
+        val checked = case.optJSONArray("checked")
+        val types = case.optJSONArray("types")
+        val closed = case.optJSONArray("closed")
+        val closedLines = List(closed?.length() ?: 0) { closed?.getInt(it) }
+        return List(lines) { line ->
+            val tick = checked?.takeIf { !it.isNull(line) }?.getBoolean(line)
+            val name = types?.takeIf { !it.isNull(line) }?.getString(line)
+            val type = name?.let { checkNotNull(BlockType.fromStoredName(it)) }
+                ?: BlockType.TODO.takeIf { tick != null }
+            type?.let { LineBlock(0, tick ?: false, it, line !in closedLines) }
+        }
     }
 
     private fun expectedRuns(paragraphs: JSONArray) = List(paragraphs.length()) { line ->

@@ -1,6 +1,6 @@
 package com.example.notesapp
 
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -24,14 +24,14 @@ internal fun checklistReadOnly(): EditorUiState =
 
 internal fun checklistTyping(): EditorUiState {
     val state = checklistState(CHECKLIST_ITEMS + "")
-    return state.copy(selection = TextSelection.cursor(state.body.items.last().start), canUndo = true)
+    return state.copy(selection = TextSelection.cursor(state.body.blocks.last().start), canUndo = true)
 }
 
 private fun checklistState(items: List<String>): EditorUiState {
     val text = (listOf(CHECKLIST_INTRO) + items + CHECKLIST_LAST).joinToString("\n")
     var start = CHECKLIST_INTRO.length + 1
     val positions = items.mapIndexed { index, item ->
-        ChecklistItem(start, checked = index == 0).also { start += item.length + 1 }
+        LineBlock(start, checked = index == 0).also { start += item.length + 1 }
     }
     val bold = text.indexOf("Book")
     val marks = listOf(MarkSpan(bold, bold + "Book".length, MarkSet.of(Mark.BOLD)))
@@ -39,7 +39,7 @@ private fun checklistState(items: List<String>): EditorUiState {
         loading = false,
         access = EditorAccess.EDITABLE,
         title = "Launch plan",
-        body = StyledText.of(text, marks, items = positions),
+        body = StyledText.of(text, marks, blocks = positions),
         selection = TextSelection.cursor(text.length),
         status = DraftStatus.SAVED
     )

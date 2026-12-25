@@ -31,7 +31,7 @@ internal object DraftRecordJson {
         DraftMarksJson.put(record, "bodyMarks", content.bodyMarks)
         DraftFormulaJson.put(record, "bodyFormulas", content.bodyFormulas)
         DraftLinkJson.put(record, "bodyLinks", content.bodyLinks)
-        DraftItemJson.put(record, "bodyItems", content.bodyItems)
+        DraftItemJson.put(record, "bodyItems", content.bodyBlocks)
     }
 
     // The bytes to encrypt. A record over the cap cannot be stored; the failure is the one every write failure uses.

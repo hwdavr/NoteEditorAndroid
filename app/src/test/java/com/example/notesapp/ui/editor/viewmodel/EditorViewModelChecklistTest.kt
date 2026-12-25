@@ -10,7 +10,7 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.RemoteWrite
@@ -57,7 +57,10 @@ class EditorViewModelChecklistTest {
         "One\nTwo",
         access,
         version = 1,
-        paragraphs = listOf(NoteParagraph("p1", "One"), NoteParagraph("p2", "Two", checked = second))
+        paragraphs = listOf(
+            NoteParagraph("p1", "One"),
+            NoteParagraph("p2", "Two", block = second?.let { LineBlock(0, it) })
+        )
     )
 
     private fun open(
@@ -74,7 +77,7 @@ class EditorViewModelChecklistTest {
         )
     }
 
-    private fun items(model: EditorViewModel) = model.state.value.body.items
+    private fun items(model: EditorViewModel) = model.state.value.body.blocks
 
     // note-editor#AC-142 note-editor#AC-143 note-editor#AC-144 note-editor#AC-155
     @Test
@@ -85,13 +88,13 @@ class EditorViewModelChecklistTest {
 
         model.checklistActions.toggle()
 
-        assertEquals(listOf(ChecklistItem(4, false)), items(model))
+        assertEquals(listOf(LineBlock(4, false)), items(model))
         assertEquals(TextSelection.cursor(5), model.state.value.selection)
         assertTrue(model.state.value.checklistActive)
         model.checklistActions.toggle()
         assertTrue(items(model).isEmpty())
         model.replayHistory(false)
-        assertEquals(listOf(ChecklistItem(4, false)), items(model))
+        assertEquals(listOf(LineBlock(4, false)), items(model))
         model.replayHistory(false)
         assertTrue(items(model).isEmpty())
         assertFalse(model.state.value.canUndo)
@@ -108,7 +111,7 @@ class EditorViewModelChecklistTest {
 
         assertEquals(TextSelection.cursor(1), model.state.value.selection)
         assertEquals(token, model.state.value.replaceToken)
-        assertEquals(listOf(ChecklistItem(4, true)), store.records.getValue(ID).bodyItems)
+        assertEquals(listOf(LineBlock(4, true)), store.records.getValue(ID).bodyBlocks)
     }
 
     // note-editor#AC-150 note-editor#AC-151
@@ -153,7 +156,7 @@ class EditorViewModelChecklistTest {
         model.checklistActions.tick(4)
         model.checklistActions.toggle()
 
-        assertEquals(listOf(ChecklistItem(4, true)), before)
+        assertEquals(listOf(LineBlock(4, true)), before)
         assertEquals(before, items(model))
         assertFalse(model.state.value.checklistActive)
     }

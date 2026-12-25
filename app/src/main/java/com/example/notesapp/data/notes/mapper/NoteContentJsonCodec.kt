@@ -2,8 +2,10 @@ package com.example.notesapp.data.notes.mapper
 
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
@@ -20,9 +22,9 @@ import okio.Buffer
 
 private val DOCUMENT_KEYS = setOf("version", "blocks")
 private val BLOCK_KEYS = setOf("id", "type", "children", "checked")
+private val TOGGLE_KEYS = BLOCK_KEYS + "expanded"
 private val CHILD_KEYS = setOf("text", "marks")
 private const val PARAGRAPH = "paragraph"
-private const val CHECKBOX = "checkbox"
 private val LINK_KEYS = CHILD_KEYS + "linkTargetId" + "inlineId"
 
 // Stored content is editable only when saving it again, with the five marks it may carry, cannot lose anything.
@@ -50,12 +52,14 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
             linkedMapOf(
                 "version" to 1,
                 "blocks" to canonical.map {
-                    linkedMapOf(
+                    val block = linkedMapOf(
                         "id" to it.id,
                         "type" to blockType(it),
                         "children" to if (marked) runs(it) else listOf(child(it.text, MarkSet.EMPTY)),
-                        "checked" to (it.checked ?: false)
+                        "checked" to (it.block?.checked ?: false)
                     )
+                    if (it.block?.type == BlockType.TOGGLE) block["expanded"] = it.block.open
+                    block
                 }
             )
         )
@@ -82,12 +86,14 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
             appendText(body.length)
             if (children.isEmpty()) children.add(json.toJson(child("", MarkSet.EMPTY)))
             "{\"id\":${json.toJson(paragraph.id)},\"type\":\"${blockType(paragraph)}\",\"children\":[" +
-                children.joinToString(",") + "],\"checked\":${paragraph.checked ?: false}}"
+                children.joinToString(",") + "],\"checked\":${paragraph.block?.checked ?: false}" +
+                paragraph.block?.takeIf { it.type == BlockType.TOGGLE }?.let { ",\"expanded\":${it.open}" }.orEmpty() +
+                "}"
         }
         return "{\"version\":1,\"blocks\":[$blocks]}"
     }
 
-    private fun blockType(paragraph: NoteParagraph) = if (paragraph.checked == null) PARAGRAPH else CHECKBOX
+    private fun blockType(paragraph: NoteParagraph) = paragraph.block?.type?.storedName ?: PARAGRAPH
 
     private fun checkedFormulaPayload(source: String, raw: String): String {
         val payload = try {
@@ -180,9 +186,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
     }
 
     private fun paragraph(value: Any?, raw: String): NoteParagraph? {
-        val block = (value as? Map<*, *>)?.takeIf {
-            BLOCK_KEYS.containsAll(it.keys) && isLine(it["type"], it["checked"] ?: false)
-        }
+        val block = (value as? Map<*, *>)?.takeIf(::isLine)
         val id = (block?.get("id") as? String)?.takeIf { it.isNotBlank() }
         val children = block?.get("children") as? List<*>
         val rawChildren = try {
@@ -229,16 +233,28 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         }
         return if (valid) {
             val body = StyledText.of(text.toString(), spans, formulas, links)
-            val checked = if (block["type"] == CHECKBOX) block["checked"] == true else null
-            NoteParagraph(id, body.text, body.spans, body.formulas, body.links, checked)
+            NoteParagraph(id, body.text, body.spans, body.formulas, body.links, lineBlock(block))
         } else {
             null
         }
     }
 
-    // A paragraph is never ticked; a checklist item is ticked or not.
-    private fun isLine(type: Any?, checked: Any): Boolean =
-        (type == PARAGRAPH && checked == false) || (type == CHECKBOX && checked is Boolean)
+    // A line is body text or a basic block. Only a to-do is ticked, and only a toggle says whether it is open.
+    private fun isLine(block: Map<*, *>): Boolean {
+        val type = blockTypeOf(block)
+        val checked = block["checked"] ?: false
+        val keys = if (type == BlockType.TOGGLE) TOGGLE_KEYS else BLOCK_KEYS
+        return keys.containsAll(block.keys) &&
+            (block["type"] == PARAGRAPH || type != null) &&
+            (if (type == BlockType.TODO) checked is Boolean else checked == false) &&
+            ("expanded" !in block || block["expanded"] is Boolean)
+    }
+
+    private fun blockTypeOf(block: Map<*, *>): BlockType? = (block["type"] as? String)?.let(BlockType::fromStoredName)
+
+    private fun lineBlock(block: Map<*, *>): LineBlock? = blockTypeOf(block)?.let {
+        LineBlock(0, block["checked"] == true, it, block["expanded"] != false)
+    }
 
     // A child is text with at most the five known marks, each once, and optionally one note link; anything else is
     // not editable.

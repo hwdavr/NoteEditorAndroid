@@ -36,9 +36,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.spokenLine
+import com.example.notesapp.domain.notes.editor.richtext.todos
 import com.example.notesapp.ui.theme.AppColors
 import kotlin.math.roundToInt
 
@@ -95,7 +96,7 @@ internal fun ChecklistBoxes(
     onTick: (Int) -> Unit
 ) {
     val density = LocalDensity.current
-    styled.items.forEach { item ->
+    styled.todos.forEach { item ->
         val target = layout?.let { transformation.checkboxTarget(item, it, density) } ?: return@forEach
         key(item.start) {
             ItemCheckbox(item, styled.spokenLine(item.start), target, enabled) { onTick(item.start) }
@@ -105,7 +106,7 @@ internal fun ChecklistBoxes(
 
 /** True when a point of the text is on a checkbox, so a tap there is not also a tap on the text. */
 internal fun StyledTextTransformation.isOnCheckbox(
-    items: List<ChecklistItem>,
+    items: List<LineBlock>,
     layout: TextLayoutResult,
     point: Offset,
     density: Density
@@ -113,7 +114,7 @@ internal fun StyledTextTransformation.isOnCheckbox(
 
 // From the edge of the screen to the item's text, centred on the item's first line.
 private fun StyledTextTransformation.checkboxTarget(
-    item: ChecklistItem,
+    item: LineBlock,
     layout: TextLayoutResult,
     density: Density
 ): Rect? {
@@ -130,7 +131,7 @@ private fun StyledTextTransformation.checkboxTarget(
 }
 
 @Composable
-private fun ItemCheckbox(item: ChecklistItem, text: String, target: Rect, enabled: Boolean, onTick: () -> Unit) {
+private fun ItemCheckbox(item: LineBlock, text: String, target: Rect, enabled: Boolean, onTick: () -> Unit) {
     val density = LocalDensity.current
     // The box is at the outer edge of the text; what is left of the target reaches the edge of the screen.
     val rtl = target.left > 0

@@ -3,8 +3,8 @@ package com.example.notesapp.ui.editor.viewmodel
 import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
-import com.example.notesapp.domain.notes.editor.richtext.endItem
-import com.example.notesapp.domain.notes.editor.richtext.endItemAtStart
+import com.example.notesapp.domain.notes.editor.richtext.endBlock
+import com.example.notesapp.domain.notes.editor.richtext.endBlockAtStart
 import com.example.notesapp.domain.notes.editor.richtext.toggleChecklist
 import com.example.notesapp.domain.notes.editor.richtext.toggleTick
 
@@ -31,15 +31,15 @@ internal class EditorChecklistActions(
     // Backspace before the note's first character, which changes no text. False when there was no item to end.
     fun backspaceAtStart(): Boolean {
         val state = current()
-        val ended = state.body.endItemAtStart(state.selection)?.takeIf { accepting() } ?: return false
+        val ended = state.body.endBlockAtStart(state.selection)?.takeIf { accepting() } ?: return false
         apply(state, ended)
         return true
     }
 
     // Enter in a blank item, or Backspace at an item's start: the item ends and the typed change is not made.
-    fun endItem(text: String, selection: TextSelection): Boolean {
+    fun endBlock(text: String, selection: TextSelection): Boolean {
         val state = current()
-        val ended = state.body.endItem(state.selection, text, selection) ?: return false
+        val ended = state.body.endBlock(state.selection, text, selection) ?: return false
         commit(state, StyledEdit(ended, state.selection, state.typingOverride))
         return true
     }

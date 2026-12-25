@@ -71,7 +71,7 @@ class NoteSyncUseCase @Inject constructor(
         val known = acknowledged[key(drafts, noteId)]?.takeIf { (it.baseVersion ?: 0) >= (seed.baseVersion ?: 0) }
         val sync = current?.sync ?: known ?: seed
         val blankNewNote = sync.baseVersion == null && sync.pending == null && title.isBlank() && body.text.isBlank() &&
-            body.items.isEmpty()
+            body.blocks.isEmpty()
         if (blankNewNote) {
             if (current != null && !drafts.discard(noteId, current.generation)) {
                 throw DraftStoreException(DraftFailure.INVALID_INPUT)
@@ -166,7 +166,7 @@ class NoteSyncUseCase @Inject constructor(
                 bodyMarks = current.bodyMarks,
                 bodyFormulas = current.bodyFormulas,
                 bodyLinks = current.bodyLinks,
-                bodyItems = current.bodyItems
+                bodyBlocks = current.bodyBlocks
             )
             drafts.persist(noteId, resync(current, current.sync.copy(pending = pending)))
             pending
@@ -224,7 +224,7 @@ class NoteSyncUseCase @Inject constructor(
             val newer = current != null && (
                 current.title != request.title || current.body != request.body ||
                     current.bodyMarks != request.bodyMarks || current.bodyFormulas != request.bodyFormulas ||
-                    current.bodyLinks != request.bodyLinks || current.bodyItems != request.bodyItems
+                    current.bodyLinks != request.bodyLinks || current.bodyBlocks != request.bodyBlocks
                 )
             when {
                 current == null -> Unit
@@ -255,7 +255,7 @@ class NoteSyncUseCase @Inject constructor(
         body.spans,
         body.formulas,
         body.links,
-        body.items
+        body.blocks
     )
 
     // The same text and formatting under newer synchronization state.
@@ -267,7 +267,7 @@ class NoteSyncUseCase @Inject constructor(
         current.bodyMarks,
         current.bodyFormulas,
         current.bodyLinks,
-        current.bodyItems
+        current.bodyBlocks
     )
 
     // The earlier kept text and the conflicting draft, one after the other, each with its own formatting.
@@ -279,7 +279,7 @@ class NoteSyncUseCase @Inject constructor(
                 current.bodyMarks,
                 current.bodyFormulas,
                 current.bodyLinks,
-                current.bodyItems
+                current.bodyBlocks
             )
         }
         val shift = earlier.body.length + KEPT_SEPARATOR.length
@@ -287,8 +287,8 @@ class NoteSyncUseCase @Inject constructor(
         val formulas = earlier.bodyFormulas + current.bodyFormulas.map { it.copy(offset = it.offset + shift) }
         val links = earlier.bodyLinks +
             current.bodyLinks.map { LinkSpan(it.start + shift, it.end + shift, it.targetId) }
-        val items = earlier.bodyItems + current.bodyItems.map { it.copy(start = it.start + shift) }
-        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks, formulas, links, items)
+        val blocks = earlier.bodyBlocks + current.bodyBlocks.map { it.copy(start = it.start + shift) }
+        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks, formulas, links, blocks)
     }
 
     private suspend fun <T> locked(drafts: BoundEditorDraftUseCase, noteId: String, block: suspend () -> T): T =

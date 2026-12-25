@@ -6,7 +6,8 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
+import com.example.notesapp.domain.notes.editor.richtext.BlockType
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.styledBody
 import org.json.JSONArray
@@ -20,11 +21,11 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ChecklistDraftRecordTest {
-    private val items = listOf(ChecklistItem(0, true), ChecklistItem(5, false))
-    private val body = StyledText.of("Milk\nEggs\nLater", emptyList(), items = items)
+    private val blocks = listOf(LineBlock(0, true), LineBlock(5, false))
+    private val body = StyledText.of("Milk\nEggs\nLater", emptyList(), blocks = blocks)
     private val lines = listOf(
-        NoteParagraph("a", "Milk", checked = true),
-        NoteParagraph("b", "Eggs", checked = false),
+        NoteParagraph("a", "Milk", block = LineBlock(0, true)),
+        NoteParagraph("b", "Eggs", block = LineBlock(0, false)),
         NoteParagraph("c", "Later")
     )
 
@@ -34,10 +35,10 @@ class ChecklistDraftRecordTest {
         1,
         DraftSync(
             paragraphs = lines,
-            pending = PendingSave("T", body.text, "{}", lines, 1, bodyItems = items),
-            kept = KeptDraft("Old", body.text, bodyItems = items)
+            pending = PendingSave("T", body.text, "{}", lines, 1, bodyBlocks = blocks),
+            kept = KeptDraft("Old", body.text, bodyBlocks = blocks)
         ),
-        bodyItems = items
+        bodyBlocks = blocks
     )
 
     // note-editor#AC-158
@@ -47,7 +48,7 @@ class ChecklistDraftRecordTest {
 
         assertEquals(body, restored.styledBody)
         assertEquals(body, restored.sync.kept?.styledBody)
-        assertEquals(items, restored.sync.pending?.bodyItems)
+        assertEquals(blocks, restored.sync.pending?.bodyBlocks)
         assertEquals(lines, restored.sync.pending?.paragraphs)
         assertEquals(lines, restored.sync.paragraphs)
     }
@@ -72,5 +73,34 @@ class ChecklistDraftRecordTest {
             val record = DraftRecordJson.encode(draft()).put("bodyItems", JSONArray().put(item))
             assertThrows(Exception::class.java) { DraftRecordJson.decode(record) }
         }
+    }
+
+    // note-editor#AC-186
+    @Test
+    fun draftsKeepEveryBlockTypeAndTheStateOfAToggle() {
+        val types = BlockType.entries
+        val text = types.joinToString("\n") { it.storedName }
+        var start = 0
+        val typed = types.map { type ->
+            LineBlock(start, type == BlockType.TODO, type, type != BlockType.TOGGLE).also {
+                start += type.storedName.length + 1
+            }
+        }
+        val styled = StyledText.of(text, emptyList(), blocks = typed)
+        val paragraphs = typed.mapIndexed { index, block ->
+            NoteParagraph("p$index", block.type.storedName, block = block.copy(start = 0))
+        }
+        val draft = EditorDraft(
+            "T",
+            styled.text,
+            1,
+            DraftSync(paragraphs = paragraphs),
+            bodyBlocks = styled.blocks
+        )
+
+        val restored = DraftRecordJson.decode(DraftRecordJson.encode(draft))
+
+        assertEquals(styled, restored.styledBody)
+        assertEquals(paragraphs, restored.sync.paragraphs)
     }
 }

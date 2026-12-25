@@ -4,6 +4,7 @@ import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,7 +22,7 @@ internal object DraftSyncJson {
             DraftMarksJson.put(pending, "bodyMarks", it.bodyMarks)
             DraftFormulaJson.put(pending, "bodyFormulas", it.bodyFormulas)
             DraftLinkJson.put(pending, "bodyLinks", it.bodyLinks)
-            DraftItemJson.put(pending, "bodyItems", it.bodyItems)
+            DraftItemJson.put(pending, "bodyItems", it.bodyBlocks)
             record.put("pending", pending)
         }
         return record
@@ -43,7 +44,7 @@ internal object DraftSyncJson {
                 bodyMarks = marks.read(it, "bodyMarks", body),
                 bodyFormulas = DraftFormulaJson.read(it, "bodyFormulas", body),
                 bodyLinks = DraftLinkJson.read(it, "bodyLinks", body),
-                bodyItems = DraftItemJson.read(it, "bodyItems", body)
+                bodyBlocks = DraftItemJson.read(it, "bodyItems", body)
             )
         },
         conflict = record.optBoolean("conflict", false),
@@ -67,7 +68,7 @@ internal object DraftSyncJson {
             DraftMarksJson.put(item, "marks", it.spans)
             DraftFormulaJson.put(item, "formulas", it.formulas)
             DraftLinkJson.put(item, "links", it.links)
-            it.checked?.let { checked -> item.put("checked", checked) }
+            it.block?.let { block -> item.put("block", DraftItemJson.json(block)) }
             put(item)
         }
     }
@@ -81,7 +82,8 @@ internal object DraftSyncJson {
             marks.read(item, "marks", text),
             DraftFormulaJson.read(item, "formulas", text),
             DraftLinkJson.read(item, "links", text),
-            if (item.has("checked")) item.getBoolean("checked") else null
+            item.optJSONObject("block")?.let { block -> DraftItemJson.read(block, 0) }
+                ?: if (item.has("checked")) LineBlock(0, item.getBoolean("checked")) else null
         )
     }
 

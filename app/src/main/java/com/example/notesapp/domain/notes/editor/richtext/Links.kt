@@ -91,10 +91,10 @@ fun StyledText.insertLink(selection: TextSelection, title: String, targetId: Str
     }
     val end = if (low == high) low + (labelled.length - length) else high
     val links = labelled.links + LinkSpan(low, end, targetId)
-    val linked = StyledText.of(labelled.text, labelled.spans, labelled.formulas, links, labelled.items)
+    val linked = StyledText.of(labelled.text, labelled.spans, labelled.formulas, links, labelled.blocks)
     return StyledEdit(linked, TextSelection.cursor(end), null)
 }
 
 /** Removes the link that starts at [start]; its text and marks stay. */
 fun StyledText.removeLink(start: Int): StyledText =
-    StyledText.of(text, spans, formulas, links.filterNot { it.start == start }, items)
+    StyledText.of(text, spans, formulas, links.filterNot { it.start == start }, blocks)

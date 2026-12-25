@@ -1,7 +1,7 @@
 package com.example.notesapp.domain.notes.editor
 
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
@@ -14,8 +14,8 @@ data class NoteParagraph(
     val spans: List<MarkSpan> = emptyList(),
     val formulas: List<FormulaElement> = emptyList(),
     val links: List<LinkSpan> = emptyList(),
-    // The tick of a checklist item; null for a plain line.
-    val checked: Boolean? = null
+    // The type of a line that is not body text, with its start at 0; null for body text.
+    val block: LineBlock? = null
 ) {
     override fun toString(): String = "NoteParagraph(length=${text.length}, spans=${spans.size})"
 }
@@ -32,16 +32,16 @@ fun List<NoteParagraph>.toStyledText(): StyledText {
     val spans = ArrayList<MarkSpan>()
     val formulas = ArrayList<FormulaElement>()
     val links = ArrayList<LinkSpan>()
-    val items = ArrayList<ChecklistItem>()
+    val blocks = ArrayList<LineBlock>()
     var offset = 0
     forEach { paragraph ->
         paragraph.links.forEach { links.add(LinkSpan(it.start + offset, it.end + offset, it.targetId)) }
         paragraph.spans.forEach { spans.add(MarkSpan(it.start + offset, it.end + offset, it.marks)) }
         paragraph.formulas.forEach { formulas.add(it.copy(offset = it.offset + offset)) }
-        paragraph.checked?.let { items.add(ChecklistItem(offset, it)) }
+        paragraph.block?.let { blocks.add(it.copy(start = offset)) }
         offset += paragraph.text.length + 1
     }
-    return StyledText.of(joinToString("\n") { it.text }, spans, formulas, links, items)
+    return StyledText.of(joinToString("\n") { it.text }, spans, formulas, links, blocks)
 }
 
 private const val MAX_COMPARED_CELLS = 4_000_000
@@ -54,7 +54,7 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
     val lineLinks = splitByLine(lines, body.links, LinkSpan::start) { link, lineStart ->
         LinkSpan(link.start - lineStart, link.end - lineStart, link.targetId)
     }
-    val lineItems = splitByLine(lines, body.items, ChecklistItem::start) { item, _ -> item.checked }
+    val lineBlocks = splitByLine(lines, body.blocks, LineBlock::start) { block, _ -> block.copy(start = 0) }
     val anchors = unchangedPairs(previous.map { it.text }, lines) + (previous.size to lines.size)
     val result = ArrayList<NoteParagraph>(lines.size)
     var oldStart = 0
@@ -69,7 +69,7 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
                     lineSpans[newStart + offset],
                     lineFormulas[newStart + offset],
                     lineLinks[newStart + offset],
-                    lineItems[newStart + offset].firstOrNull()
+                    lineBlocks[newStart + offset].firstOrNull()
                 )
             )
         }
@@ -81,7 +81,7 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
                     lineSpans[newAnchor],
                     lineFormulas[newAnchor],
                     lineLinks[newAnchor],
-                    lineItems[newAnchor].firstOrNull()
+                    lineBlocks[newAnchor].firstOrNull()
                 )
             )
         }

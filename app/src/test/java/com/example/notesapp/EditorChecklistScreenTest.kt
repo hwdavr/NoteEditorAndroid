@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextDecoration
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
@@ -100,7 +100,7 @@ class EditorChecklistScreenTest {
         compose.onAllNodesWithTag("editor_checkbox")[1].performTouchInput { click(center) }
         compose.waitForIdle()
 
-        assertEquals(listOf(checklistReady().body.items[1].start), ticked)
+        assertEquals(listOf(checklistReady().body.blocks[1].start), ticked)
         assertTrue(selections.isEmpty())
         compose.onNodeWithTag("editor_body").assertIsNotFocused()
         val drawn = layout().layoutInput.text
@@ -143,7 +143,7 @@ class EditorChecklistScreenTest {
     // note-editor#AC-142
     @Test
     fun aBlankNoteThatIsOneItemShowsItsCheckboxAndNoPlaceholder() {
-        val body = StyledText.of("", emptyList(), items = listOf(ChecklistItem(0, false)))
+        val body = StyledText.of("", emptyList(), blocks = listOf(LineBlock(0, false)))
         show(checklistReady().copy(body = body, selection = TextSelection.cursor(0)))
 
         assertEquals(1, boxes().size)

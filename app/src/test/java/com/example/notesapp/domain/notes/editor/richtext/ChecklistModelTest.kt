@@ -38,7 +38,7 @@ class ChecklistModelTest {
         rows.forEachIndexed { index, row ->
             val expected = cases.getJSONObject(index).getJSONObject("expected")
             assertEquals(row.name, expected.getString("text"), row.after.text.text)
-            assertEquals(row.name, items(expected.getJSONArray("items")), row.after.text.items)
+            assertEquals(row.name, items(expected.getJSONArray("items")), row.after.text.blocks)
             assertEquals(row.name, selection(expected.getJSONObject("selection")), row.after.selection)
             if (expected.has("replacesField")) {
                 assertEquals(row.name, expected.getBoolean("replacesField"), row.replacesField)
@@ -64,13 +64,13 @@ class ChecklistModelTest {
     @Test
     fun typedLineBreaksInOneRunRestoreEveryTick() {
         val history = EditHistory { 0 }
-        val first = StyledText.of("abc", emptyList(), items = listOf(ChecklistItem(0, true)))
+        val first = StyledText.of("abc", emptyList(), blocks = listOf(LineBlock(0, true)))
         val second = first.applyEdit(cursor(0), "\nabc", cursor(1), null).text
         val third = second.applyEdit(cursor(1), "\n\nabc", cursor(2), null).text
         history.record(first, cursor(0), second, cursor(1), EditHistory.Kind.TYPING)
         history.record(second, cursor(1), third, cursor(2), EditHistory.Kind.TYPING)
 
-        assertEquals(listOf(false, false, true), third.items.map { it.checked })
+        assertEquals(listOf(false, false, true), third.blocks.map { it.checked })
         assertEquals(first, history.undo(third)?.text)
         assertEquals(third, history.redo(first)?.text)
     }
@@ -86,7 +86,7 @@ class ChecklistModelTest {
         )
         val ticked = body.toggleChecklist(cursor(1)).toggleTick(0)
 
-        assertEquals(listOf(ChecklistItem(0, true)), ticked.items)
+        assertEquals(listOf(LineBlock(0, true)), ticked.blocks)
         assertEquals(body.spans, ticked.spans)
         assertEquals(MarkSet.EMPTY, ticked.activeMarks(cursor(2), null))
         assertEquals(body, ticked.toggleChecklist(cursor(1)))
@@ -95,16 +95,16 @@ class ChecklistModelTest {
     // note-editor#AC-157
     @Test
     fun formulaAndLinkChangesKeepItems() {
-        val item = listOf(ChecklistItem(0, true))
-        val body = StyledText.of("ab", emptyList(), items = item)
+        val item = listOf(LineBlock(0, true))
+        val body = StyledText.of("ab", emptyList(), blocks = item)
         val formula = body.insertFormula(cursor(2), "x", "{}").text
         val linked = body.insertLink(cursor(2), "Plan", "n").text
 
-        assertEquals(item, formula.items)
-        assertEquals(item, formula.updateFormula(2, "y", "{}").items)
-        assertEquals(item, linked.items)
-        assertEquals(item, linked.removeLink(2).items)
-        assertEquals(item, body.toggle(Mark.BOLD, TextSelection(0, 2), null).text.items)
+        assertEquals(item, formula.blocks)
+        assertEquals(item, formula.updateFormula(2, "y", "{}").blocks)
+        assertEquals(item, linked.blocks)
+        assertEquals(item, linked.removeLink(2).blocks)
+        assertEquals(item, body.toggle(Mark.BOLD, TextSelection(0, 2), null).text.blocks)
     }
 
     // note-editor#AC-144
@@ -113,7 +113,7 @@ class ChecklistModelTest {
         val body = StyledText.of(
             "a\nb\nc",
             emptyList(),
-            items = listOf(ChecklistItem(0, true), ChecklistItem(2, false))
+            blocks = listOf(LineBlock(0, true), LineBlock(2, false))
         )
 
         assertTrue(body.isChecklist(TextSelection(0, 3)))
@@ -125,19 +125,19 @@ class ChecklistModelTest {
     // note-editor#AC-041
     @Test
     fun aLineKeepsItsIdentityWhenItBecomesAnItem() {
-        val previous = listOf(NoteParagraph("a", "one"), NoteParagraph("b", "two", checked = true))
+        val previous = listOf(NoteParagraph("a", "one"), NoteParagraph("b", "two", block = LineBlock(0, true)))
         val body = previous.toStyledText()
         val changed = body.toggleChecklist(cursor(0))
 
         val saved = reconcileParagraphs(previous, changed) { error("no new line") }
 
-        assertEquals(listOf(ChecklistItem(4, true)), body.items)
-        assertEquals(listOf(NoteParagraph("a", "one", checked = false), previous[1]), saved)
+        assertEquals(listOf(LineBlock(4, true)), body.blocks)
+        assertEquals(listOf(NoteParagraph("a", "one", block = LineBlock(0, false)), previous[1]), saved)
         assertEquals(changed, saved.toStyledText())
     }
 
     private fun row(case: JSONObject): Row {
-        val before = StyledText.of(case.getString("text"), emptyList(), items = items(case.getJSONArray("items")))
+        val before = StyledText.of(case.getString("text"), emptyList(), blocks = items(case.getJSONArray("items")))
         val selection = selection(case.getJSONObject("selection"))
         val args = case.getJSONObject("args")
         var replacesField: Boolean? = null
@@ -145,7 +145,7 @@ class ChecklistModelTest {
             "toggle" -> StyledEdit(before.toggleChecklist(selection), selection, null)
             "tick" -> StyledEdit(before.toggleTick(args.getInt("start")), selection, null)
             "backspaceAtStart" -> {
-                val ended = before.endItemAtStart(selection)
+                val ended = before.endBlockAtStart(selection)
                 replacesField = ended != null
                 StyledEdit(ended ?: before, selection, null)
             }
@@ -153,7 +153,7 @@ class ChecklistModelTest {
                 val text = args.getString("newText")
                 val next = selection(args.getJSONObject("newSelection"))
                 val pasted = args.getBoolean("pasted")
-                val ended = if (pasted) null else before.endItem(selection, text, next)
+                val ended = if (pasted) null else before.endBlock(selection, text, next)
                 replacesField = ended != null
                 ended?.let { StyledEdit(it, selection, null) } ?: before.applyEdit(selection, text, next, null, pasted)
             }
@@ -167,6 +167,6 @@ class ChecklistModelTest {
     private fun selection(value: JSONObject) = TextSelection(value.getInt("start"), value.getInt("end"))
 
     private fun items(array: JSONArray) = List(array.length()) {
-        ChecklistItem(array.getJSONObject(it).getInt("start"), array.getJSONObject(it).getBoolean("checked"))
+        LineBlock(array.getJSONObject(it).getInt("start"), array.getJSONObject(it).getBoolean("checked"))
     }
 }

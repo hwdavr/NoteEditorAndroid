@@ -99,11 +99,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
-import com.example.notesapp.domain.notes.editor.richtext.ChecklistItem
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.isTicked
+import com.example.notesapp.domain.notes.editor.richtext.todos
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorStatus
@@ -365,14 +366,14 @@ private fun BodyField(
     val clipboard = LocalClipboardManager.current
     val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
     // Backspace before the first character changes no text; it may still end the item the note starts with.
-    val endItemAtStart by rememberUpdatedState {
-        val atItem = editable && field.selection == TextRange.Zero && state.body.items.firstOrNull()?.start == 0
+    val endBlockAtStart by rememberUpdatedState {
+        val atItem = editable && field.selection == TextRange.Zero && state.body.blocks.firstOrNull()?.start == 0
         // A keyboard marks the word after the cursor as unfinished; the note gets that word before its item ends.
         if (atItem) word.handOver()
         atItem && callbacks.backspaceAtStart()
     }
     val platformInput = LocalTextInputService.current
-    val input = remember(platformInput) { platformInput?.let { EditorBackspaceInput(it) { endItemAtStart() } } }
+    val input = remember(platformInput) { platformInput?.let { EditorBackspaceInput(it) { endBlockAtStart() } } }
     CompositionLocalProvider(LocalClipboardManager provides pasteTracker, LocalTextInputService provides input) {
         BasicTextField(
             value = field,
@@ -391,18 +392,18 @@ private fun BodyField(
             onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
-                .bodyTaps(marks, shown.items, state.formatEnabled, editable, callbacks) { bodyLayout }
+                .bodyTaps(marks, shown.todos, state.formatEnabled, editable, callbacks) { bodyLayout }
                 .onFocusChanged { onFocus(it.isFocused) }
                 .onPreviewKeyEvent {
                     val available = editable && field.composition == null
-                    isBackspaceDown(it) && endItemAtStart() || handleEditorHistoryKey(it, callbacks, available)
+                    isBackspaceDown(it) && endBlockAtStart() || handleEditorHistoryKey(it, callbacks, available)
                 },
             decorationBox = { inner ->
                 Box(
                     Modifier.heightIn(min = 48.dp).fillMaxWidth().onSizeChanged { fieldWidthPx = it.width },
                     Alignment.TopStart
                 ) {
-                    if (field.text.isEmpty() && shown.items.isEmpty()) {
+                    if (field.text.isEmpty() && shown.blocks.isEmpty()) {
                         Text(
                             stringResource(R.string.editor_start_writing),
                             style = style.copy(color = AppColors.Secondary)
@@ -431,7 +432,7 @@ private fun BodyField(
 // and opens a tapped formula.
 private fun Modifier.bodyTaps(
     marks: StyledTextTransformation,
-    items: List<ChecklistItem>,
+    items: List<LineBlock>,
     formatEnabled: Boolean,
     editable: Boolean,
     callbacks: EditorCallbacks,

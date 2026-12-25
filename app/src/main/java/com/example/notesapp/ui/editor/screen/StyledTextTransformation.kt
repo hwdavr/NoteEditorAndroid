@@ -24,6 +24,7 @@ import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.lineStart
 import com.example.notesapp.domain.notes.editor.richtext.lineText
 import com.example.notesapp.domain.notes.editor.richtext.linkOn
+import com.example.notesapp.domain.notes.editor.richtext.todos
 import com.example.notesapp.ui.theme.AppColors
 
 // The look of a set of marks: bold, italic, underline and strikethrough as the type system has them, code monospace.
@@ -69,7 +70,7 @@ private fun StyledText.linkStyles(): List<Triple<Int, Int, SpanStyle>> = links.f
 }
 
 // A ticked item is dimmed and struck through, whatever its text already wears. An underlined part keeps its line.
-private fun StyledText.tickStyles(): List<Triple<Int, Int, SpanStyle>> = items.filter { it.checked }.flatMap { item ->
+private fun StyledText.tickStyles(): List<Triple<Int, Int, SpanStyle>> = blocks.filter { it.checked }.flatMap { item ->
     val end = item.start + lineText(item.start).length
     val underlined = spans.filter { Mark.UNDERLINE in it.marks }.map { it.start to it.end } +
         links.map { it.start to it.end }
@@ -180,7 +181,7 @@ internal class StyledTextTransformation(
         }
         styled.formulas.forEach { formula ->
             val image = displayFor(formula).image ?: return@forEach
-            val inItem = room != null && styled.items.any { it.start == styled.lineStart(formula.offset) }
+            val inItem = room != null && styled.todos.any { it.start == styled.lineStart(formula.offset) }
             val width = if (inItem) fieldWidthPx - (room?.indentPx ?: 0f).toInt() - 1 else fieldWidthPx
             reserve(builder, formulaMapping.originalToTransformed(formula.offset), image, width)
         }
@@ -190,11 +191,11 @@ internal class StyledTextTransformation(
     // Sets every shown line of an item in. A paragraph style would add a line of its own at each break, so the lines
     // are broken here where they wrap in the narrower width, and each begins with blank room as wide as the checkbox.
     private fun indented(text: AnnotatedString): TransformedText {
-        if (room == null || styled.items.isEmpty()) return TransformedText(text, formulaMapping)
+        if (room == null || styled.todos.isEmpty()) return TransformedText(text, formulaMapping)
         val builder = AnnotatedString.Builder()
         val inserted = ArrayList<Insertion>()
         var copied = 0
-        styled.items.forEach { item ->
+        styled.todos.forEach { item ->
             val start = formulaMapping.originalToTransformed(item.start)
             val end = formulaMapping.originalToTransformed(item.start + styled.lineText(item.start).length)
             val starts = listOf(0) + room.lineStarts(text.subSequence(start, end))
