@@ -56,18 +56,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
@@ -82,6 +80,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextInputService
 import androidx.compose.ui.platform.testTag
@@ -133,6 +132,10 @@ internal fun EditorScreenContent(
     val keyboard = LocalSoftwareKeyboardController.current
     // The panel takes the keyboard's place. The body keeps its focus, and so its selection.
     LaunchedEffect(state.blocksPanelShown) { if (state.blocksPanelShown) keyboard?.hide() }
+    // A type picked there also brings back a keyboard that Add replaced (note-editor#AC-161).
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    var keyboardBeforePanel by remember { mutableStateOf(false) }
     BackHandler(enabled = state.blocksPanelShown) { callbacks.blocksPanel(false) }
     // The insets keep the whole screen, and so the toolbar at its bottom, directly above the keyboard.
     Column(
@@ -144,13 +147,33 @@ internal fun EditorScreenContent(
         // The skeleton sits on the screen background; the note page on the surface.
         val pageColor = if (state.loading) AppColors.Background else AppColors.Surface
         Column(Modifier.weight(1f).fillMaxWidth().background(pageColor)) {
-            EditorBody(state, callbacks.after(word), word, bodyFocused) { bodyFocused = it }
+            val focusManager = LocalFocusManager.current
+            val wrapped = callbacks.after(word)
+            val blocksPanel = { open: Boolean ->
+                if (open) keyboardBeforePanel = ime.getBottom(density) > 0
+                wrapped.blocksPanel(open)
+            }
+            val blockType = { type: BlockType? ->
+                wrapped.blockType(type)
+                if (keyboardBeforePanel) keyboard?.show()
+            }
+            // The options sheet closes the keyboard, and it stays closed.
+            val code = wrapped.code.copy(
+                showOptions = {
+                    wrapped.code.showOptions(it)
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
+            )
+            val own = wrapped.copy(blocksPanel = blocksPanel, blockType = blockType, code = code)
+            EditorBody(state, own, word, bodyFocused) { bodyFocused = it }
         }
     }
     if (state.formulaSheet != null && !state.sessionEnded) {
         FormulaSheet(state.formulaSheet, callbacks, formulaImeInsets, formulaNavigationInsets)
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
+    if (state.codeSheet != null && !state.sessionEnded) CodeOptionsSheet(state, callbacks.code)
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
 }
 
@@ -213,10 +236,11 @@ private fun ColumnScope.EditorBody(
             callbacks.recover,
             callbacks.formulaRender,
             Modifier.weight(1f),
-            callbacks.openLink
+            callbacks.openLink,
+            DraftCards(state.copiedBlock, callbacks.code.showOptions)
         )
         else -> {
-            NotePage(state, callbacks, word, onBodyFocus, Modifier.weight(1f))
+            NotePage(state, callbacks, word, BodyFocus(bodyFocused, onBodyFocus), Modifier.weight(1f))
             val keyboardElsewhere = isKeyboardShown() && !bodyFocused && !state.blocksPanelShown
             if (state.conflict?.view != ConflictView.ERROR && !keyboardElsewhere) {
                 val link = state.linkAtCursor
@@ -224,7 +248,7 @@ private fun ColumnScope.EditorBody(
                     EditorLinkBar({ callbacks.openLink(link.targetId) }, callbacks.removeLink)
                 }
                 EditorToolbar(state, callbacks)
-                if (state.blocksPanelShown) EditorBlocksPanel(callbacks.blockType)
+                if (state.blocksPanelShown) EditorBlocksPanel(callbacks.blockType, callbacks.code.insert)
             }
         }
     }
@@ -257,7 +281,7 @@ private fun NotePage(
     state: EditorUiState,
     callbacks: EditorCallbacks,
     word: UnfinishedWord,
-    onBodyFocus: (Boolean) -> Unit,
+    focus: BodyFocus,
     modifier: Modifier
 ) {
     val latest = state.conflict?.view == ConflictView.LATEST
@@ -273,7 +297,7 @@ private fun NotePage(
             state.conflict?.view.let { it == null || it == ConflictView.LATEST }
         TitleField(state.title, callbacks.title, editable) { callbacks.blocksPanel(false) }
         Spacer(Modifier.height(3.dp))
-        BodyField(state, callbacks, word, editable, onBodyFocus)
+        NoteBody(state, callbacks, word, editable, focus)
         if (latest) {
             Spacer(Modifier.height(12.dp))
             ViewDraftButton { callbacks.recover(EditorRecovery.VIEW_DRAFT) }
@@ -309,12 +333,12 @@ private fun TitleField(value: String, onChange: (String) -> Unit, editable: Bool
 // moving a character. A change from the user is reported with its text and selection, and the field is reset only when
 // the model replaces the text itself (replaceToken). Pasted text arrives as plain text: only its characters are kept.
 @Composable
-private fun BodyField(
+internal fun BodyField(
     state: EditorUiState,
     callbacks: EditorCallbacks,
     word: UnfinishedWord,
     editable: Boolean,
-    onFocus: (Boolean) -> Unit
+    place: FieldPlace
 ) {
     // The latest version shown beside a kept draft is spaced as the recovery frames set it.
     val spacing = if (state.conflict?.view == ConflictView.LATEST) LineSpacing.RECOVERY else LineSpacing.EDITOR
@@ -362,38 +386,33 @@ private fun BodyField(
             room = room
         )
     }
+    val part = place.part
+    var focused by remember { mutableStateOf(false) }
     // Clearing the composing range keeps a second action from handing the same word over again.
-    SideEffect {
-        word.handOver = {
-            val cursor = TextRange(state.selection.start, state.selection.end)
-            val ahead = field.text != state.body.text || field.selection != cursor
-            if (editable && field.composition != null && ahead) {
-                callbacks.body(field.text, TextSelection(field.selection.start, field.selection.end))
-                field = field.copy(composition = null)
-            }
+    // Of the fields of a note with code, only the one with the cursor has a word to hand over.
+    HandOverUnfinished(word, part == null || focused) {
+        val cursor = TextRange(state.selection.start, state.selection.end)
+        val ahead = field.text != state.body.text || field.selection != cursor
+        if (editable && field.composition != null && ahead) {
+            callbacks.body(field.text, TextSelection(field.selection.start, field.selection.end))
+            field = field.copy(composition = null)
         }
     }
-    DisposableEffect(word) { onDispose { word.handOver = {} } }
     var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
     val pasteTracker = remember(clipboard) { EditorPasteTracker(clipboard) }
-    // Backspace before the first character changes no text; it may still end the item the note starts with.
-    val endBlockAtStart by rememberUpdatedState {
-        val atItem = editable && field.selection == TextRange.Zero && state.body.blocks.firstOrNull()?.start == 0
-        // A keyboard marks the word after the cursor as unfinished; the note gets that word before its item ends.
-        if (atItem) word.handOver()
-        atItem && callbacks.backspaceAtStart()
-    }
-    val platformInput = LocalTextInputService.current
-    val input = remember(platformInput) { platformInput?.let { EditorBackspaceInput(it) { endBlockAtStart() } } }
-    CompositionLocalProvider(LocalClipboardManager provides pasteTracker, LocalTextInputService provides input) {
+    val edges = rememberFieldEdges(state, callbacks, word, FieldEdge(part != null, editable)) { field }
+    CompositionLocalProvider(LocalClipboardManager provides pasteTracker, LocalTextInputService provides edges.input) {
         BasicTextField(
             value = field,
             onValueChange = { next ->
+                // A field without the cursor compares with its own last selection, not the model's.
+                val held = part == null || part.held
+                val previous = field.selection
                 field = if (next.annotatedString.spanStyles.isEmpty()) next else next.copy(AnnotatedString(next.text))
                 // A change of only the composing range is neither a text change nor a selection change.
                 val pasted = pasteTracker.consume()
-                val modelSelection = TextRange(state.selection.start, state.selection.end)
+                val modelSelection = if (held) TextRange(state.selection.start, state.selection.end) else previous
                 if (next.composition == null && (next.text != state.body.text || next.selection != modelSelection)) {
                     val selection = TextSelection(next.selection.start, next.selection.end)
                     if (pasted) callbacks.paste(next.text, selection) else callbacks.body(next.text, selection)
@@ -403,19 +422,25 @@ private fun BodyField(
             visualTransformation = marks,
             onTextLayout = { bodyLayout = it },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("editor_body")
+            modifier = Modifier.fillMaxWidth().then(place.spacing).focusRequester(place.focus).testTag("editor_body")
                 .bodyTaps(marks, shown.withMarkerButtons, state.formatEnabled, editable, callbacks) { bodyLayout }
-                .onFocusChanged { onFocus(it.isFocused) }
+                .onFocusChanged {
+                    if (it.isFocused != focused) {
+                        focused = it.isFocused
+                        place.onFocus(it.isFocused)
+                        if (it.isFocused) part?.selected?.invoke(field.selection)
+                    }
+                }
                 .onPreviewKeyEvent {
                     val available = editable && field.composition == null
-                    isBackspaceDown(it) && endBlockAtStart() || handleEditorHistoryKey(it, callbacks, available)
+                    edges.handles(it) || handleEditorHistoryKey(it, callbacks, available)
                 },
             decorationBox = { inner ->
                 Box(
-                    Modifier.heightIn(min = 48.dp).fillMaxWidth().onSizeChanged { fieldWidthPx = it.width },
+                    Modifier.heightIn(min = place.minHeight).fillMaxWidth().onSizeChanged { fieldWidthPx = it.width },
                     Alignment.TopStart
                 ) {
-                    if (field.text.isEmpty() && shown.blocks.isEmpty()) {
+                    if (part == null && field.text.isEmpty() && shown.blocks.isEmpty()) {
                         Text(
                             stringResource(R.string.editor_start_writing),
                             style = style.copy(color = AppColors.Secondary)

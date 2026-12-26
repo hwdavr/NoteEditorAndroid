@@ -35,8 +35,9 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 class EditorFormulaPlacementTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private fun body(vararg sources: String) = StyledText.of(
         sources.joinToString(separator = "", prefix = "A") { "\uFFFC " },

@@ -1,5 +1,6 @@
 package com.example.notesapp.data.notes.local.editor
 
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.DraftSync
@@ -50,12 +51,16 @@ class DraftRecordJsonTest {
                 "content",
                 listOf(NoteParagraph("a", "Hello world", listOf(MarkSpan(6, 11, MarkSet.of(Mark.CODE))))),
                 3,
-                bodyMarks = listOf(MarkSpan(6, 11, MarkSet.of(Mark.CODE)))
+                style = BodyStyle(marks = listOf(MarkSpan(6, 11, MarkSet.of(Mark.CODE))))
             ),
-            kept = KeptDraft("Old", "Lost words", listOf(MarkSpan(0, 4, MarkSet.of(Mark.ITALIC, Mark.UNDERLINE)))),
+            kept = KeptDraft(
+                "Old",
+                "Lost words",
+                style = BodyStyle(marks = listOf(MarkSpan(0, 4, MarkSet.of(Mark.ITALIC, Mark.UNDERLINE))))
+            ),
             dirty = true
         ),
-        listOf(MarkSpan(0, 5, bold), MarkSpan(6, 11, MarkSet.of(Mark.CODE)))
+        style = BodyStyle(marks = listOf(MarkSpan(0, 5, bold), MarkSpan(6, 11, MarkSet.of(Mark.CODE))))
     )
 
     // note-editor#AC-074 note-editor#AC-079
@@ -65,7 +70,7 @@ class DraftRecordJsonTest {
 
         val original = formatted()
         assertEquals(original.body, restored.body)
-        assertEquals(original.bodyMarks, restored.bodyMarks)
+        assertEquals(original.style.marks, restored.style.marks)
         assertEquals(original.sync.paragraphs, restored.sync.paragraphs)
         assertEquals(original.sync.pending, restored.sync.pending)
         assertEquals(original.sync.kept, restored.sync.kept)
@@ -77,14 +82,15 @@ class DraftRecordJsonTest {
         val formula = FormulaElement(1, "x^2", "{original payload}")
         val body = "a\uFFFCb"
         val paragraph = NoteParagraph("block", body, formulas = listOf(formula))
-        val pending = PendingSave("Title", body, "content", listOf(paragraph), 1, bodyFormulas = listOf(formula))
-        val kept = KeptDraft("Conflict", body, bodyFormulas = listOf(formula))
+        val style = BodyStyle(formulas = listOf(formula))
+        val pending = PendingSave("Title", body, "content", listOf(paragraph), 1, style = style)
+        val kept = KeptDraft("Conflict", body, style = BodyStyle(formulas = listOf(formula)))
         val draft = EditorDraft(
             "Title",
             body,
             2,
             DraftSync(paragraphs = listOf(paragraph), pending = pending, kept = kept),
-            bodyFormulas = listOf(formula)
+            style = BodyStyle(formulas = listOf(formula))
         )
         val restored = DraftRecordJson.decode(JSONObject(DraftRecordJson.encode(draft).toString()))
         assertEquals(draft.styledBody, restored.styledBody)
@@ -135,11 +141,11 @@ class DraftRecordJsonTest {
         val draft = DraftRecordJson.decode(golden)
 
         assertEquals("One\nTwo", draft.body)
-        assertTrue(draft.bodyMarks.isEmpty())
+        assertTrue(draft.style.marks.isEmpty())
         assertEquals(listOf("One", "Two"), draft.sync.paragraphs.map { it.text })
         assertTrue(draft.sync.paragraphs.all { it.spans.isEmpty() })
         assertEquals("Lost", draft.sync.kept?.body)
-        assertTrue(checkNotNull(draft.sync.pending).bodyMarks.isEmpty())
+        assertTrue(checkNotNull(draft.sync.pending).style.marks.isEmpty())
         assertTrue(ShadowLog.getLogsForTag(LOG_TAG).isEmpty())
         assertFalse("marks" in DraftRecordJson.encode(draft).toString().lowercase())
     }
@@ -190,7 +196,7 @@ class DraftRecordJsonTest {
             val draft = DraftRecordJson.decode(record)
 
             assertEquals(name, body, draft.body)
-            assertTrue(name, draft.bodyMarks.isEmpty())
+            assertTrue(name, draft.style.marks.isEmpty())
             assertEquals(name, 1, ShadowLog.getLogsForTag(LOG_TAG).size)
         }
     }
@@ -257,12 +263,16 @@ class DraftRecordJsonTest {
         val marks = List(30_000) { MarkSpan(it * 2, it * 2 + 1, bold) }
         val sized = DraftRecordJson.bytes(DraftRecordJson.encode(plain)).size
         assertTrue(sized <= MAX_RECORD_BYTES)
-        val formattedBytes = DraftRecordJson.encode(EditorDraft("T", body, 1, DraftSync(), marks)).toString().length
+        val formatted = EditorDraft("T", body, 1, DraftSync(), BodyStyle(marks = marks))
+        val formattedBytes = DraftRecordJson.encode(formatted).toString().length
         assertTrue(formattedBytes > MAX_RECORD_BYTES)
 
         assertEquals(
             DraftFailure.INVALID_INPUT,
-            failure { DraftRecordJson.bytes(DraftRecordJson.encode(EditorDraft("T", body, 1, DraftSync(), marks))) }
+            failure {
+                val over = EditorDraft("T", body, 1, DraftSync(), BodyStyle(marks = marks))
+                DraftRecordJson.bytes(DraftRecordJson.encode(over))
+            }
         )
     }
 

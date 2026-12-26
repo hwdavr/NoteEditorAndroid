@@ -38,8 +38,9 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorLineFontTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     // The font that spaces the lines is first in line: what it says about underlines and missing characters shows.
     @Test

@@ -80,7 +80,7 @@ private val BASIC = with(Icons.Outlined) {
     )
 }
 
-// Shown so the user knows of them; none can be used yet.
+// Code can be used; the others are shown so the user knows of them.
 private val ADVANCED = with(Icons.Outlined) {
     listOf(
         BlockTile(R.string.editor_block_code, Code, "editor_block_code"),
@@ -94,7 +94,7 @@ private val ADVANCED = with(Icons.Outlined) {
 
 /** The block types the Add tool offers, below the toolbar in the keyboard's place. */
 @Composable
-internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit) {
+internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit, onCode: () -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxWidth().height(PANEL_HEIGHT).background(AppColors.Surface)
@@ -109,7 +109,10 @@ internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit) {
             PanelTile(tile, enabled = true) { onPick(tile.type) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { PanelHeading(R.string.editor_advanced_blocks) }
-        items(ADVANCED) { tile -> PanelTile(tile, enabled = false) {} }
+        items(ADVANCED) { tile ->
+            val code = tile.label == R.string.editor_block_code
+            PanelTile(tile, enabled = code) { if (code) onCode() }
+        }
     }
 }
 

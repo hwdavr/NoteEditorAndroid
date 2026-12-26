@@ -560,13 +560,21 @@ class NoteEditorSyncJourneyTest {
             val case = cases.getJSONObject(index)
             val name = case.getString("name")
             compose.onNodeWithText(name).performScrollTo().performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(EDITOR_BODY), WAIT_MILLIS)
+            // A note that starts with a code block has no body field above it.
+            val field = hasTestTag(EDITOR_BODY) or hasTestTag("code_block_input")
+            compose.waitUntilAtLeastOneExists(field, WAIT_MILLIS)
+            val code = case.getString("content").contains(""""type":"code"""")
             if (case.getBoolean("editable")) {
                 compose.onAllNodesWithText("Editing unavailable").assertCountEquals(0)
                 val lines = JSONArray(case.getJSONArray("lines").toString())
                 for (line in 0 until lines.length()) {
                     val text = lines.getString(line)
-                    if (hiddenByToggle(case, line)) {
+                    if (code) {
+                        // Each block and each run of text lines is its own field.
+                        val shown = compose.onAllNodes(field).fetchSemanticsNodes()
+                            .joinToString("\n") { it.config[SemanticsProperties.EditableText].text }
+                        assertTrue("$name does not show $text in $shown", text in shown)
+                    } else if (hiddenByToggle(case, line)) {
                         compose.onNodeWithTag(EDITOR_BODY).assert(!hasText(text, substring = true))
                     } else if (text.isNotEmpty() && !text.contains(FORMULA_PLACEHOLDER)) {
                         compose.onNodeWithTag(EDITOR_BODY).assertTextContains(text, substring = true)

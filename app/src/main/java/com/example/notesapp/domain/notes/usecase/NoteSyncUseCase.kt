@@ -2,6 +2,7 @@ package com.example.notesapp.domain.notes.usecase
 
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.ItemsChanged
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.DraftSync
@@ -9,6 +10,7 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.bodyStyle
 import com.example.notesapp.domain.notes.editor.reconcileParagraphs
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -163,10 +165,7 @@ class NoteSyncUseCase @Inject constructor(
                 paragraphs = paragraphs,
                 expectedVersion = current.sync.baseVersion,
                 sortKey = sortKey,
-                bodyMarks = current.bodyMarks,
-                bodyFormulas = current.bodyFormulas,
-                bodyLinks = current.bodyLinks,
-                bodyBlocks = current.bodyBlocks
+                style = current.style
             )
             drafts.persist(noteId, resync(current, current.sync.copy(pending = pending)))
             pending
@@ -223,8 +222,7 @@ class NoteSyncUseCase @Inject constructor(
             acknowledged[key(drafts, noteId)] = saved
             val newer = current != null && (
                 current.title != request.title || current.body != request.body ||
-                    current.bodyMarks != request.bodyMarks || current.bodyFormulas != request.bodyFormulas ||
-                    current.bodyLinks != request.bodyLinks || current.bodyBlocks != request.bodyBlocks
+                    current.style != request.style
                 )
             when {
                 current == null -> Unit
@@ -252,10 +250,7 @@ class NoteSyncUseCase @Inject constructor(
         body.text,
         (current?.generation ?: 0) + 1,
         sync,
-        body.spans,
-        body.formulas,
-        body.links,
-        body.blocks
+        body.bodyStyle
     )
 
     // The same text and formatting under newer synchronization state.
@@ -264,10 +259,7 @@ class NoteSyncUseCase @Inject constructor(
         current.body,
         current.generation + 1,
         sync,
-        current.bodyMarks,
-        current.bodyFormulas,
-        current.bodyLinks,
-        current.bodyBlocks
+        current.style
     )
 
     // The earlier kept text and the conflicting draft, one after the other, each with its own formatting.
@@ -276,19 +268,23 @@ class NoteSyncUseCase @Inject constructor(
             return KeptDraft(
                 current.title,
                 current.body,
-                current.bodyMarks,
-                current.bodyFormulas,
-                current.bodyLinks,
-                current.bodyBlocks
+                current.style
             )
         }
         val shift = earlier.body.length + KEPT_SEPARATOR.length
-        val marks = earlier.bodyMarks + current.bodyMarks.map { MarkSpan(it.start + shift, it.end + shift, it.marks) }
-        val formulas = earlier.bodyFormulas + current.bodyFormulas.map { it.copy(offset = it.offset + shift) }
-        val links = earlier.bodyLinks +
-            current.bodyLinks.map { LinkSpan(it.start + shift, it.end + shift, it.targetId) }
-        val blocks = earlier.bodyBlocks + current.bodyBlocks.map { it.copy(start = it.start + shift) }
-        return KeptDraft(current.title, earlier.body + KEPT_SEPARATOR + current.body, marks, formulas, links, blocks)
+        val marks = earlier.style.marks +
+            current.style.marks.map { MarkSpan(it.start + shift, it.end + shift, it.marks) }
+        val formulas = earlier.style.formulas + current.style.formulas.map { it.copy(offset = it.offset + shift) }
+        val links = earlier.style.links +
+            current.style.links.map { LinkSpan(it.start + shift, it.end + shift, it.targetId) }
+        val blocks = earlier.style.blocks + current.style.blocks.map { it.copy(start = it.start + shift) }
+        // The same block can be in both texts; the later copy gets an identity of its own.
+        val taken = earlier.style.codes.map { it.id }.toSet()
+        val codes = earlier.style.codes + current.style.codes.map {
+            it.shifted(shift).copy(id = if (it.id in taken) UUID.randomUUID().toString() else it.id)
+        }
+        val body = earlier.body + KEPT_SEPARATOR + current.body
+        return KeptDraft(current.title, body, BodyStyle(marks, formulas, links, blocks, codes))
     }
 
     private suspend fun <T> locked(drafts: BoundEditorDraftUseCase, noteId: String, block: suspend () -> T): T =

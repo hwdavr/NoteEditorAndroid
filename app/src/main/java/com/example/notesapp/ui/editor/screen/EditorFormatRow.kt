@@ -102,7 +102,11 @@ internal fun EditorFormatRow(state: EditorUiState, callbacks: EditorCallbacks) {
     ) {
         CONTROLS.forEach { control ->
             val active = control.mark?.let { it in state.activeMarks }
-            val enabled = if (control.action == Action.LINK) state.linkEnabled else state.formatEnabled
+            val enabled = when (control.action) {
+                Action.LINK -> state.linkEnabled
+                Action.COLLAPSE -> state.formatEnabled
+                else -> state.textToolsEnabled
+            }
             FormatButton(control, active, enabled) {
                 when (control.action) {
                     Action.MARK -> control.mark?.let(callbacks.toggleMark)

@@ -6,8 +6,8 @@ import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 
-// One line of a note. The id survives edits so anything attached to the block stays attached. spans are marks over
-// this line's own text (offsets start at 0); no spans means plain text.
+// One line of a note, or one code block. The id survives edits so anything attached to the block stays attached.
+// spans are marks over this line's own text (offsets start at 0); no spans means plain text.
 data class NoteParagraph(
     val id: String,
     val text: String,
@@ -15,7 +15,9 @@ data class NoteParagraph(
     val formulas: List<FormulaElement> = emptyList(),
     val links: List<LinkSpan> = emptyList(),
     // The type of a line that is not body text, with its start at 0; null for body text.
-    val block: LineBlock? = null
+    val block: LineBlock? = null,
+    // Set for a code block, whose text is all its lines; it has none of the above.
+    val code: ParagraphCode? = null
 ) {
     override fun toString(): String = "NoteParagraph(length=${text.length}, spans=${spans.size})"
 }
@@ -41,20 +43,47 @@ fun List<NoteParagraph>.toStyledText(): StyledText {
         paragraph.block?.let { blocks.add(it.copy(start = offset)) }
         offset += paragraph.text.length + 1
     }
-    return StyledText.of(joinToString("\n") { it.text }, spans, formulas, links, blocks)
+    return StyledText.of(joinToString("\n") { it.text }, spans, formulas, links, blocks, codeRanges())
 }
 
 private const val MAX_COMPARED_CELLS = 4_000_000
 
 // Unchanged lines keep their id, edited lines keep it by position, new lines get new ids, removed lines drop theirs.
+// A code block keeps its own identity; only the lines of text are matched against the earlier lines of text.
 fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: () -> String): List<NoteParagraph> {
     val lines = body.text.split("\n")
-    val lineSpans = splitSpans(body, lines)
-    val lineFormulas = splitFormulas(body, lines)
-    val lineLinks = splitByLine(lines, body.links, LinkSpan::start) { link, lineStart ->
-        LinkSpan(link.start - lineStart, link.end - lineStart, link.targetId)
+    val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
+    val textLines = lines.indices.filter { body.codeAt(starts[it]) == null }
+    val matched = reconcileLines(previous.filter { it.code == null }, body, lines, textLines, newId).iterator()
+    return lines.indices.mapNotNull { index ->
+        val code = body.codeAt(starts[index])
+        when {
+            code == null -> matched.next()
+            code.start == starts[index] -> NoteParagraph(
+                code.id,
+                body.text.substring(code.start, code.end),
+                code = ParagraphCode(code.language)
+            )
+            else -> null
+        }
     }
-    val lineBlocks = splitByLine(lines, body.blocks, LineBlock::start) { block, _ -> block.copy(start = 0) }
+}
+
+private fun reconcileLines(
+    previous: List<NoteParagraph>,
+    body: StyledText,
+    allLines: List<String>,
+    textLines: List<Int>,
+    newId: () -> String
+): List<NoteParagraph> {
+    val lines = textLines.map { allLines[it] }
+    val lineSpans = splitSpans(body, allLines).slice(textLines)
+    val lineFormulas = splitFormulas(body, allLines).slice(textLines)
+    val lineLinks = splitByLine(allLines, body.links, LinkSpan::start) { link, lineStart ->
+        LinkSpan(link.start - lineStart, link.end - lineStart, link.targetId)
+    }.slice(textLines)
+    val lineBlocks = splitByLine(allLines, body.blocks, LineBlock::start) { block, _ -> block.copy(start = 0) }
+        .slice(textLines)
     val anchors = unchangedPairs(previous.map { it.text }, lines) + (previous.size to lines.size)
     val result = ArrayList<NoteParagraph>(lines.size)
     var oldStart = 0

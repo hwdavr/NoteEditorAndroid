@@ -1,6 +1,7 @@
 package com.example.notesapp.data.notes.local.editor
 
 import android.util.Log
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.EditorDraft
@@ -26,13 +27,22 @@ internal object DraftRecordJson {
         return record
     }
 
-    // Everything over the body text: marks, formulas, links and checklist items.
+    // Everything over the body text: marks, formulas, links, line types and code blocks.
     fun putStyles(record: JSONObject, content: StyledDraftContent) {
-        DraftMarksJson.put(record, "bodyMarks", content.bodyMarks)
-        DraftFormulaJson.put(record, "bodyFormulas", content.bodyFormulas)
-        DraftLinkJson.put(record, "bodyLinks", content.bodyLinks)
-        DraftItemJson.put(record, "bodyItems", content.bodyBlocks)
+        DraftMarksJson.put(record, "bodyMarks", content.style.marks)
+        DraftFormulaJson.put(record, "bodyFormulas", content.style.formulas)
+        DraftLinkJson.put(record, "bodyLinks", content.style.links)
+        DraftItemJson.put(record, "bodyItems", content.style.blocks)
+        DraftCodeJson.put(record, "bodyCodes", content.style.codes)
     }
+
+    fun readStyle(record: JSONObject, body: String, marks: DraftMarksReader) = BodyStyle(
+        marks.read(record, "bodyMarks", body),
+        DraftFormulaJson.read(record, "bodyFormulas", body),
+        DraftLinkJson.read(record, "bodyLinks", body),
+        DraftItemJson.read(record, "bodyItems", body),
+        DraftCodeJson.read(record, "bodyCodes", body)
+    )
 
     // The bytes to encrypt. A record over the cap cannot be stored; the failure is the one every write failure uses.
     fun bytes(record: JSONObject): ByteArray {
@@ -50,10 +60,7 @@ internal object DraftRecordJson {
             body,
             record.getLong("generation"),
             DraftSyncJson.read(record, marks),
-            marks.read(record, "bodyMarks", body),
-            DraftFormulaJson.read(record, "bodyFormulas", body),
-            DraftLinkJson.read(record, "bodyLinks", body),
-            DraftItemJson.read(record, "bodyItems", body)
+            readStyle(record, body, marks)
         )
         if (marks.dropped) Log.w(TAG, "Dropped unreadable formatting from a stored draft; the text is kept")
         return draft

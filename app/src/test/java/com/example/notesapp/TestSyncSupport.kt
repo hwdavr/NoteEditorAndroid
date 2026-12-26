@@ -1,5 +1,6 @@
 package com.example.notesapp
 
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
 import com.example.notesapp.domain.notes.editor.DraftEntry
 import com.example.notesapp.domain.notes.editor.DraftFailure
@@ -54,7 +55,7 @@ internal class InMemoryDraftStore : DraftStore {
         records[recordId] =
             EditorDraft(
                 draft.title, draft.body, draft.generation, draft.sync.copy(kept = null),
-                draft.bodyMarks, draft.bodyFormulas
+                style = BodyStyle(marks = draft.style.marks, formulas = draft.style.formulas)
             )
     }
 

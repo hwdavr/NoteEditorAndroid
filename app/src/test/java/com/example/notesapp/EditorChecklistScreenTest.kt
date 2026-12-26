@@ -38,8 +38,9 @@ private const val TOLERANCE = 4f
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorChecklistScreenTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private val ticked = mutableListOf<Int>()
     private var converted = 0

@@ -14,9 +14,11 @@ import androidx.compose.ui.text.input.TextInputSession
 /**
  * Hears a keyboard's request to delete the character before the cursor. Before the first character there is none, so
  * the field changes nothing and reports nothing; [endedItem] is asked first and takes the request when it returns true.
+ * [endedForward] does the same for a request to delete the character after the cursor, when there is none.
  */
 internal class EditorBackspaceInput(
     private val platform: TextInputService,
+    private val endedForward: () -> Boolean = { false },
     private val endedItem: () -> Boolean
 ) : TextInputService(UnusedPlatformInput) {
     override fun startInput(
@@ -29,7 +31,8 @@ internal class EditorBackspaceInput(
         imeOptions,
         { commands ->
             val taken = commands.any(::isBackspace) && endedItem()
-            onEditCommand(if (taken) commands.filterNot(::isBackspace) else commands)
+            val forward = commands.any(::isForwardDelete) && endedForward()
+            onEditCommand(commands.filterNot { taken && isBackspace(it) || forward && isForwardDelete(it) })
         },
         onImeActionPerformed
     )
@@ -41,6 +44,12 @@ private fun isBackspace(command: EditCommand): Boolean = when (command) {
     is BackspaceCommand -> true
     is DeleteSurroundingTextCommand -> command.lengthBeforeCursor > 0 && command.lengthAfterCursor == 0
     is DeleteSurroundingTextInCodePointsCommand -> command.lengthBeforeCursor > 0 && command.lengthAfterCursor == 0
+    else -> false
+}
+
+private fun isForwardDelete(command: EditCommand): Boolean = when (command) {
+    is DeleteSurroundingTextCommand -> command.lengthAfterCursor > 0 && command.lengthBeforeCursor == 0
+    is DeleteSurroundingTextInCodePointsCommand -> command.lengthAfterCursor > 0 && command.lengthBeforeCursor == 0
     else -> false
 }
 

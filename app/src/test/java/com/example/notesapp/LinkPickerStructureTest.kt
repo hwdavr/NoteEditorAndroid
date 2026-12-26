@@ -23,8 +23,9 @@ private const val CENTER_TOLERANCE_DP = 12f
 
 @RunWith(RobolectricTestRunner::class)
 class LinkPickerStructureTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private val picked = mutableListOf<String>()
     private val queries = mutableListOf<String>()

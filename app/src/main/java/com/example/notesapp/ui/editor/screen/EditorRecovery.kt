@@ -42,6 +42,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.codeText
+import com.example.notesapp.domain.notes.editor.richtext.parts
+import com.example.notesapp.domain.notes.editor.richtext.slice
 import com.example.notesapp.domain.notes.editor.richtext.toggleOpen
 import com.example.notesapp.ui.editor.viewmodel.ConflictUi
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
@@ -226,7 +231,8 @@ internal fun ConflictDraft(
     recover: (EditorRecovery) -> Unit,
     formulaRender: suspend (String, Float) -> FormulaImage?,
     modifier: Modifier,
-    openLink: (String) -> Unit = {}
+    openLink: (String) -> Unit = {},
+    cards: DraftCards = DraftCards()
 ) {
     val spaced = rememberSpacedFont(LineSpacing.RECOVERY)
     val clipboard = LocalClipboardManager.current
@@ -246,52 +252,23 @@ internal fun ConflictDraft(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(stringResource(R.string.editor_your_draft), color = AppColors.Secondary, fontSize = 14.sp)
+        val drawn = DraftDrawing(spaced, supported, openLink)
         CompositionLocalProvider(LocalClipboardManager provides copied) {
-            SelectionContainer {
+            val title: @Composable () -> Unit = {
+                Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+            if (conflict.draftBody.codes.isEmpty()) {
+                SelectionContainer {
+                    Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
+                        title()
+                        DraftText(conflict.draftBody, drawn)
+                    }
+                }
+            } else {
+                // Each text run and each block has its own selection.
                 Column(Modifier.testTag("editor_conflict_draft"), Arrangement.spacedBy(12.dp)) {
-                    Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    val unavailable = stringResource(R.string.editor_formula_unavailable)
-                    var widthPx by remember { mutableStateOf(0) }
-                    val style = LocalTextStyle.current.merge(
-                        TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = spaced.family())
-                    )
-                    val room = rememberBlockRoom(style, widthPx)
-                    // Toggles open and close here too, so that hidden lines can be read and copied.
-                    var body by remember(conflict.draftBody) { mutableStateOf(conflict.draftBody) }
-                    val shown = remember(body, unavailable, supported, room) {
-                        StyledTextTransformation(
-                            body,
-                            unavailable,
-                            fontSizePx = fontSizePx,
-                            pxToSp = { px -> with(density) { px.toSp().value } },
-                            lineSpacingEm = LineSpacing.RECOVERY.extraEm,
-                            sourceOnly = supported,
-                            spaced = spaced,
-                            room = room
-                        )
-                    }
-                    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                    Box(Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width }) {
-                        Text(
-                            shown.filter(AnnotatedString(body.text)).text,
-                            Modifier.pointerInput(shown) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                                    val slop = viewConfiguration.touchSlop
-                                    if (up != null && (up.position - down.position).getDistance() < slop) {
-                                        layout?.let { shown.linkUnder(it, up.position) }?.let { openLink(it.targetId) }
-                                    }
-                                }
-                            },
-                            style = style,
-                            onTextLayout = { layout = it }
-                        )
-                        BlockDecorations(body, shown, layout, widthPx)
-                        ChecklistBoxes(body, shown, layout, enabled = false, onTick = {})
-                        ToggleArrows(body, shown, layout) { body = body.toggleOpen(it) }
-                        LinkAccessibilityNodes(body, shown, layout, openLink)
-                    }
+                    SelectionContainer { title() }
+                    DraftParts(conflict.draftBody, drawn, cards)
                 }
             }
         }
@@ -311,6 +288,78 @@ internal fun ConflictDraft(
                 Modifier.weight(1f)
             )
         }
+    }
+}
+
+/** The cards of a kept draft: the one that says Copied, and how one opens its options. */
+internal class DraftCards(val copied: String? = null, val showOptions: (String) -> Unit = {})
+
+private class DraftDrawing(val spaced: SpacedFont, val supported: Set<Int>, val openLink: (String) -> Unit)
+
+@Composable
+private fun DraftParts(draft: StyledText, drawn: DraftDrawing, cards: DraftCards) {
+    draft.parts.forEach { part ->
+        val block = part.code
+        if (block == null) {
+            val text = remember(draft, part) { draft.slice(part) }
+            // A formula keeps reading as its source when the part before it has moved it.
+            val supported = drawn.supported.map { it - part.start }.toSet()
+            SelectionContainer { DraftText(text, DraftDrawing(drawn.spaced, supported, drawn.openLink)) }
+        } else {
+            val code = draft.codeText(block)
+            CodeCard(code, cards.copied == block.id, { cards.showOptions(block.id) }) {
+                var field by remember(code) { mutableStateOf(TextFieldValue(code)) }
+                CodeInput(field, { field = it }, editable = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftText(draft: StyledText, drawn: DraftDrawing) {
+    val density = LocalDensity.current
+    val fontSizePx = with(density) { 14.sp.toPx() }
+    val unavailable = stringResource(R.string.editor_formula_unavailable)
+    var widthPx by remember { mutableStateOf(0) }
+    val style = LocalTextStyle.current.merge(
+        TextStyle(color = AppColors.Text, fontSize = 14.sp, fontFamily = drawn.spaced.family())
+    )
+    val room = rememberBlockRoom(style, widthPx)
+    // Toggles open and close here too, so that hidden lines can be read and copied.
+    var body by remember(draft) { mutableStateOf(draft) }
+    val shown = remember(body, unavailable, drawn.supported, room) {
+        StyledTextTransformation(
+            body,
+            unavailable,
+            fontSizePx = fontSizePx,
+            pxToSp = { px -> with(density) { px.toSp().value } },
+            lineSpacingEm = LineSpacing.RECOVERY.extraEm,
+            sourceOnly = drawn.supported,
+            spaced = drawn.spaced,
+            room = room
+        )
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Box(Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width }) {
+        Text(
+            shown.filter(AnnotatedString(body.text)).text,
+            Modifier.pointerInput(shown) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                    val slop = viewConfiguration.touchSlop
+                    if (up != null && (up.position - down.position).getDistance() < slop) {
+                        layout?.let { shown.linkUnder(it, up.position) }?.let { drawn.openLink(it.targetId) }
+                    }
+                }
+            },
+            style = style,
+            onTextLayout = { layout = it }
+        )
+        BlockDecorations(body, shown, layout, widthPx)
+        ChecklistBoxes(body, shown, layout, enabled = false, onTick = {})
+        ToggleArrows(body, shown, layout) { body = body.toggleOpen(it) }
+        LinkAccessibilityNodes(body, shown, layout, drawn.openLink)
     }
 }
 

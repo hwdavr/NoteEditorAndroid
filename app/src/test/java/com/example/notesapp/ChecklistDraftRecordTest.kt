@@ -1,6 +1,7 @@
 package com.example.notesapp
 
 import com.example.notesapp.data.notes.local.editor.DraftRecordJson
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
@@ -35,10 +36,10 @@ class ChecklistDraftRecordTest {
         1,
         DraftSync(
             paragraphs = lines,
-            pending = PendingSave("T", body.text, "{}", lines, 1, bodyBlocks = blocks),
-            kept = KeptDraft("Old", body.text, bodyBlocks = blocks)
+            pending = PendingSave("T", body.text, "{}", lines, 1, style = BodyStyle(blocks = blocks)),
+            kept = KeptDraft("Old", body.text, style = BodyStyle(blocks = blocks))
         ),
-        bodyBlocks = blocks
+        style = BodyStyle(blocks = blocks)
     )
 
     // note-editor#AC-158
@@ -48,7 +49,7 @@ class ChecklistDraftRecordTest {
 
         assertEquals(body, restored.styledBody)
         assertEquals(body, restored.sync.kept?.styledBody)
-        assertEquals(blocks, restored.sync.pending?.bodyBlocks)
+        assertEquals(blocks, restored.sync.pending?.style?.blocks)
         assertEquals(lines, restored.sync.pending?.paragraphs)
         assertEquals(lines, restored.sync.paragraphs)
     }
@@ -95,7 +96,7 @@ class ChecklistDraftRecordTest {
             styled.text,
             1,
             DraftSync(paragraphs = paragraphs),
-            bodyBlocks = styled.blocks
+            style = BodyStyle(blocks = styled.blocks)
         )
 
         val restored = DraftRecordJson.decode(DraftRecordJson.encode(draft))

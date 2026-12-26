@@ -3,6 +3,7 @@ package com.example.notesapp
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.ItemsChanged
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.DraftSync
@@ -310,7 +311,7 @@ class NoteSyncUseCaseTest {
         val request = remote.saves.single()
         assertEquals(listOf("p1"), request.paragraphs.map { it.id })
         assertEquals(body.spans, request.paragraphs.single().spans)
-        assertEquals(body.spans, request.bodyMarks)
+        assertEquals(body.spans, request.style.marks)
         assertTrue(request.content.contains("\"marks\":[\"bold\"]"))
         assertTrue(store.records.isEmpty())
     }
@@ -328,8 +329,8 @@ class NoteSyncUseCaseTest {
         syncer.sync(drafts, ID).await()
 
         assertEquals(2, remote.saves.size)
-        assertTrue(remote.saves.first().bodyMarks.isEmpty())
-        assertEquals(formatted.spans, remote.saves.last().bodyMarks)
+        assertTrue(remote.saves.first().style.marks.isEmpty())
+        assertEquals(formatted.spans, remote.saves.last().style.marks)
         assertTrue(store.records.isEmpty())
     }
 
@@ -387,11 +388,11 @@ class NoteSyncUseCaseTest {
     fun combiningConflictDraftsShiftsAndRetainsBothFormulas() = runBlocking {
         val first = FormulaElement(0, "x", "first")
         val second = FormulaElement(0, "y", "second")
-        val earlier = KeptDraft("Plan", "\uFFFC", bodyFormulas = listOf(first))
+        val earlier = KeptDraft("Plan", "\uFFFC", style = BodyStyle(formulas = listOf(first)))
         val sync = DraftSync(1, conflict = true, kept = earlier)
-        store.records[ID] = EditorDraft("Plan", "\uFFFC", 1, sync, bodyFormulas = listOf(second))
+        store.records[ID] = EditorDraft("Plan", "\uFFFC", 1, sync, style = BodyStyle(formulas = listOf(second)))
         val kept = syncer.editLatest(drafts, ID, "Theirs", StyledText.plain("New"), RemoteNote("T", "New", 5))
-        assertEquals(listOf(first, second.copy(offset = 3)), kept?.bodyFormulas)
+        assertEquals(listOf(first, second.copy(offset = 3)), kept?.style?.formulas)
     }
 
     // note-editor#AC-079
@@ -399,9 +400,9 @@ class NoteSyncUseCaseTest {
     fun keptDraftsKeepTheirOwnFormattingWhenTwoAreCombined() = runBlocking {
         val first = MarkSpan(0, 5, MarkSet.of(Mark.BOLD))
         val second = MarkSpan(0, 6, MarkSet.of(Mark.ITALIC))
-        val earlier = KeptDraft("Plan", "First loss", listOf(first))
+        val earlier = KeptDraft("Plan", "First loss", style = BodyStyle(marks = listOf(first)))
         val sync = DraftSync(1, conflict = true, kept = earlier)
-        store.records[ID] = EditorDraft("Plan", "Second loss", 1, sync, listOf(second))
+        store.records[ID] = EditorDraft("Plan", "Second loss", 1, sync, style = BodyStyle(marks = listOf(second)))
 
         val kept = syncer.editLatest(
             drafts,
@@ -412,7 +413,7 @@ class NoteSyncUseCaseTest {
         )
 
         assertEquals("First loss\n\nSecond loss", kept?.body)
-        assertEquals(listOf(first, MarkSpan(12, 18, MarkSet.of(Mark.ITALIC))), kept?.bodyMarks)
+        assertEquals(listOf(first, MarkSpan(12, 18, MarkSet.of(Mark.ITALIC))), kept?.style?.marks)
     }
 
     @Test

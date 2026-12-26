@@ -1,6 +1,7 @@
 package com.example.notesapp
 
 import com.example.notesapp.data.notes.local.editor.DraftRecordJson
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
@@ -116,8 +117,8 @@ class EditorNoteLinkModelTest {
             "T",
             body.text,
             1,
-            DraftSync(kept = KeptDraft("Old", body.text, bodyLinks = body.links)),
-            bodyLinks = body.links
+            DraftSync(kept = KeptDraft("Old", body.text, style = BodyStyle(links = body.links))),
+            style = BodyStyle(links = body.links)
         )
 
         val restored = DraftRecordJson.decode(DraftRecordJson.encode(draft))

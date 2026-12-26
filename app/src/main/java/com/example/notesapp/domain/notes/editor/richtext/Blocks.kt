@@ -155,4 +155,4 @@ fun StyledText.endBlock(selection: TextSelection, newText: String, newSelection:
 
 private fun StyledText.withoutBlock(start: Int) = withBlocks(blocks.filterNot { it.start == start })
 
-private fun StyledText.withBlocks(blocks: List<LineBlock>) = StyledText.of(text, spans, formulas, links, blocks)
+private fun StyledText.withBlocks(blocks: List<LineBlock>) = StyledText.of(text, spans, formulas, links, blocks, codes)

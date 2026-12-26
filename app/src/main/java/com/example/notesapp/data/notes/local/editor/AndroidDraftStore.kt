@@ -99,7 +99,7 @@ class AndroidDraftStore @Inject constructor(
         container.records[recordId] =
             EditorDraft(
                 draft.title, draft.body, draft.generation, draft.sync.copy(kept = null),
-                draft.bodyMarks, draft.bodyFormulas
+                draft.style
             )
         write(subject, file, container)
     }

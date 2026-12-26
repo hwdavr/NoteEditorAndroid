@@ -118,7 +118,8 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
             viewModel.checklistActions::backspaceAtStart,
             viewModel.checklistActions::showPanel,
             viewModel.checklistActions::setType,
-            viewModel.checklistActions::toggleOpen
+            viewModel.checklistActions::toggleOpen,
+            code = codeCallbacks(viewModel)
         ),
         busy
     )
@@ -138,4 +139,24 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
             )
         )
     }
+}
+
+private fun codeCallbacks(viewModel: EditorViewModel): CodeCallbacks {
+    val code = viewModel.codeActions
+    return CodeCallbacks(
+        changed = code::partChanged,
+        selected = code::partSelected,
+        insert = code::insert,
+        remove = code::remove,
+        bodyLine = code::startBodyLine,
+        backspaceAtStart = code::backspaceAtStart,
+        deleteForwardAtEnd = code::deleteForwardAtEnd,
+        showOptions = code::showOptions,
+        dismissOptions = code::dismissOptions,
+        copied = code::copied,
+        focusMoved = code::focusMoved,
+        tick = { part, offset -> code.offsetIn(part, offset)?.let(viewModel.checklistActions::tick) },
+        toggleOpen = { part, offset -> code.offsetIn(part, offset)?.let(viewModel.checklistActions::toggleOpen) },
+        formulaOpen = { part, offset -> viewModel.formulaActions.open(offset?.let { code.offsetIn(part, it) }) }
+    )
 }

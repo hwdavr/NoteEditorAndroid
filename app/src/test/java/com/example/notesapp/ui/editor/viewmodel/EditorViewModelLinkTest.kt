@@ -87,7 +87,7 @@ class EditorViewModelLinkTest {
         val state = model.state.value
         assertEquals("Saved body\nNext", state.body.text)
         assertEquals(listOf(LinkSpan(6, 10, "other")), state.body.links)
-        assertEquals(state.body.links, store.records.getValue(ID).bodyLinks)
+        assertEquals(state.body.links, store.records.getValue(ID).style.links)
     }
 
     // note-editor#AC-008 note-editor#AC-132
@@ -120,7 +120,7 @@ class EditorViewModelLinkTest {
 
         assertEquals("Saved body\nNext", model.state.value.body.text)
         assertTrue(model.state.value.body.links.isEmpty())
-        assertTrue(store.records.getValue(ID).bodyLinks.isEmpty())
+        assertTrue(store.records.getValue(ID).style.links.isEmpty())
         model.replayHistory(false)
         assertEquals(listOf(LinkSpan(0, 5, "other")), model.state.value.body.links)
     }

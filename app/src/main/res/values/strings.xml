@@ -787,6 +787,13 @@
     <string name="editor_advanced_blocks">Advanced blocks</string>
     <string name="editor_block_text">Text</string>
     <string name="editor_block_code">Code</string>
+    <string name="editor_code_block_label">Code, %1$s</string>
+    <string name="editor_code_language_plain">Plain Text</string>
+    <string name="editor_code_options">Code options</string>
+    <string name="editor_code_copy">Copy</string>
+    <string name="editor_code_delete">Delete</string>
+    <string name="editor_code_copied">Copied</string>
+    <string name="editor_code_add_line">Add a line</string>
     <string name="editor_block_web_bookmark">Web bookmark</string>
     <string name="editor_block_mermaid">Mermaid</string>
     <string name="editor_block_bar_chart">Bar chart</string>

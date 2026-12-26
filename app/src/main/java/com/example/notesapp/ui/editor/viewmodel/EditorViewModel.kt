@@ -99,23 +99,34 @@ data class EditorUiState(
     // True once the note is known to exist remotely with nothing waiting to be sent.
     val synced: Boolean = false,
     // True while the favorite or archive failure dialog is up; like any dialog it hides the passive status.
-    val actionFailureShown: Boolean = false
+    val actionFailureShown: Boolean = false,
+    // The block whose options sheet is open, and the one whose card says Copied.
+    val codeSheet: String? = null,
+    val copiedBlock: String? = null,
+    // The field the screen is asked to move the cursor to.
+    val focusRequest: FocusRequest? = null
 ) {
     // The top-bar status and the draft banner, derived from the fields above.
     val display: EditorStatusDisplay get() = deriveEditorStatus(this)
 
+    // What the code cards on screen come from: the kept draft while it is shown.
+    val shownBody: StyledText get() = conflict?.takeIf { it.view == ConflictView.DRAFT }?.draftBody ?: body
+
+    // Code takes no formatting and nothing is added inside it; only Undo and Redo work there.
+    val textToolsEnabled: Boolean get() = formatEnabled && body.codeAt(selection.low) == null
+
     // Link needs an editable note and a place a link can go: one line, no formula or other link in the range.
-    val linkEnabled: Boolean get() = formatEnabled && body.canLink(selection)
+    val linkEnabled: Boolean get() = textToolsEnabled && body.canLink(selection)
 
     // The link the cursor is in, offered for Open and Remove while the note can be changed.
     val linkAtCursor: LinkSpan?
-        get() = if (formatEnabled && selection.start == selection.end) body.linkAt(selection.start) else null
+        get() = if (textToolsEnabled && selection.start == selection.end) body.linkAt(selection.start) else null
 
     // The Checklist tool shows as active while every line the cursor or selection touches is an item.
-    val checklistActive: Boolean get() = formatEnabled && body.isChecklist(selection)
+    val checklistActive: Boolean get() = textToolsEnabled && body.isChecklist(selection)
 
     // A note that stops being changeable has no panel to offer.
-    val blocksPanelShown: Boolean get() = blocksPanelOpen && formatEnabled
+    val blocksPanelShown: Boolean get() = blocksPanelOpen && textToolsEnabled
 
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
@@ -211,6 +222,17 @@ class EditorViewModel(
             update = { mutableState.value = it },
             apply = { current, body -> edit(current.copy(body = body), EditHistory.Kind.FORMAT) },
             commit = commit
+        )
+    }
+
+    internal val codeActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorCodeActions(
+            current = { mutableState.value },
+            update = { mutableState.value = it },
+            accepting = { accepting },
+            type = ::bodyEdited,
+            commit = commit,
+            scope = viewModelScope
         )
     }
 
@@ -362,6 +384,8 @@ class EditorViewModel(
                 replaceToken = ++replacements
             )
         )
+        // The change may lie in another field than the one with the cursor.
+        if (current.body.codes.isNotEmpty() || result.text.codes.isNotEmpty()) codeActions.moveFocus(false)
     }
 
     private fun edit(next: EditorUiState, kind: EditHistory.Kind? = null) {

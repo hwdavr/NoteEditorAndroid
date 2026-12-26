@@ -3,6 +3,7 @@ package com.example.notesapp.data.notes.local.editor
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.ParagraphCode
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import org.json.JSONArray
@@ -19,10 +20,7 @@ internal object DraftSyncJson {
             val pending = JSONObject().put("title", it.title).put("body", it.body).put("content", it.content)
                 .put("paragraphs", paragraphs(it.paragraphs)).put("expectedVersion", it.expectedVersion)
                 .put("parentId", it.parentId).put("sortKey", it.sortKey)
-            DraftMarksJson.put(pending, "bodyMarks", it.bodyMarks)
-            DraftFormulaJson.put(pending, "bodyFormulas", it.bodyFormulas)
-            DraftLinkJson.put(pending, "bodyLinks", it.bodyLinks)
-            DraftItemJson.put(pending, "bodyItems", it.bodyBlocks)
+            DraftRecordJson.putStyles(pending, it)
             record.put("pending", pending)
         }
         return record
@@ -41,10 +39,7 @@ internal object DraftSyncJson {
                 expectedVersion = it.optionalLong("expectedVersion"),
                 parentId = it.optionalString("parentId"),
                 sortKey = it.optionalString("sortKey"),
-                bodyMarks = marks.read(it, "bodyMarks", body),
-                bodyFormulas = DraftFormulaJson.read(it, "bodyFormulas", body),
-                bodyLinks = DraftLinkJson.read(it, "bodyLinks", body),
-                bodyBlocks = DraftItemJson.read(it, "bodyItems", body)
+                style = DraftRecordJson.readStyle(it, body, marks)
             )
         },
         conflict = record.optBoolean("conflict", false),
@@ -53,10 +48,7 @@ internal object DraftSyncJson {
             KeptDraft(
                 it.getString("title"),
                 body,
-                marks.read(it, "bodyMarks", body),
-                DraftFormulaJson.read(it, "bodyFormulas", body),
-                DraftLinkJson.read(it, "bodyLinks", body),
-                DraftItemJson.read(it, "bodyItems", body)
+                DraftRecordJson.readStyle(it, body, marks)
             )
         },
         dirty = record.optBoolean("dirty", true)
@@ -69,6 +61,7 @@ internal object DraftSyncJson {
             DraftFormulaJson.put(item, "formulas", it.formulas)
             DraftLinkJson.put(item, "links", it.links)
             it.block?.let { block -> item.put("block", DraftItemJson.json(block)) }
+            it.code?.let { code -> item.put("code", JSONObject().put("language", code.language)) }
             put(item)
         }
     }
@@ -83,7 +76,8 @@ internal object DraftSyncJson {
             DraftFormulaJson.read(item, "formulas", text),
             DraftLinkJson.read(item, "links", text),
             item.optJSONObject("block")?.let { block -> DraftItemJson.read(block, 0) }
-                ?: if (item.has("checked")) LineBlock(0, item.getBoolean("checked")) else null
+                ?: if (item.has("checked")) LineBlock(0, item.getBoolean("checked")) else null,
+            item.optJSONObject("code")?.let { code -> ParagraphCode(code.optionalString("language")) }
         )
     }
 

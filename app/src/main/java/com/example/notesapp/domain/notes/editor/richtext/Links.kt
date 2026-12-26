@@ -72,6 +72,7 @@ fun StyledText.linkOn(index: Int): LinkSpan? = links.firstOrNull { index >= it.s
 fun StyledText.canLink(selection: TextSelection): Boolean {
     val low = selection.low.coerceIn(0, length)
     val high = selection.high.coerceIn(low, length)
+    if (codeAt(low) != null) return false
     if (low == high) return links.none { low > it.start && low < it.end }
     return text.substring(low, high).none { it == '\n' || it == FORMULA_PLACEHOLDER } &&
         links.none { it.start < high && it.end > low }
@@ -91,10 +92,17 @@ fun StyledText.insertLink(selection: TextSelection, title: String, targetId: Str
     }
     val end = if (low == high) low + (labelled.length - length) else high
     val links = labelled.links + LinkSpan(low, end, targetId)
-    val linked = StyledText.of(labelled.text, labelled.spans, labelled.formulas, links, labelled.blocks)
+    val linked = StyledText.of(
+        labelled.text,
+        labelled.spans,
+        labelled.formulas,
+        links,
+        labelled.blocks,
+        labelled.codes
+    )
     return StyledEdit(linked, TextSelection.cursor(end), null)
 }
 
 /** Removes the link that starts at [start]; its text and marks stay. */
 fun StyledText.removeLink(start: Int): StyledText =
-    StyledText.of(text, spans, formulas, links.filterNot { it.start == start }, blocks)
+    StyledText.of(text, spans, formulas, links.filterNot { it.start == start }, blocks, codes)

@@ -1,8 +1,10 @@
 package com.example.notesapp.data.notes.local.editor
 
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
+import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
+import com.example.notesapp.domain.notes.editor.richtext.normalizeCodes
 import org.json.JSONObject
 
 // Line types of a draft record: [{"start":int,"checked":bool,"type":name,"open":bool}]. A to-do has no type and an open
@@ -38,5 +40,29 @@ internal object DraftItemJson {
         val open = if (value.has("open")) value.get("open") else true
         require(checked is Boolean && open is Boolean)
         return LineBlock(start, checked, type, open)
+    }
+}
+
+// Code ranges of a draft record: [{"id":string,"start":int,"end":int,"language":string}], language left out when the
+// stored block had none. Invalid ranges fail closed, as for links, so a block is never silently turned into text.
+internal object DraftCodeJson {
+    fun put(owner: JSONObject, key: String, codes: List<CodeRange>) {
+        owner.putEach(key, codes) {
+            JSONObject().put("id", it.id).put("start", it.start).put("end", it.end).put("language", it.language)
+        }
+    }
+
+    fun read(owner: JSONObject, key: String, text: String): List<CodeRange> =
+        owner.readEach(key, ::code).let { stored ->
+            normalizeCodes(text, stored).also { require(it.size == stored.size) }
+        }
+
+    private fun code(value: JSONObject): CodeRange {
+        val id = value.get("id")
+        val start = value.get("start")
+        val end = value.get("end")
+        val language = if (value.has("language")) value.getString("language") else null
+        require(id is String && id.isNotBlank() && start is Int && end is Int)
+        return CodeRange(id, start, end, language)
     }
 }

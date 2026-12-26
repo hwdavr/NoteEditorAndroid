@@ -7,6 +7,7 @@ import com.example.notesapp.bound
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
@@ -149,7 +150,7 @@ class EditorViewModelFormattingTest {
 
         assertEquals(listOf(MarkSpan(10, 11, bold)), model.state.value.body.spans)
         assertNull(model.state.value.typingOverride)
-        assertEquals(listOf(MarkSpan(10, 11, bold)), store.records.getValue(ID).bodyMarks)
+        assertEquals(listOf(MarkSpan(10, 11, bold)), store.records.getValue(ID).style.marks)
     }
 
     // note-editor#AC-048
@@ -195,7 +196,7 @@ class EditorViewModelFormattingTest {
 
         assertEquals(
             listOf(MarkSpan(0, 2, MarkSet.of(Mark.ITALIC)), MarkSpan(6, 10, MarkSet.of(Mark.ITALIC))),
-            store.records.getValue(ID).bodyMarks
+            store.records.getValue(ID).style.marks
         )
     }
 
@@ -208,7 +209,7 @@ class EditorViewModelFormattingTest {
         model.toggleMark(Mark.BOLD)
 
         assertEquals("Saved body", store.records.getValue(ID).body)
-        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).bodyMarks)
+        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).style.marks)
         assertEquals(1, remote.saves.size)
         assertEquals(listOf(MarkSpan(0, 5, bold)), remote.saves.single().paragraphs.single().spans)
         assertEquals(listOf("p1"), remote.saves.single().paragraphs.map { it.id })
@@ -227,7 +228,7 @@ class EditorViewModelFormattingTest {
         model.toggleMark(Mark.BOLD)
 
         assertEquals(EditorStatusDisplay(EditorStatus.PENDING_SYNC, false), model.state.value.display)
-        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).bodyMarks)
+        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).style.marks)
     }
 
     // note-editor#AC-072 note-editor#AC-076
@@ -245,7 +246,7 @@ class EditorViewModelFormattingTest {
         assertEquals(listOf(MarkSpan(0, 5, bold)), model.state.value.body.spans)
         store.writeFailure = null
         model.retrySave()
-        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).bodyMarks)
+        assertEquals(listOf(MarkSpan(0, 5, bold)), store.records.getValue(ID).style.marks)
     }
 
     // note-editor#AC-074
@@ -288,12 +289,12 @@ class EditorViewModelFormattingTest {
         remote.onSave = { remote.saved(it, 6) }
         model.typed("Their body and mine")
 
-        assertEquals(listOf(MarkSpan(0, 5, bold)), store.history.single().bodyMarks)
+        assertEquals(listOf(MarkSpan(0, 5, bold)), store.history.single().style.marks)
     }
 
     @Test
     fun aKeptDraftShownBesideTheLatestVersionKeepsItsFormatting() {
-        val kept = KeptDraft("Plan", "Mine", listOf(MarkSpan(0, 4, bold)))
+        val kept = KeptDraft("Plan", "Mine", style = BodyStyle(marks = listOf(MarkSpan(0, 4, bold))))
         store.records[ID] = EditorDraft(
             "Theirs",
             "Edit",

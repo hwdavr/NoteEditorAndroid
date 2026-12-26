@@ -113,7 +113,7 @@ class EditorViewModelChecklistTest {
 
         assertEquals(TextSelection.cursor(1), model.state.value.selection)
         assertEquals(token, model.state.value.replaceToken)
-        assertEquals(listOf(LineBlock(4, true)), store.records.getValue(ID).bodyBlocks)
+        assertEquals(listOf(LineBlock(4, true)), store.records.getValue(ID).style.blocks)
     }
 
     // note-editor#AC-161 note-editor#AC-162 document-blocks#AC-002
@@ -217,7 +217,7 @@ class EditorViewModelChecklistTest {
 
         assertFalse(isOpen(model))
         assertEquals(TextSelection.cursor(3), model.state.value.selection)
-        assertFalse(store.records.getValue(ID).bodyBlocks.first().open)
+        assertFalse(store.records.getValue(ID).style.blocks.first().open)
         model.replayHistory(false)
         assertTrue(isOpen(model))
         model.replayHistory(true)

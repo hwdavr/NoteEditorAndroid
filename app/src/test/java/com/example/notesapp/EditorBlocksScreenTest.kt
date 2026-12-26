@@ -25,8 +25,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorBlocksScreenTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private fun description(tag: String): List<String> = compose.onAllNodesWithTag(tag).fetchSemanticsNodes()
         .sortedBy { it.boundsInRoot.top }

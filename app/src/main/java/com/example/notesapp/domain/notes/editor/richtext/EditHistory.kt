@@ -21,7 +21,10 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         val after: TextSelection,
         val kind: Kind,
         val time: Long,
-        val formatLength: Int? = null
+        val formatLength: Int? = null,
+        // Every code range before and after the step; there are few of them and they move with any edit above.
+        val codesBefore: List<CodeRange> = emptyList(),
+        val codesAfter: List<CodeRange> = emptyList()
     )
 
     private val undo = ArrayList<Step>()
@@ -59,7 +62,7 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         val removed = slice(old, change.start, change.removedEnd, formatLength != null)
         val inserted = slice(new, change.start, change.start + change.insertedLength, formatLength != null)
         val now = clockMillis()
-        val step = Step(change.start, removed, inserted, before, after, kind, now, formatLength)
+        val step = Step(change.start, removed, inserted, before, after, kind, now, formatLength, old.codes, new.codes)
         val previous = undo.lastOrNull()
         val merge = mergeAllowed && kind == Kind.TYPING && previous?.kind == Kind.TYPING && redo.isEmpty() &&
             removed.text.isEmpty() && previous.removed.text.isEmpty() && before == previous.after &&
@@ -79,7 +82,8 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
                 previous.inserted.blocks.filter { it.start < shift } +
                     inserted.blocks.map { it.copy(start = it.start + shift) }
             )
-            undo[undo.lastIndex] = previous.copy(inserted = combined, after = after, time = now)
+            undo[undo.lastIndex] =
+                previous.copy(inserted = combined, after = after, time = now, codesAfter = new.codes)
         } else {
             undo.add(step)
             if (undo.size > 100) undo.removeAt(0)
@@ -144,6 +148,7 @@ class EditHistory(private val clockMillis: () -> Long = System::currentTimeMilli
         val blocks = value.blocks.filter { it.start < start } +
             value.blocks.filter { it.start > end }.map { it.copy(start = it.start + shift) } +
             selected.blocks.map { it.copy(start = it.start + start) }
-        return StyledText.of(text, spans, formulas, links, blocks)
+        val codes = if (forward) step.codesAfter else step.codesBefore
+        return StyledText.of(text, spans, formulas, links, blocks, codes)
     }
 }

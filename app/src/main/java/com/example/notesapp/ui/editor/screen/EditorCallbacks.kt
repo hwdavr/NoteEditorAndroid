@@ -41,7 +41,29 @@ internal data class EditorCallbacks(
     // Null is body text.
     val blockType: (BlockType?) -> Unit = {},
     // Opens or closes the toggle whose line starts at the offset.
-    val toggleOpen: (Int) -> Unit = {}
+    val toggleOpen: (Int) -> Unit = {},
+    // Forward Delete after the last character; true when it did something in place of the field.
+    val deleteForwardAtEnd: () -> Boolean = { false },
+    val code: CodeCallbacks = CodeCallbacks()
+)
+
+// What a note with code adds: each call names the part or block it comes from, with offsets from the part's start.
+internal data class CodeCallbacks(
+    val changed: (String, String, TextSelection, Boolean) -> Unit = { _, _, _, _ -> },
+    val selected: (String, TextSelection) -> Unit = { _, _ -> },
+    val insert: () -> Unit = {},
+    val remove: (String) -> Unit = {},
+    // True for the empty space above the block.
+    val bodyLine: (String, Boolean) -> Unit = { _, _ -> },
+    val backspaceAtStart: (String) -> Boolean = { false },
+    val deleteForwardAtEnd: (String) -> Boolean = { false },
+    val showOptions: (String) -> Unit = {},
+    val dismissOptions: () -> Unit = {},
+    val copied: (String) -> Unit = {},
+    val focusMoved: () -> Unit = {},
+    val tick: (String, Int) -> Unit = { _, _ -> },
+    val toggleOpen: (String, Int) -> Unit = { _, _ -> },
+    val formulaOpen: (String, Int?) -> Unit = { _, _ -> }
 )
 
 // The choices offered after a failed save or a conflict.

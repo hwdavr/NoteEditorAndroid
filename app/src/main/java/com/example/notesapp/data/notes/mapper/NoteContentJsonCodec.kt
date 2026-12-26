@@ -2,6 +2,7 @@ package com.example.notesapp.data.notes.mapper
 
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.ParagraphCode
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
@@ -25,6 +26,8 @@ private val BLOCK_KEYS = setOf("id", "type", "children", "checked")
 private val TOGGLE_KEYS = BLOCK_KEYS + "expanded"
 private val CHILD_KEYS = setOf("text", "marks")
 private const val PARAGRAPH = "paragraph"
+private const val CODE = "code"
+private val CODE_KEYS = BLOCK_KEYS + "language"
 private val LINK_KEYS = CHILD_KEYS + "linkTargetId" + "inlineId"
 
 // Stored content is editable only when saving it again, with the five marks it may carry, cannot lose anything.
@@ -52,6 +55,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
             linkedMapOf(
                 "version" to 1,
                 "blocks" to canonical.map {
+                    if (it.code != null) return@map codeBlock(it, it.code)
                     val block = linkedMapOf(
                         "id" to it.id,
                         "type" to blockType(it),
@@ -68,6 +72,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
     // Formula payloads are embedded as validated JSON without re-encoding their unknown fields or numeric values.
     private fun writeFormulaDocument(paragraphs: List<NoteParagraph>): String {
         val blocks = paragraphs.joinToString(",") { paragraph ->
+            paragraph.code?.let { return@joinToString json.toJson(codeBlock(paragraph, it)) }
             val body = StyledText.of(paragraph.text, paragraph.spans, paragraph.formulas, paragraph.links)
             val children = mutableListOf<String>()
             var start = 0
@@ -91,6 +96,18 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
                 "}"
         }
         return "{\"version\":1,\"blocks\":[$blocks]}"
+    }
+
+    // All the lines of a code block are one run without marks.
+    private fun codeBlock(paragraph: NoteParagraph, code: ParagraphCode): Map<String, Any> {
+        val block = linkedMapOf(
+            "id" to paragraph.id,
+            "type" to CODE,
+            "children" to listOf(child(paragraph.text, MarkSet.EMPTY)),
+            "checked" to false
+        )
+        code.language?.let { block["language"] = it }
+        return block
     }
 
     private fun blockType(paragraph: NoteParagraph) = paragraph.block?.type?.storedName ?: PARAGRAPH
@@ -185,7 +202,23 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return values
     }
 
+    // A code block is editable only when saving it again loses nothing: one unmarked run of text and, at most, a
+    // language name.
+    private fun codeParagraph(block: Map<*, *>): NoteParagraph? {
+        val id = (block["id"] as? String)?.takeIf { it.isNotBlank() }
+        val child = (block["children"] as? List<*>)?.singleOrNull() as? Map<*, *>
+        val text = child?.takeIf { CHILD_KEYS.containsAll(it.keys) }?.get("text") as? String
+        val unmarked = child != null && ("marks" !in child || (child["marks"] as? List<*>)?.isEmpty() == true)
+        val language = block["language"] as? String
+        val known = CODE_KEYS.containsAll(block.keys) && ("checked" !in block || block["checked"] == false) &&
+            ("language" !in block || language != null)
+        return text?.takeIf { unmarked && known }?.let { code ->
+            id?.let { NoteParagraph(it, code, code = ParagraphCode(language)) }
+        }
+    }
+
     private fun paragraph(value: Any?, raw: String): NoteParagraph? {
+        if ((value as? Map<*, *>)?.get("type") == CODE) return codeParagraph(value)
         val block = (value as? Map<*, *>)?.takeIf(::isLine)
         val id = (block?.get("id") as? String)?.takeIf { it.isNotBlank() }
         val children = block?.get("children") as? List<*>

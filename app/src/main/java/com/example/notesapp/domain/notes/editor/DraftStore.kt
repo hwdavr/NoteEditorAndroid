@@ -1,5 +1,6 @@
 package com.example.notesapp.domain.notes.editor
 
+import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
@@ -7,16 +8,24 @@ import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import kotlinx.coroutines.flow.StateFlow
 
+/** Everything that lies over the body text of a draft. */
+data class BodyStyle(
+    val marks: List<MarkSpan> = emptyList(),
+    val formulas: List<FormulaElement> = emptyList(),
+    val links: List<LinkSpan> = emptyList(),
+    val blocks: List<LineBlock> = emptyList(),
+    val codes: List<CodeRange> = emptyList()
+)
+
+val StyledText.bodyStyle: BodyStyle get() = BodyStyle(spans, formulas, links, blocks, codes)
+
 interface StyledDraftContent {
     val body: String
-    val bodyMarks: List<MarkSpan>
-    val bodyFormulas: List<FormulaElement>
-    val bodyLinks: List<LinkSpan>
-    val bodyBlocks: List<LineBlock>
+    val style: BodyStyle
 }
 
 val StyledDraftContent.styledBody: StyledText
-    get() = StyledText.of(body, bodyMarks, bodyFormulas, bodyLinks, bodyBlocks)
+    get() = StyledText.of(body, style.marks, style.formulas, style.links, style.blocks, style.codes)
 
 /** Supplies the identity of the currently verified session, or null when signed out. */
 interface VerifiedDraftAccount {
@@ -42,18 +51,15 @@ class DraftAccountIdentity internal constructor(
 // A request persisted before it is sent. title and body (with its marks) are the draft text it was made from.
 data class PendingSave(
     val title: String,
-    val body: String,
+    override val body: String,
     val content: String,
     val paragraphs: List<NoteParagraph>,
     // Null for a create.
     val expectedVersion: Long?,
     val parentId: String? = null,
     val sortKey: String? = null,
-    val bodyMarks: List<MarkSpan> = emptyList(),
-    val bodyFormulas: List<FormulaElement> = emptyList(),
-    val bodyLinks: List<LinkSpan> = emptyList(),
-    val bodyBlocks: List<LineBlock> = emptyList()
-) {
+    override val style: BodyStyle = BodyStyle()
+) : StyledDraftContent {
     override fun toString(): String = "PendingSave(expectedVersion=$expectedVersion)"
 }
 
@@ -61,10 +67,7 @@ data class PendingSave(
 data class KeptDraft(
     val title: String,
     override val body: String,
-    override val bodyMarks: List<MarkSpan> = emptyList(),
-    override val bodyFormulas: List<FormulaElement> = emptyList(),
-    override val bodyLinks: List<LinkSpan> = emptyList(),
-    override val bodyBlocks: List<LineBlock> = emptyList()
+    override val style: BodyStyle = BodyStyle()
 ) : StyledDraftContent {
     override fun toString(): String = "KeptDraft()"
 }
@@ -83,16 +86,13 @@ data class DraftSync(
     override fun toString(): String = "DraftSync(baseVersion=$baseVersion, conflict=$conflict, dirty=$dirty)"
 }
 
-// body is always the plain text, so an older build still reads it; bodyMarks are the marks over it.
+// body is always the plain text, so an older build still reads it; style is what lies over it.
 class EditorDraft(
     val title: String,
     override val body: String,
     val generation: Long,
     val sync: DraftSync = DraftSync(),
-    override val bodyMarks: List<MarkSpan> = emptyList(),
-    override val bodyFormulas: List<FormulaElement> = emptyList(),
-    override val bodyLinks: List<LinkSpan> = emptyList(),
-    override val bodyBlocks: List<LineBlock> = emptyList()
+    override val style: BodyStyle = BodyStyle()
 ) : StyledDraftContent {
     override fun toString(): String = "EditorDraft(generation=$generation)"
 }

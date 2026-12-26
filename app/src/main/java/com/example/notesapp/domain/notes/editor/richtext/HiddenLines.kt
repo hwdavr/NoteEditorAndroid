@@ -10,7 +10,10 @@ val StyledText.hiddenLines: List<HiddenLines>
     get() = blocks.mapIndexedNotNull { index, block ->
         if (block.open) return@mapIndexedNotNull null
         val start = block.start + lineText(block.start).length
-        val end = blocks.getOrNull(index + 1)?.let { it.start - 1 } ?: length
+        val nextLine = blocks.getOrNull(index + 1)?.let { it.start - 1 } ?: length
+        // A code block is not a body line, so a toggle hides nothing from it on.
+        val code = codes.firstOrNull { it.start > block.start }
+        val end = if (code == null) nextLine else minOf(nextLine, code.start - 1)
         HiddenLines(block.start, start, end).takeIf { end > start }
     }
 
@@ -50,4 +53,4 @@ private fun StyledText.opened(hidden: List<HiddenLines>): StyledText {
     return withOpen(blocks.map { if (it.start in starts) it.copy(open = true) else it })
 }
 
-private fun StyledText.withOpen(blocks: List<LineBlock>) = StyledText.of(text, spans, formulas, links, blocks)
+private fun StyledText.withOpen(blocks: List<LineBlock>) = StyledText.of(text, spans, formulas, links, blocks, codes)

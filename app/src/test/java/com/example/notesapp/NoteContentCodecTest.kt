@@ -30,7 +30,7 @@ class NoteContentCodecTest {
     private val codec = NoteContentJsonCodec()
 
     // note-editor#AC-040 note-editor#AC-041 note-editor#AC-028 note-editor#AC-056 note-editor#AC-068
-    // note-editor#AC-133 note-editor#AC-183 note-editor#AC-184 note-editor#AC-185
+    // note-editor#AC-133 note-editor#AC-183 note-editor#AC-184 note-editor#AC-185 code-blocks#AC-029
     @Test
     fun sharedContentClassificationCasesHold() {
         val scenarioFile = File("../../sharedContracts/test-scenarios/note-editor-content-classification.json")

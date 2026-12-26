@@ -52,8 +52,9 @@ private const val ID = "note"
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorUnfinishedWordTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private val store = InMemoryDraftStore()
     private val keyboard = RecordingInput()

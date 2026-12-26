@@ -1,5 +1,7 @@
 package com.example.notesapp.ui.editor.screen
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -9,6 +11,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
 // Compose reads clipboard text in its paste action and uses hasText to decide whether to show Paste.
@@ -28,6 +31,9 @@ internal class DraftClipboard(private val clipboard: ClipboardManager) : Clipboa
 internal fun isBackspaceDown(event: KeyEvent): Boolean =
     event.key == Key.Backspace && event.type == KeyEventType.KeyDown
 
+internal fun isForwardDeleteDown(event: KeyEvent): Boolean =
+    event.key == Key.Delete && event.type == KeyEventType.KeyDown
+
 internal fun handleEditorHistoryKey(event: KeyEvent, callbacks: EditorCallbacks, available: Boolean): Boolean {
     if (!event.isCtrlPressed || event.isAltPressed) return false
     if (event.key != Key.Z && event.key != Key.Y) return false
@@ -36,3 +42,8 @@ internal fun handleEditorHistoryKey(event: KeyEvent, callbacks: EditorCallbacks,
     }
     return true
 }
+
+/** Gives the fields in [content] this clipboard. */
+@Composable
+internal fun WithClipboard(clipboard: ClipboardManager, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalClipboardManager provides clipboard, content = content)

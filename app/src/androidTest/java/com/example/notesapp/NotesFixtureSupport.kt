@@ -687,6 +687,12 @@ class NotesFixture private constructor(
                 .first { it.getString("id") == "note_001" }
             when (name) {
                 "editor-readonly-note" -> target.put("accessRole", "read_only")
+                // note-editor-code-blocks.json: a stored block between two lines.
+                "editor-readonly-code-note" -> target.put(
+                    "content",
+                    Auth0Scenarios.load("note-editor-code-blocks.json").getJSONArray("stored").getJSONObject(0)
+                        .getString("content")
+                ).put("accessRole", "read_only")
                 "editor-unsupported-note" -> target.put(
                     "content",
                     """{"version":1,"blocks":[

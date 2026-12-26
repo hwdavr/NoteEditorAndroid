@@ -73,8 +73,11 @@ class StyledText private constructor(
     val spans: List<MarkSpan>,
     val formulas: List<FormulaElement>,
     val links: List<LinkSpan>,
-    val blocks: List<LineBlock>
+    val blocks: List<LineBlock>,
+    val codes: List<CodeRange> = emptyList()
 ) {
+    fun codeAt(offset: Int): CodeRange? = codes.firstOrNull { it.holds(offset) }
+
     val length: Int get() = text.length
 
     /** Clips spans to the requested range and returns offsets relative to the range start. */
@@ -111,13 +114,14 @@ class StyledText private constructor(
     // character already has it.
     fun toggle(mark: Mark, selection: TextSelection, typingOverride: MarkSet?): StyledEdit {
         val low = selection.low.coerceIn(0, length)
-        if (selection.isCollapsed) {
+        if (selection.isCollapsed && codeAt(low) == null) {
             val current = typingOverride ?: inheritedMarks(low)
             val flipped = if (mark in current) current - mark else current + mark
             return StyledEdit(this, selection, flipped.takeIf { it != inheritedMarks(low) })
         }
         val high = selection.high.coerceIn(0, length)
-        if (letterCount(low, high) == 0) return StyledEdit(this, selection, null)
+        // Code takes no formatting.
+        if (codeAt(low) != null || letterCount(low, high) == 0) return StyledEdit(this, selection, null)
         val remove = mark in commonMarks(low, high)
         val changed = withMarks(low, high) { if (remove) it - mark else it + mark }
         return StyledEdit(changed, selection, null)
@@ -125,6 +129,7 @@ class StyledText private constructor(
 
     // Body style: no marks in a selection; at a cursor, typing starts unmarked.
     fun clear(selection: TextSelection): StyledEdit {
+        if (codeAt(selection.low.coerceIn(0, length)) != null) return StyledEdit(this, selection, null)
         if (selection.isCollapsed) return StyledEdit(this, selection, MarkSet.EMPTY)
         val changed = withMarks(selection.low.coerceIn(0, length), selection.high.coerceIn(0, length)) { MarkSet.EMPTY }
         return StyledEdit(changed, selection, null)
@@ -141,10 +146,10 @@ class StyledText private constructor(
         if (newText == text) {
             return StyledEdit(this, newSelection, typingOverride.takeIf { newSelection == oldSelection })
         }
-        val change = deriveTextChange(text, oldSelection, newText, newSelection)
+        val change = fieldChange(oldSelection, newText, newSelection)
         val inserted = newText.substring(change.start, change.start + change.insertedLength)
         val insertedMarks = when {
-            inserted.isEmpty() -> MarkSet.EMPTY
+            inserted.isEmpty() || codeAt(change.start) != null -> MarkSet.EMPTY
             change.removedEnd == change.start -> typingOverride ?: inheritedMarks(change.start)
             else -> marksAt(change.start)
         }
@@ -168,7 +173,8 @@ class StyledText private constructor(
                 else -> null
             }
         }
-        val next = of(nextText, edited.spans, kept + FormulaElement(low, source, payload), edited.links, edited.blocks)
+        val placed = kept + FormulaElement(low, source, payload)
+        val next = of(nextText, edited.spans, placed, edited.links, edited.blocks, edited.codes)
         return StyledEdit(next, cursor, null)
     }
 
@@ -176,7 +182,7 @@ class StyledText private constructor(
     fun updateFormula(offset: Int, source: String, payload: String): StyledText {
         require(formulas.any { it.offset == offset })
         val updated = formulas.map { if (it.offset == offset) FormulaElement(offset, source, payload) else it }
-        return of(text, spans, updated, links, blocks)
+        return of(text, spans, updated, links, blocks, codes)
     }
 
     private fun commonMarks(from: Int, to: Int): MarkSet {
@@ -229,7 +235,7 @@ class StyledText private constructor(
         }
         if (position < to) out.addPiece(text, position, to, change(MarkSet.EMPTY))
         out.addTail(spans.subList(index, spans.size), 0)
-        return StyledText(text, out, formulas, links, blocks)
+        return StyledText(text, out, formulas, links, blocks, codes)
     }
 
     // Replaces the changed range; only spans after it are rebuilt (shifted), the ones before are reused as they are.
@@ -264,14 +270,15 @@ class StyledText private constructor(
         }
         val movedLinks = normalizeLinks(newText, shiftLinks(links, change))
         val movedBlocks = normalizeBlocks(newText, shiftBlocks(this, change, inserted, pasted))
-        return StyledText(newText, out, formulasAfterEdit, movedLinks, movedBlocks)
+        val movedCodes = normalizeCodes(newText, shiftCodes(codes, change))
+        return StyledText(newText, out, formulasAfterEdit, movedLinks, movedBlocks, movedCodes)
     }
 
     override fun equals(other: Any?): Boolean =
         other is StyledText && text == other.text && spans == other.spans && formulas == other.formulas &&
-            links == other.links && blocks == other.blocks
+            links == other.links && blocks == other.blocks && codes == other.codes
 
-    override fun hashCode(): Int = listOf(text, spans, formulas, links, blocks).hashCode()
+    override fun hashCode(): Int = listOf(text, spans, formulas, links, blocks, codes).hashCode()
 
     // Never prints the text.
     override fun toString(): String = "StyledText(length=$length, spans=${spans.size})"
@@ -287,13 +294,25 @@ class StyledText private constructor(
             spans: Collection<MarkSpan>,
             formulas: Collection<FormulaElement> = emptyList(),
             links: Collection<LinkSpan> = emptyList(),
-            blocks: Collection<LineBlock> = emptyList()
+            blocks: Collection<LineBlock> = emptyList(),
+            codes: Collection<CodeRange> = emptyList()
         ): StyledText {
             val ordered = formulas.sortedBy { it.offset }
             require(ordered.zipWithNext().all { (left, right) -> left.offset != right.offset })
             require(ordered.all { it.offset in text.indices && text[it.offset] == FORMULA_PLACEHOLDER })
             val marks = if (spans.isEmpty()) emptyList() else normalize(text, spans)
-            return StyledText(text, marks, ordered, normalizeLinks(text, links), normalizeBlocks(text, blocks))
+            val ranges = normalizeCodes(text, codes)
+
+            // Code holds no marks, formulas, links or line types.
+            fun inText(offset: Int) = ranges.none { it.holds(offset) }
+            return StyledText(
+                text,
+                marks.filter { inText(it.start) },
+                ordered.filter { inText(it.offset) },
+                normalizeLinks(text, links).filter { inText(it.start) },
+                normalizeBlocks(text, blocks).filter { inText(it.start) },
+                ranges
+            )
         }
     }
 }

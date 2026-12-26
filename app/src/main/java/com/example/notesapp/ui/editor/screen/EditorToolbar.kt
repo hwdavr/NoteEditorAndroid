@@ -127,7 +127,11 @@ private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
             when (action.tag) {
                 ADD_TOOL_TAG -> AddTool(action, state, callbacks)
                 FORMAT_TOOL_TAG ->
-                    ToolTile(action, state.formatEnabled, onClick = closingPanel { callbacks.formatRow(true) })
+                    ToolTile(
+                        action,
+                        state.textToolsEnabled,
+                        onClick = closingPanel { callbacks.formatRow(true) }
+                    )
                 "editor_tool_undo" -> ToolTile(
                     action,
                     state.formatEnabled && state.canUndo,
@@ -141,7 +145,7 @@ private fun ToolRail(state: EditorUiState, callbacks: EditorCallbacks) {
                 LINK_TOOL_TAG -> ToolTile(action, state.linkEnabled, onClick = closingPanel(callbacks.pickLink))
                 CHECKLIST_TOOL_TAG -> ToolTile(
                     action,
-                    state.formatEnabled,
+                    state.textToolsEnabled,
                     state.checklistActive,
                     closingPanel(callbacks.checklist)
                 )
@@ -157,7 +161,9 @@ private fun RowScope.AddTool(action: EditorAction, state: EditorUiState, callbac
     val open = state.blocksPanelShown
     Box(
         Modifier.weight(1f)
-            .toolTarget(action.tag, stringResource(action.label), state.formatEnabled) { callbacks.blocksPanel(!open) }
+            .toolTarget(action.tag, stringResource(action.label), state.textToolsEnabled) {
+                callbacks.blocksPanel(!open)
+            }
             .activeState(open),
         contentAlignment = Alignment.Center
     ) {

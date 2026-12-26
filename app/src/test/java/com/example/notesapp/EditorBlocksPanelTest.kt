@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
+import com.example.notesapp.ui.editor.screen.CodeCallbacks
 import com.example.notesapp.ui.editor.screen.EditorScreenContent
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import org.junit.Assert.assertEquals
@@ -22,18 +23,21 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditorBlocksPanelTest {
-    @get:Rule
-    val compose = createComposeRule()
+    private val compose = createComposeRule()
+
+    @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
     private val opened = mutableListOf<Boolean>()
     private val picked = mutableListOf<BlockType?>()
     private var converted = 0
+    private var inserted = 0
 
     private fun show(state: EditorUiState) {
         val callbacks = NO_OP.copy(
             blocksPanel = { opened += it },
             blockType = { picked += it },
-            checklist = { converted++ }
+            checklist = { converted++ },
+            code = CodeCallbacks(insert = { inserted++ })
         )
         compose.setContent { EditorScreenContent(state, callbacks) }
         compose.waitForIdle()
@@ -90,13 +94,24 @@ class EditorBlocksPanelTest {
 
     // state:editor-blocks-panel-advanced note-editor#AC-187 document-blocks#AC-001
     @Test
-    fun advancedBlocksAreShownDisabled() {
+    fun advancedBlocksButCodeAreShownDisabled() {
         show(blocksReady().copy(blocksPanelOpen = true))
 
-        listOf("code", "web_bookmark", "mermaid", "bar_chart", "line_chart", "pie_chart").forEach {
+        listOf("web_bookmark", "mermaid", "bar_chart", "line_chart", "pie_chart").forEach {
             tile("editor_block_$it").assertIsNotEnabled().performClick()
         }
 
+        assertEquals(emptyList<BlockType?>(), picked)
+    }
+
+    // state:editor-blocks-panel note-editor#AC-187 code-blocks#AC-001
+    @Test
+    fun theCodeTileAsksForACodeBlock() {
+        show(blocksReady().copy(blocksPanelOpen = true))
+
+        tile("editor_block_code").assertIsEnabled().performClick()
+
+        assertEquals(1, inserted)
         assertEquals(emptyList<BlockType?>(), picked)
     }
 

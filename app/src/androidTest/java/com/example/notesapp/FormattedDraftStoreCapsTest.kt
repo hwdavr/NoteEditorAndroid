@@ -4,6 +4,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.data.notes.local.editor.AndroidDraftStore
 import com.example.notesapp.data.notes.local.editor.DraftRecordJson
 import com.example.notesapp.data.notes.local.editor.MAX_RECORD_BYTES
+import com.example.notesapp.domain.notes.editor.BodyStyle
 import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftStoreException
@@ -42,8 +43,15 @@ class FormattedDraftStoreCapsTest {
 
     // A formatted draft whose plain record JSON is exactly bytes long (plus extra filler characters).
     private fun draft(extra: Int, generation: Long = 1): EditorDraft {
-        val marked = DraftRecordJson.bytes(DraftRecordJson.encode(EditorDraft("T", "", generation, bodyMarks = spans)))
-        return EditorDraft("T", "a".repeat(MAX_RECORD_BYTES - marked.size + extra), generation, bodyMarks = spans)
+        val marked = DraftRecordJson.bytes(
+            DraftRecordJson.encode(EditorDraft("T", "", generation, style = BodyStyle(marks = spans)))
+        )
+        return EditorDraft(
+            "T",
+            "a".repeat(MAX_RECORD_BYTES - marked.size + extra),
+            generation,
+            style = BodyStyle(marks = spans)
+        )
     }
 
     // note-editor#AC-076
@@ -55,7 +63,7 @@ class FormattedDraftStoreCapsTest {
 
         val restored = checkNotNull(store.load(identity, "note"))
         assertEquals(atCap.body, restored.body)
-        assertEquals(spans, restored.bodyMarks)
+        assertEquals(spans, restored.style.marks)
     }
 
     // note-editor#AC-076
@@ -72,7 +80,7 @@ class FormattedDraftStoreCapsTest {
 
         assertEquals(DraftFailure.INVALID_INPUT, failure)
         assertEquals(1L, store.load(identity, "note")?.generation)
-        assertEquals(spans, store.load(identity, "note")?.bodyMarks)
+        assertEquals(spans, store.load(identity, "note")?.style?.marks)
     }
 
     // note-editor#AC-076
@@ -89,6 +97,6 @@ class FormattedDraftStoreCapsTest {
         }
 
         assertEquals(listOf("first", "second"), store.list(identity).map { it.recordId })
-        assertTrue(store.load(identity, "first")?.bodyMarks == spans)
+        assertTrue(store.load(identity, "first")?.style?.marks == spans)
     }
 }
