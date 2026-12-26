@@ -64,7 +64,7 @@ internal fun EditorLinkBar(open: () -> Unit, remove: () -> Unit) {
             R.string.editor_link_open,
             Icons.Outlined.OpenInNew,
             "editor_link_open",
-            LinkButtonLook(AppColors.Primary, AppColors.Surface),
+            LinkButtonLook(AppColors.Primary, AppColors.OnPrimary),
             open
         )
     }

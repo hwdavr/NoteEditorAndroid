@@ -141,9 +141,9 @@ fun MainTabsScreen(
                             Icon(
                                 painterResource(icon),
                                 contentDescription = stringResource(title),
-                                tint = if (active) AppColors.Surface else AppColors.Secondary
+                                tint = if (active) AppColors.OnPrimary else AppColors.Secondary
                             )
-                            AppText(title, 12, if (active) AppColors.Surface else AppColors.Secondary)
+                            AppText(title, 12, if (active) AppColors.OnPrimary else AppColors.Secondary)
                         }
                     }
                 }

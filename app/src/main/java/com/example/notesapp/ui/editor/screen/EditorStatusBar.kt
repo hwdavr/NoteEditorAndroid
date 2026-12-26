@@ -125,7 +125,7 @@ internal fun DraftBanner(retry: () -> Unit, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     stringResource(R.string.editor_retry_label),
-                    color = AppColors.Surface,
+                    color = AppColors.OnPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )

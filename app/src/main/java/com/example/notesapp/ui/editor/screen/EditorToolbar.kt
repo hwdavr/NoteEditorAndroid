@@ -169,7 +169,7 @@ private fun RowScope.AddTool(action: EditorAction, state: EditorUiState, callbac
     ) {
         if (open) {
             Box(Modifier.size(24.dp).background(AppColors.Primary, CircleShape), Alignment.Center) {
-                Icon(action.icon, contentDescription = null, Modifier.size(18.dp), tint = AppColors.Surface)
+                Icon(action.icon, contentDescription = null, Modifier.size(18.dp), tint = AppColors.OnPrimary)
             }
         } else {
             Icon(

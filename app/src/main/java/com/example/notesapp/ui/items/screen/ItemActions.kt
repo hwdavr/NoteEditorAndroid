@@ -376,7 +376,7 @@ private fun MoveScreen(move: MoveUi, actions: ItemActions) {
                         modifier = Modifier.height(44.dp).testTag("move_load_retry"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
-                    ) { Text(stringResource(R.string.folders_add_retry), color = AppColors.Surface) }
+                    ) { Text(stringResource(R.string.folders_add_retry), color = AppColors.OnPrimary) }
                 }
                 else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                     items(move.destinations, key = { it.parentId ?: "my-notes" }) { destination ->

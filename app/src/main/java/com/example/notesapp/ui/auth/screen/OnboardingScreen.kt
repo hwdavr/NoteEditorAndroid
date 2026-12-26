@@ -172,7 +172,7 @@ private fun AccountAction(enabled: Boolean, onClick: () -> Unit) {
             .testTag("onboarding_create_account"),
         contentAlignment = Alignment.Center
     ) {
-        Text(stringResource(R.string.onboarding_create_account), color = AppColors.Surface, fontSize = 14.sp)
+        Text(stringResource(R.string.onboarding_create_account), color = AppColors.OnPrimary, fontSize = 14.sp)
     }
 }
 

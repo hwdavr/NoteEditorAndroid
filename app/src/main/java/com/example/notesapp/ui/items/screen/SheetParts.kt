@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,8 +88,11 @@ internal fun OptionsBottomSheet(
         Column(Modifier.heightIn(max = maxContentHeight)) {
             content()
             Spacer(Modifier.height(12.dp))
-            val bottomInsets = WindowInsets.navigationBars.union(WindowInsets(bottom = minBottomInset))
-            Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
+            // The keyboard covers the system bar, so no room is kept for it while the keyboard is open (SC-009).
+            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                val bottomInsets = WindowInsets.navigationBars.union(WindowInsets(bottom = minBottomInset))
+                Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
+            }
         }
     }
 }
@@ -108,7 +113,7 @@ internal fun SheetPrimaryButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = AppColors.Primary,
             disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
-            disabledContentColor = AppColors.Surface
+            disabledContentColor = AppColors.OnPrimary
         ),
         content = content
     )
@@ -116,7 +121,7 @@ internal fun SheetPrimaryButton(
 
 @Composable
 internal fun SheetPrimaryLabel(label: Int) {
-    Text(stringResource(label), color = AppColors.Surface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(label), color = AppColors.OnPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 }
 
 // A centred progress ring above its caption.

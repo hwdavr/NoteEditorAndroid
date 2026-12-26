@@ -215,7 +215,7 @@ internal fun DialogActionButton(onClick: () -> Unit, label: Int, tag: String, st
         Text(
             stringResource(label),
             color = when (style) {
-                ActionStyle.PRIMARY -> AppColors.Surface
+                ActionStyle.PRIMARY -> AppColors.OnPrimary
                 ActionStyle.SECONDARY -> AppColors.Text
                 ActionStyle.DESTRUCTIVE -> AppColors.Error
             },
@@ -339,7 +339,7 @@ private fun DraftText(draft: StyledText, drawn: DraftDrawing) {
     val room = rememberBlockRoom(style, widthPx)
     // Toggles open and close here too, so that hidden lines can be read and copied.
     var body by remember(draft) { mutableStateOf(draft) }
-    val shown = remember(body, unavailable, drawn.supported, room) {
+    val shown = remember(body, unavailable, drawn.supported, room, AppColors.isDark) {
         StyledTextTransformation(
             body,
             unavailable,

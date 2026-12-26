@@ -51,7 +51,8 @@ import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.theme.AppColors
 import kotlinx.coroutines.flow.filter
 
-private val NOTE_CARD_COLORS = listOf(AppColors.Purple, AppColors.Surface, AppColors.Mint, AppColors.Yellow)
+private val NOTE_CARD_COLORS
+    get() = listOf(AppColors.Purple, AppColors.Surface, AppColors.Mint, AppColors.Yellow)
 private val NOTE_CARD_MIN_HEIGHTS = listOf(187.dp, 129.dp, 131.dp, 165.dp)
 
 // Signed-in Home: loading, loaded, empty and recoverable-error states of the account's read-only note titles.
@@ -129,7 +130,7 @@ fun HomeScreen(
                     .semantics { contentDescription = addDescription },
                 contentAlignment = Alignment.Center
             ) {
-                AppIcon(R.drawable.ic_plus, AppColors.Surface, Modifier.size(26.dp))
+                AppIcon(R.drawable.ic_plus, AppColors.OnPrimary, Modifier.size(26.dp))
             }
         }
     }
@@ -191,7 +192,7 @@ private fun HomeLoadError(onRetry: () -> Unit) {
         onClick = onRetry,
         modifier = Modifier.width(96.dp).heightIn(min = 48.dp),
         containerColor = AppColors.Primary,
-        textColor = AppColors.Surface,
+        textColor = AppColors.OnPrimary,
         label = R.string.home_retry_action,
         tag = "notes_retry"
     )

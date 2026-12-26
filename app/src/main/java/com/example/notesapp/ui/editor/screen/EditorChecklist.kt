@@ -124,7 +124,7 @@ private fun ItemCheckbox(item: LineBlock, text: String, target: Rect, enabled: B
                     lineTo(start + 19 * unit, start + 7 * unit)
                 }
                 val stroke = Stroke(3 * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                drawPath(check, AppColors.Surface, style = stroke)
+                drawPath(check, AppColors.OnPrimary, style = stroke)
             }
         } else {
             Box(box.border(2.dp, AppColors.Secondary, shape))

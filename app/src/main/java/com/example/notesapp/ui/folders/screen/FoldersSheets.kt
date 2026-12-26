@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,7 +85,10 @@ fun FoldersSheet(sheet: FoldersSheetUi, actions: SheetActions) {
             }
             // Room for the system's home-indicator band, or the navigation bar if taller: the system draws it.
             Spacer(Modifier.height(BOTTOM_GAP))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(INDICATOR_BAND)))
+            // The keyboard covers the home indicator, so its band is kept only while there is no keyboard (SC-009).
+            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.union(INDICATOR_BAND)))
+            }
         }
     }
 }
@@ -151,13 +156,13 @@ private fun NameSheet(sheet: FoldersSheetUi.Name, actions: SheetActions) {
                 val creating = stringResource(R.string.folders_add_in_progress)
                 CircularProgressIndicator(
                     Modifier.size(18.dp).semantics { contentDescription = creating },
-                    color = AppColors.Surface,
+                    color = AppColors.OnPrimary,
                     strokeWidth = 2.dp
                 )
             } else {
                 Text(
                     stringResource(if (sheet.failed) R.string.folders_add_retry else R.string.folders_create_action),
-                    color = AppColors.Surface,
+                    color = AppColors.OnPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )

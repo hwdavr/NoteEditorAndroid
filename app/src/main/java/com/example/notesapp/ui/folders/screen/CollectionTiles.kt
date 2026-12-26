@@ -42,8 +42,6 @@ private data class TileSpec(
     @StringRes val title: Int,
     @PluralsRes val count: Int,
     @DrawableRes val icon: Int,
-    val tint: Color,
-    val fill: Color,
     val tag: String
 )
 
@@ -53,8 +51,6 @@ private val tiles = listOf(
         R.string.sample_all,
         R.plurals.folders_collection_notes_count,
         R.drawable.ic_notebook,
-        AppColors.IconNotebook,
-        AppColors.Gray,
         "folders_collection_all_notes"
     ),
     TileSpec(
@@ -62,8 +58,6 @@ private val tiles = listOf(
         R.string.sample_favorites,
         R.plurals.folders_collection_items_count,
         R.drawable.ic_star,
-        AppColors.IconStar,
-        AppColors.Yellow,
         "folders_collection_favorites"
     ),
     TileSpec(
@@ -71,11 +65,16 @@ private val tiles = listOf(
         R.string.sample_archive,
         R.plurals.folders_collection_items_count,
         R.drawable.ic_archive,
-        AppColors.IconFolder,
-        AppColors.Purple,
         "folders_collection_archive"
     )
 )
+
+// The icon tint and card fill, read when a tile is drawn so they are those of the theme in effect.
+private fun CollectionKind.colors(): Pair<Color, Color> = when (this) {
+    CollectionKind.ALL_NOTES -> AppColors.IconNotebook to AppColors.Gray
+    CollectionKind.FAVORITES -> AppColors.IconStar to AppColors.Yellow
+    CollectionKind.ARCHIVE -> AppColors.IconFolder to AppColors.Purple
+}
 
 // The three collection tiles. They show counts and open only when the items are loaded.
 @Composable
@@ -83,8 +82,9 @@ fun CollectionTiles(state: CollectionsUiState, onOpen: (CollectionKind) -> Unit)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.forEach { tile ->
             val loaded = state as? CollectionsUiState.Loaded
+            val (tint, fill) = tile.kind.colors()
             AppCard(
-                tile.fill,
+                fill,
                 Modifier.weight(1f)
                     .heightIn(min = 98.dp)
                     .testTag(tile.tag)
@@ -97,7 +97,7 @@ fun CollectionTiles(state: CollectionsUiState, onOpen: (CollectionKind) -> Unit)
                     Modifier.size(33.dp).background(AppColors.Surface, RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    AppIcon(tile.icon, tile.tint)
+                    AppIcon(tile.icon, tint)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     AppText(tile.title, 14, bold = false)

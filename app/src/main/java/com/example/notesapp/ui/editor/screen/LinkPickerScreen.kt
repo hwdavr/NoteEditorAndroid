@@ -93,7 +93,7 @@ private fun RetryButton(onClick: () -> Unit) {
     ) {
         Text(
             stringResource(R.string.note_link_picker_retry),
-            color = AppColors.Surface,
+            color = AppColors.OnPrimary,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold
         )

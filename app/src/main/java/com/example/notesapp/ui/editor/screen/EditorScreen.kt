@@ -380,7 +380,7 @@ internal fun BodyField(
         }.toMap()
     }
     val room = rememberBlockRoom(style, fieldWidthPx)
-    val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx, room) {
+    val marks = remember(shown, unavailableLabel, formulaImages, fieldWidthPx, fontSizePx, room, AppColors.isDark) {
         StyledTextTransformation(
             shown,
             unavailableLabel,
@@ -597,10 +597,17 @@ internal fun FormulaTiles(image: FormulaImage, modifier: Modifier = Modifier, di
                 modifier = Modifier.width(with(density) { tile.widthPx.toDp() })
                     .height(with(density) { image.heightPx.toDp() }),
                 contentScale = ContentScale.FillBounds,
-                colorFilter = if (dimmed) ColorFilter.tint(AppColors.Secondary) else null
+                colorFilter = formulaTint(dimmed)
             )
         }
     }
+}
+
+// The renderer draws formulas black on nothing, which only a light background shows.
+private fun formulaTint(dimmed: Boolean): ColorFilter? = when {
+    dimmed -> ColorFilter.tint(AppColors.Secondary)
+    AppColors.isDark -> ColorFilter.tint(AppColors.Text)
+    else -> null
 }
 
 internal data class EditorAction(val icon: ImageVector, val label: Int, val tag: String)

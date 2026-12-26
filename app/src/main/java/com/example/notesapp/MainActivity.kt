@@ -1,6 +1,8 @@
 package com.example.notesapp
 
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,12 +10,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -55,6 +57,8 @@ import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
 import com.example.notesapp.ui.tabs.screen.FoldersActions
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
+import com.example.notesapp.ui.theme.AppColors
+import com.example.notesapp.ui.theme.AppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import javax.inject.Inject
@@ -75,14 +79,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NativeFormulaValidator.initialize(applicationContext)
-        // Edge-to-edge: the screens paint their background behind the transparent status bar,
-        // and dark status-bar icons suit the light palette.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        )
+        applyTheme(resources.configuration)
         val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates, codeHighlighter)
-        setContent { MaterialTheme { AppHost(editorDrafts, editorUseCases) } }
+        setContent { AppTheme { AppHost(editorDrafts, editorUseCases) } }
+    }
+
+    // A device theme change arrives here instead of recreating the activity, so the screen and its input stay.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyTheme(newConfig)
+    }
+
+    private fun applyTheme(configuration: Configuration) {
+        val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        AppColors.isDark = dark
+        // Edge-to-edge: the screens paint their background behind the transparent system bars, whose icons must
+        // contrast with it.
+        val bars = if (dark) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // Platform menus and the window behind the screens follow as well.
+        theme.applyStyle(R.style.Theme_NotesTakingApp, true)
+        window.setBackgroundDrawable(ColorDrawable(AppColors.Background.toArgb()))
     }
 }
 

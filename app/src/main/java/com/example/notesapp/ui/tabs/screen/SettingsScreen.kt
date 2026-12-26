@@ -65,8 +65,8 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(painterResource(R.drawable.ic_pro_crown), contentDescription = null, tint = AppColors.Surface)
-                AppText(R.string.sample_pro, 14, AppColors.Surface, true)
+                Icon(painterResource(R.drawable.ic_pro_crown), contentDescription = null, tint = AppColors.OnPrimary)
+                AppText(R.string.sample_pro, 14, AppColors.OnPrimary, true)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -75,14 +75,14 @@ fun SettingsScreen(
             Modifier.fillMaxWidth().heightIn(min = 104.dp),
             padding = PaddingValues(16.dp)
         ) {
-            AppText(R.string.sample_pro_title, 16, AppColors.Surface, true)
-            AppText(R.string.sample_pro_body, 13, AppColors.Surface)
+            AppText(R.string.sample_pro_title, 16, AppColors.OnPrimary, true)
+            AppText(R.string.sample_pro_body, 13, AppColors.OnPrimary)
             // Translucent white pill with a white outline on the primary card, as in the design frame.
             Box(
-                Modifier.border(1.dp, AppColors.Surface.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
-                    .background(AppColors.Surface.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                Modifier.border(1.dp, AppColors.OnPrimary.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+                    .background(AppColors.OnPrimary.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-            ) { AppText(R.string.sample_upgrade, 12, AppColors.Surface, true) }
+            ) { AppText(R.string.sample_upgrade, 12, AppColors.OnPrimary, true) }
         }
         Spacer(Modifier.height(20.dp))
         AppText(R.string.sample_account, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
@@ -123,7 +123,7 @@ fun SettingsScreen(
                         RoundedCornerShape(20.dp)
                     ).padding(horizontal = 15.dp, vertical = 8.dp)
                 ) {
-                    AppText(R.string.sample_connect, 12, AppColors.Surface, true)
+                    AppText(R.string.sample_connect, 12, AppColors.OnPrimary, true)
                 }
             }
             Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

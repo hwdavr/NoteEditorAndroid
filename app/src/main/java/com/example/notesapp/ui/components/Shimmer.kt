@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.example.notesapp.ui.theme.AppColors
 
 // The sweep of the loading placeholders: Home's timing and travel, shared by every placeholder.
 internal const val SHIMMER_SWEEP_MILLIS = 1400
@@ -68,9 +69,10 @@ private fun sweepBrush(base: Color, highlight: Color, position: Float): Brush = 
 // over the caller's base color, or the plain base color while motion is reduced.
 @Composable
 internal fun rememberShimmerBrush(base: Color, highlight: Color): Brush {
-    val sweep = rememberShimmerSweep() ?: return SolidColor(base)
+    val (fill, shine) = AppColors.shimmer(base, highlight)
+    val sweep = rememberShimmerSweep() ?: return SolidColor(fill)
     val position = SHIMMER_START_PX + (SHIMMER_END_PX - SHIMMER_START_PX) * sweep.value
-    return sweepBrush(base, highlight, position)
+    return sweepBrush(fill, shine, position)
 }
 
 // One placeholder block of a shimmer surface. A fixed width wins over the fraction of the surface width.
@@ -86,13 +88,14 @@ internal data class ShimmerBlock(
 // the surface mirrors in right-to-left layouts. The caller sizes the surface and supplies colors and corner radii.
 @Composable
 internal fun Shimmer(blocks: List<ShimmerBlock>, base: Color, highlight: Color, modifier: Modifier = Modifier) {
+    val (surface, shine) = AppColors.shimmer(base, highlight)
     val sweep = rememberShimmerSweep()
     Canvas(modifier) {
         val fill = sweep?.let {
             // The diagonal band must leave the far corner: travel the width plus the height plus the band.
             val end = size.width + size.height + SHIMMER_BAND_PX
-            sweepBrush(base, highlight, SHIMMER_START_PX + (end - SHIMMER_START_PX) * it.value)
-        } ?: SolidColor(base)
+            sweepBrush(surface, shine, SHIMMER_START_PX + (end - SHIMMER_START_PX) * it.value)
+        } ?: SolidColor(surface)
         val rtl = layoutDirection == LayoutDirection.Rtl
         blocks.forEach { block ->
             val width = if (block.width == Dp.Unspecified) size.width * block.widthFraction else block.width.toPx()

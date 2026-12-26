@@ -66,7 +66,7 @@ internal fun CodeInput(
                 onTextLayout = { layout = it },
                 readOnly = !editable,
                 textStyle = codeTextStyle(),
-                visualTransformation = remember(tokens) { codeColors(tokens) },
+                visualTransformation = remember(tokens, AppColors.isDark) { codeColors(tokens) },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrect = false,
