@@ -6,15 +6,21 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,6 +54,7 @@ private const val WAIT_MILLIS = 15_000L
 private const val QUIET_MILLIS = 500L
 private const val BODY = "editor_body"
 private const val CODE = "code_block_input"
+private const val OPTION = "code_language_option"
 private const val FIRST_LINE = "Milk, eggs, bread"
 private const val SNIPPET = "fun main() {\n    println(\"\u4f60\u597d\")\n\n}"
 
@@ -237,6 +244,7 @@ class NoteEditorCodeJourneyTest {
         compose.onNodeWithTag("editor_tool_add").assertIsNotEnabled()
         compose.onNodeWithTag("editor_tool_undo").assertIsNotEnabled()
         compose.onAllNodesWithTag("editor_body_gap").assertCountEquals(0)
+        compose.onNodeWithTag("code_language", useUnmergedTree = true).assert(hasClickAction().not())
 
         openOptions()
         compose.onAllNodesWithTag("code_option_delete").assertCountEquals(0)
@@ -364,6 +372,66 @@ class NoteEditorCodeJourneyTest {
 
     // A save still in flight outlives the screen and leaves its draft for the next test, which then opens on a
     // conflict. The status shows from the edit until the service has acknowledged it.
+    // code-blocks#AC-002 code-blocks#AC-041 code-blocks#AC-042 code-blocks#AC-043 code-blocks#AC-045
+    // code-blocks#AC-056 state:editor-code-language
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun chooseALanguageSeeItColoredAndReopen() {
+        openGroceries()
+        focusAtEnd()
+        insertCode()
+        type("val a = \"b\" // c")
+        compose.onNodeWithTag("code_language").assertTextEquals("Plain Text")
+        assertEquals(emptyList<String>(), coloredText())
+
+        openLanguages()
+        compose.onAllNodesWithTag(OPTION).assertCountEquals(16)
+        compose.onNode(hasTestTag(OPTION) and hasText("Plain Text")).assertIsSelected()
+        compose.onNodeWithTag("code_language_cancel").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithTag(OPTION).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("code_language").assertTextEquals("Plain Text")
+        awaitQuietKeyboard()
+        assertFalse("the keyboard came back", imeVisible())
+
+        openLanguages()
+        compose.onNode(hasTestTag(OPTION) and hasText("Kotlin")).performScrollTo().performClick()
+        compose.waitUntil(WAIT_MILLIS) { coloredText() == listOf("val", "\"b\"", "// c") }
+        compose.onNodeWithTag("code_language").assertTextEquals("Kotlin")
+        compose.onNodeWithContentDescription("Code, Kotlin").assertExists()
+        awaitQuietKeyboard()
+        assertFalse("the keyboard came back", imeVisible())
+
+        // Colors follow what is typed, which arrives as typed.
+        compose.onNodeWithTag(CODE).performClick()
+        compose.onNodeWithTag(CODE).performTextInputSelection(TextRange(textOf(CODE).length))
+        press(KeyEvent.KEYCODE_ENTER)
+        type("return")
+        compose.waitUntil(WAIT_MILLIS) { coloredText() == listOf("val", "\"b\"", "// c", "return") }
+        assertEquals("val a = \"b\" // c\nreturn", textOf(CODE))
+
+        awaitSaved()
+        compose.onNodeWithTag("editor_back").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("notes_title_card"), WAIT_MILLIS)
+        openGroceries()
+        compose.waitUntilAtLeastOneExists(hasTestTag(CODE), WAIT_MILLIS)
+        compose.onNodeWithTag("code_language").assertTextEquals("Kotlin")
+        compose.waitUntil(WAIT_MILLIS) { coloredText() == listOf("val", "\"b\"", "// c", "return") }
+    }
+
+    private fun openLanguages() {
+        compose.onNodeWithTag("code_language").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(OPTION), WAIT_MILLIS)
+    }
+
+    // What the code field draws in a color of its own, as its semantics report it.
+    private fun coloredText(): List<String> {
+        val drawn = compose.onNodeWithTag(CODE).fetchSemanticsNode().config[SemanticsProperties.EditableText]
+        return drawn.spanStyles.filter {
+            it.item.color.isSpecified
+        }.sortedBy { it.start }.map { drawn.text.substring(it.start, it.end) }
+    }
+
     private fun awaitSaved() = compose.waitUntil(WAIT_MILLIS) {
         compose.onAllNodesWithTag("editor_sync_status").fetchSemanticsNodes().isEmpty()
     }

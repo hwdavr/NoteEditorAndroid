@@ -15,6 +15,7 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.Mark
@@ -449,7 +450,8 @@ class EditorViewModelFormattingTest {
         store.bound(account),
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-        service
+        service,
+        FakeCodeHighlighter()
     )
 
     private fun note(paragraphs: List<NoteParagraph>) =

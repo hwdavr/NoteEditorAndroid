@@ -15,6 +15,7 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.RemoteRead
@@ -288,7 +289,8 @@ class EditorViewModelTest {
         requireNotNull(EditorDraftUseCase(store, account).bindToCurrentSession()),
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus()),
-        NativeFormulaValidator
+        NativeFormulaValidator,
+        FakeCodeHighlighter()
     )
 
     // The service never answers, so drafts stay on the device.

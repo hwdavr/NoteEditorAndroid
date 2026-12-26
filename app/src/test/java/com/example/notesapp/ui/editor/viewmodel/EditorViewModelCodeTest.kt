@@ -10,6 +10,7 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
@@ -67,7 +68,8 @@ class EditorViewModelCodeTest {
             store.bound(FakeDraftAccount()),
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-            NativeFormulaValidator
+            NativeFormulaValidator,
+            FakeCodeHighlighter()
         )
     }
 

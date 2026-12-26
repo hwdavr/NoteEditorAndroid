@@ -10,6 +10,7 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
@@ -172,7 +173,8 @@ class EditorViewModelFormatGuardTest {
         store.bound(account),
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-        NativeFormulaValidator
+        NativeFormulaValidator,
+        FakeCodeHighlighter()
     )
 
     private fun note(access: EditorContentAccess) = EditorNote(

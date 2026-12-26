@@ -19,8 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -28,9 +31,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.example.notesapp.domain.notes.editor.highlight.CodeToken
+import com.example.notesapp.domain.notes.editor.highlight.CodeTokenKind
 import com.example.notesapp.ui.theme.AppColors
 
 /**
@@ -43,7 +51,8 @@ internal fun CodeInput(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     editable: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tokens: List<CodeToken> = emptyList()
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -57,6 +66,7 @@ internal fun CodeInput(
                 onTextLayout = { layout = it },
                 readOnly = !editable,
                 textStyle = codeTextStyle(),
+                visualTransformation = remember(tokens) { codeColors(tokens) },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrect = false,
@@ -68,6 +78,22 @@ internal fun CodeInput(
         }
     }
 }
+
+/** Colors the ranges of the code. The text and every offset in it stay as they are (code-blocks#AC-043). */
+internal fun codeColors(tokens: List<CodeToken>): VisualTransformation = VisualTransformation { text ->
+    val colored = AnnotatedString.Builder(text)
+    tokens.filter { it.end <= text.length }.forEach {
+        colored.addStyle(SpanStyle(color = it.kind.color), it.start, it.end)
+    }
+    TransformedText(colored.toAnnotatedString(), OffsetMapping.Identity)
+}
+
+private val CodeTokenKind.color: Color
+    get() = when (this) {
+        CodeTokenKind.KEYWORD -> AppColors.IconGlobe
+        CodeTokenKind.STRING -> AppColors.IconPlane
+        CodeTokenKind.COMMENT -> AppColors.Secondary
+    }
 
 /** The look of code and of its line numbers: every line is exactly the line height, whatever it holds. */
 internal fun codeTextStyle(): TextStyle = TextStyle(
@@ -101,7 +127,7 @@ private fun Modifier.followingCursor(selection: TextRange, layout: TextLayoutRes
     val requester = remember { BringIntoViewRequester() }
     var focused by remember { mutableStateOf(false) }
     // Keyed by the laid-out text: the same text is also laid out again while the user scrolls.
-    LaunchedEffect(selection, layout?.layoutInput?.text, focused) {
+    LaunchedEffect(selection, layout?.layoutInput?.text?.text, focused) {
         if (focused && layout != null) {
             requester.bringIntoView(layout.getCursorRect(selection.end.coerceAtMost(layout.layoutInput.text.length)))
         }

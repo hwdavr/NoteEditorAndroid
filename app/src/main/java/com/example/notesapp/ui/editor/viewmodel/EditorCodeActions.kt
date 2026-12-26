@@ -1,7 +1,9 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BodyPart
 import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
+import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.backspaceAtPartStart
 import com.example.notesapp.domain.notes.editor.richtext.bodyLineAfter
@@ -11,6 +13,7 @@ import com.example.notesapp.domain.notes.editor.richtext.insertCodeBlock
 import com.example.notesapp.domain.notes.editor.richtext.partAt
 import com.example.notesapp.domain.notes.editor.richtext.parts
 import com.example.notesapp.domain.notes.editor.richtext.removeCodeBlock
+import com.example.notesapp.domain.notes.editor.richtext.withCodeLanguage
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -22,6 +25,16 @@ private const val COPIED_MILLIS = 2_000L
 /** Where the cursor is to move; [openKeyboard] also asks for it when no body field has focus. */
 data class FocusRequest(val partId: String, val openKeyboard: Boolean)
 
+/** How code blocks change the body. */
+internal class BodyChanges(
+    // The whole body's text and selection after a change the user made.
+    val type: (String, TextSelection, Boolean) -> Unit,
+    // A change the model makes to the text: the fields are reset.
+    val commit: (EditorUiState, StyledEdit) -> Unit,
+    // A change to how the body looks and not to its text: one step of history, with the fields left as they are.
+    val restyle: (EditorUiState, StyledText) -> Unit
+)
+
 /**
  * Code blocks. A note that holds one is edited one part at a time, each text run and each block in its own field, so
  * what a field reports is relative to its part.
@@ -30,9 +43,7 @@ internal class EditorCodeActions(
     private val current: () -> EditorUiState,
     private val update: (EditorUiState) -> Unit,
     private val accepting: () -> Boolean,
-    // The whole body's text and selection after a change the user made.
-    private val type: (String, TextSelection, Boolean) -> Unit,
-    private val commit: (EditorUiState, StyledEdit) -> Unit,
+    private val changes: BodyChanges,
     private val scope: CoroutineScope
 ) {
     private var copied: Job? = null
@@ -51,7 +62,7 @@ internal class EditorCodeActions(
             update(state.copy(selection = TextSelection.cursor(minOf(part.start + selection.start, part.end))))
         }
         val moved = TextSelection(part.start + selection.start, part.start + selection.end)
-        type(state.body.text.replaceRange(part.start, part.end, text), moved, pasted)
+        changes.type(state.body.text.replaceRange(part.start, part.end, text), moved, pasted)
     }
 
     /** The cursor or selection of a part's field moved. */
@@ -62,14 +73,14 @@ internal class EditorCodeActions(
             part.start + selection.start.coerceAtMost(length),
             part.start + selection.end.coerceAtMost(length)
         )
-        type(current().body.text, moved, false)
+        changes.type(current().body.text, moved, false)
     }
 
     /** The Code tile: the new block takes the cursor, with the keyboard shown. */
     fun insert() {
         val state = current()
         if (accepting()) {
-            commit(state, state.body.insertCodeBlock(state.selection, UUID.randomUUID().toString()))
+            changes.commit(state, state.body.insertCodeBlock(state.selection, UUID.randomUUID().toString()))
             moveFocus(true)
         }
         update(current().copy(blocksPanelOpen = false))
@@ -78,7 +89,7 @@ internal class EditorCodeActions(
     fun remove(id: String) {
         update(current().copy(codeSheet = null))
         val state = current()
-        state.body.removeCodeBlock(id)?.takeIf { accepting() }?.let { commit(state, it) }
+        state.body.removeCodeBlock(id)?.takeIf { accepting() }?.let { changes.commit(state, it) }
     }
 
     /** A tap on the empty space above or below a block where no text line is. */
@@ -86,7 +97,7 @@ internal class EditorCodeActions(
         val state = current()
         val edit = if (above) state.body.bodyLineBefore(id) else state.body.bodyLineAfter(id)
         if (edit == null || !accepting()) return
-        commit(state, edit)
+        changes.commit(state, edit)
         moveFocus(true)
     }
 
@@ -101,7 +112,7 @@ internal class EditorCodeActions(
         val held = part(partId)?.holds(state.selection.start) == true
         val edit = if (held && accepting()) change(state) else null
         if (edit == null) return false
-        commit(state, edit)
+        changes.commit(state, edit)
         moveFocus(false)
         return true
     }
@@ -117,6 +128,18 @@ internal class EditorCodeActions(
     fun showOptions(id: String) = update(current().copy(codeSheet = id))
 
     fun dismissOptions() = update(current().copy(codeSheet = null))
+
+    /** Opens the language list of block [id]; null closes it. */
+    fun languages(id: String?) {
+        update(current().copy(languageSheet = id))
+    }
+
+    /** The language the user picked for a block; choosing the one it has changes nothing. */
+    fun chooseLanguage(id: String, language: CodeLanguage) {
+        update(current().copy(languageSheet = null))
+        val state = current()
+        state.body.withCodeLanguage(id, language.stored)?.takeIf { accepting() }?.let { changes.restyle(state, it) }
+    }
 
     /** The code reached the clipboard: its card says so for a moment. */
     fun copied(id: String) {

@@ -12,6 +12,7 @@ import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
@@ -72,7 +73,8 @@ class EditorViewModelLinkTest {
             store.bound(FakeDraftAccount()),
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-            NativeFormulaValidator
+            NativeFormulaValidator,
+            FakeCodeHighlighter()
         )
     }
 

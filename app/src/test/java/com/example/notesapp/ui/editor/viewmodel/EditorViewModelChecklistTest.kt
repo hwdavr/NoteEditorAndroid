@@ -10,6 +10,7 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
@@ -75,7 +76,8 @@ class EditorViewModelChecklistTest {
             store.bound(FakeDraftAccount()),
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-            NativeFormulaValidator
+            NativeFormulaValidator,
+            FakeCodeHighlighter()
         )
     }
 
@@ -272,7 +274,8 @@ class EditorViewModelChecklistTest {
             store.bound(FakeDraftAccount()),
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-            NativeFormulaValidator
+            NativeFormulaValidator,
+            FakeCodeHighlighter()
         )
 
         model.checklistActions.toggleOpen(0)

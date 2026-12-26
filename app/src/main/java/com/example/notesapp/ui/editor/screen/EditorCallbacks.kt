@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.screen
 
+import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.Mark
@@ -63,7 +64,10 @@ internal data class CodeCallbacks(
     val focusMoved: () -> Unit = {},
     val tick: (String, Int) -> Unit = { _, _ -> },
     val toggleOpen: (String, Int) -> Unit = { _, _ -> },
-    val formulaOpen: (String, Int?) -> Unit = { _, _ -> }
+    val formulaOpen: (String, Int?) -> Unit = { _, _ -> },
+    // The block whose language list to open; null closes it.
+    val languages: (String?) -> Unit = {},
+    val chooseLanguage: (String, CodeLanguage) -> Unit = { _, _ -> }
 )
 
 // The choices offered after a failed save or a conflict.

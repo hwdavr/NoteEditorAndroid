@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.highlight.CodeHighlight
+import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.codeText
@@ -292,7 +294,11 @@ internal fun ConflictDraft(
 }
 
 /** The cards of a kept draft: the one that says Copied, and how one opens its options. */
-internal class DraftCards(val copied: String? = null, val showOptions: (String) -> Unit = {})
+internal class DraftCards(
+    val copied: String? = null,
+    val highlights: Map<String, CodeHighlight> = emptyMap(),
+    val showOptions: (String) -> Unit = {}
+)
 
 private class DraftDrawing(val spaced: SpacedFont, val supported: Set<Int>, val openLink: (String) -> Unit)
 
@@ -307,9 +313,15 @@ private fun DraftParts(draft: StyledText, drawn: DraftDrawing, cards: DraftCards
             SelectionContainer { DraftText(text, DraftDrawing(drawn.spaced, supported, drawn.openLink)) }
         } else {
             val code = draft.codeText(block)
-            CodeCard(code, cards.copied == block.id, { cards.showOptions(block.id) }) {
+            val header = CodeCardHeader(
+                CodeLanguage.of(block.language),
+                cards.copied == block.id,
+                { cards.showOptions(block.id) }
+            )
+            CodeCard(code, header) {
                 var field by remember(code) { mutableStateOf(TextFieldValue(code)) }
-                CodeInput(field, { field = it }, editable = false)
+                val tokens = cards.highlights[block.id]?.tokensFor(code).orEmpty()
+                CodeInput(field, { field = it }, editable = false, tokens = tokens)
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
+import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.LoadLinkCandidatesUseCase
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var loadLinkCandidates: LoadLinkCandidatesUseCase
 
+    @Inject lateinit var codeHighlighter: CodeHighlighter
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NativeFormulaValidator.initialize(applicationContext)
@@ -78,7 +81,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
-        val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates)
+        val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates, codeHighlighter)
         setContent { MaterialTheme { AppHost(editorDrafts, editorUseCases) } }
     }
 }
@@ -211,7 +214,8 @@ private fun SignedInHome(
                             bound,
                             editorUseCases.load,
                             editorUseCases.sync,
-                            NativeFormulaValidator
+                            NativeFormulaValidator,
+                            editorUseCases.highlighter
                         )
                     }
                 }
@@ -325,7 +329,8 @@ private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseC
 private class EditorUseCases(
     val load: LoadEditorNoteUseCase,
     val sync: NoteSyncUseCase,
-    val linkCandidates: LoadLinkCandidatesUseCase
+    val linkCandidates: LoadLinkCandidatesUseCase,
+    val highlighter: CodeHighlighter
 )
 
 private object NoteEditorRoutes {

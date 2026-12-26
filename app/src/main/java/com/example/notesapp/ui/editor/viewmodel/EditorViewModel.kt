@@ -9,6 +9,8 @@ import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
+import com.example.notesapp.domain.notes.editor.highlight.CodeHighlight
+import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.EditHistory
 import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
@@ -103,6 +105,9 @@ data class EditorUiState(
     // The block whose options sheet is open, and the one whose card says Copied.
     val codeSheet: String? = null,
     val copiedBlock: String? = null,
+    // The block whose language choice is open, and the colors of the shown blocks by identity.
+    val languageSheet: String? = null,
+    val highlights: Map<String, CodeHighlight> = emptyMap(),
     // The field the screen is asked to move the cursor to.
     val focusRequest: FocusRequest? = null
 ) {
@@ -157,7 +162,8 @@ class EditorViewModel(
     private val drafts: BoundEditorDraftUseCase,
     private val loadNote: LoadEditorNoteUseCase,
     private val syncer: NoteSyncUseCase,
-    private val formulaService: FormulaService
+    private val formulaService: FormulaService,
+    highlighter: CodeHighlighter
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EditorUiState())
     val state = mutableState.asStateFlow()
@@ -230,13 +236,17 @@ class EditorViewModel(
             current = { mutableState.value },
             update = { mutableState.value = it },
             accepting = { accepting },
-            type = ::bodyEdited,
-            commit = commit,
+            changes = BodyChanges(
+                type = ::bodyEdited,
+                commit = commit,
+                restyle = { current, body -> edit(current.copy(body = body), EditHistory.Kind.FORMAT) }
+            ),
             scope = viewModelScope
         )
     }
 
     init {
+        viewModelScope.launch { mutableState.highlightCode(highlighter) }
         viewModelScope.launch {
             drafts.identityChanges.collect {
                 if (!drafts.isBoundSessionCurrent()) showSessionEnded()

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BodyPart
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.codeText
@@ -105,11 +106,13 @@ internal fun NoteBody(
                 if (index == 0 || parts[index - 1].code != null) {
                     Gap(state.formatEnabled, GAP_BETWEEN_CARDS) { callbacks.code.bodyLine(code.id, true) }
                 }
-                CodeCard(
-                    state.body.codeText(code),
+                val header = CodeCardHeader(
+                    CodeLanguage.of(code.language),
                     state.copiedBlock == code.id,
-                    { callbacks.code.showOptions(code.id) }
-                ) {
+                    { callbacks.code.showOptions(code.id) },
+                    { callbacks.code.languages(code.id) }.takeIf { state.formatEnabled }
+                )
+                CodeCard(state.body.codeText(code), header) {
                     CodePart(state, part, callbacks, word, editable, FocusAt(requester(part), focus.changed))
                 }
                 if (index == parts.lastIndex) {
@@ -208,8 +211,8 @@ private fun CodePart(
     }
     WithClipboard(pasteTracker) {
         CodeInput(
-            field,
-            { next ->
+            value = field,
+            onValueChange = { next ->
                 val previous = field.selection
                 field = next
                 val pasted = pasteTracker.consume()
@@ -218,8 +221,9 @@ private fun CodePart(
                     callbacks.code.changed(part.id, next.text, next.textSelection, pasted)
                 }
             },
-            editable,
-            Modifier.focusRequester(focus.requester)
+            editable = editable,
+            tokens = state.highlights[part.id]?.tokensFor(text).orEmpty(),
+            modifier = Modifier.focusRequester(focus.requester)
                 .onFocusChanged {
                     if (it.isFocused != focused) {
                         focused = it.isFocused

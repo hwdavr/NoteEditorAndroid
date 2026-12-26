@@ -8,6 +8,7 @@ import com.example.notesapp.data.auth.remote.Auth0Gateway
 import com.example.notesapp.data.auth.remote.Auth0TokenRenewer
 import com.example.notesapp.data.auth.remote.AuthGatewayException
 import com.example.notesapp.data.auth.repository.DefaultSessionRepository
+import com.example.notesapp.data.highlight.SandboxCodeHighlighter
 import com.example.notesapp.data.notes.local.editor.AndroidDraftStore
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.data.notes.repository.DefaultCollectionsRepository
@@ -23,6 +24,7 @@ import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.editor.DraftStore
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
 import com.example.notesapp.domain.notes.repository.CollectionsRepository
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.HomePreviewRepository
@@ -116,6 +118,9 @@ abstract class FakeAuthBindingsModule {
 
     @Binds
     abstract fun bindNoteContentCodec(codec: NoteContentJsonCodec): NoteContentCodec
+
+    @Binds
+    abstract fun bindCodeHighlighter(highlighter: SandboxCodeHighlighter): CodeHighlighter
 
     @Binds
     @Singleton

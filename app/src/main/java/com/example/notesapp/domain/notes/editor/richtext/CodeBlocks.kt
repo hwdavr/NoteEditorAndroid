@@ -169,6 +169,13 @@ fun StyledText.insertCodeBlock(selection: TextSelection, id: String): StyledEdit
     return StyledEdit(open.spliced(end, 0, "\n", moved + added), TextSelection.cursor(end + 1), null)
 }
 
+/** The block in another language; null when there is no such block or it already stores that name. */
+fun StyledText.withCodeLanguage(id: String, language: String): StyledText? {
+    codes.firstOrNull { it.id == id }?.takeIf { it.language != language } ?: return null
+    val changed = codes.map { if (it.id == id) it.copy(language = language) else it }
+    return StyledText.of(text, spans, formulas, links, blocks, changed)
+}
+
 /** Deletes a block with its lines; null when there is no such block. */
 fun StyledText.removeCodeBlock(id: String): StyledEdit? {
     val code = codes.firstOrNull { it.id == id } ?: return null

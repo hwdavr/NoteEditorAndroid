@@ -788,7 +788,26 @@
     <string name="editor_block_text">Text</string>
     <string name="editor_block_code">Code</string>
     <string name="editor_code_block_label">Code, %1$s</string>
-    <string name="editor_code_language_plain">Plain Text</string>
+    <!-- In the order of CodeLanguage. -->
+    <string-array name="editor_code_languages">
+        <item>Plain Text</item>
+        <item>Kotlin</item>
+        <item>Swift</item>
+        <item>Java</item>
+        <item>JavaScript</item>
+        <item>Python</item>
+        <item>JSON</item>
+        <item>Shell</item>
+        <item>TypeScript</item>
+        <item>HTML</item>
+        <item>CSS</item>
+        <item>SQL</item>
+        <item>C</item>
+        <item>C++</item>
+        <item>Go</item>
+        <item>Rust</item>
+    </string-array>
+    <string name="editor_code_language_title">Code language</string>
     <string name="editor_code_options">Code options</string>
     <string name="editor_code_copy">Copy</string>
     <string name="editor_code_delete">Delete</string>

@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.ui.editor.screen.CodeCard
+import com.example.notesapp.ui.editor.screen.CodeCardHeader
 import com.example.notesapp.ui.editor.screen.CodeInput
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,7 +33,10 @@ class NoteEditorCodeCardTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 Box(Modifier.width(280.dp)) {
-                    CodeCard("val a = 1\nval b = 2", copied = true, onOptions = { opened = true }) {
+                    CodeCard(
+                        "val a = 1\nval b = 2",
+                        CodeCardHeader(CodeLanguage.PLAINTEXT, copied = true, onOptions = { opened = true })
+                    ) {
                         CodeInput(TextFieldValue("val a = 1\nval b = 2"), {}, editable = true)
                     }
                 }

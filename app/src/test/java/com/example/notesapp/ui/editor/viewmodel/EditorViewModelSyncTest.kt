@@ -16,6 +16,7 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.RemoteNote
@@ -303,7 +304,8 @@ class EditorViewModelSyncTest {
         store.bound(account),
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
-        NativeFormulaValidator
+        NativeFormulaValidator,
+        FakeCodeHighlighter()
     )
 
     private fun note(version: Long, favorite: Boolean = false) = EditorNote(

@@ -150,6 +150,8 @@ android {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.javascriptengine:javascriptengine:1.1.1")
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("androidx.tracing:tracing:1.2.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")

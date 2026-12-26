@@ -157,12 +157,19 @@ internal fun EditorScreenContent(
                 wrapped.blockType(type)
                 if (keyboardBeforePanel) keyboard?.show()
             }
-            // The options sheet closes the keyboard, and it stays closed.
+            // The options and language sheets close the keyboard, and it stays closed.
+            val closeKeyboard = {
+                focusManager.clearFocus()
+                keyboard?.hide()
+            }
             val code = wrapped.code.copy(
                 showOptions = {
                     wrapped.code.showOptions(it)
-                    focusManager.clearFocus()
-                    keyboard?.hide()
+                    closeKeyboard()
+                },
+                languages = {
+                    wrapped.code.languages(it)
+                    closeKeyboard()
                 }
             )
             val own = wrapped.copy(blocksPanel = blocksPanel, blockType = blockType, code = code)
@@ -174,6 +181,7 @@ internal fun EditorScreenContent(
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
     if (state.codeSheet != null && !state.sessionEnded) CodeOptionsSheet(state, callbacks.code)
+    if (state.languageSheet != null && !state.sessionEnded) CodeLanguageSheet(state, callbacks.code)
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
 }
 
@@ -237,7 +245,7 @@ private fun ColumnScope.EditorBody(
             callbacks.formulaRender,
             Modifier.weight(1f),
             callbacks.openLink,
-            DraftCards(state.copiedBlock, callbacks.code.showOptions)
+            DraftCards(state.copiedBlock, state.highlights, callbacks.code.showOptions)
         )
         else -> {
             NotePage(state, callbacks, word, BodyFocus(bodyFocused, onBodyFocus), Modifier.weight(1f))

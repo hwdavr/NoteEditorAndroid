@@ -157,6 +157,8 @@ private fun codeCallbacks(viewModel: EditorViewModel): CodeCallbacks {
         focusMoved = code::focusMoved,
         tick = { part, offset -> code.offsetIn(part, offset)?.let(viewModel.checklistActions::tick) },
         toggleOpen = { part, offset -> code.offsetIn(part, offset)?.let(viewModel.checklistActions::toggleOpen) },
-        formulaOpen = { part, offset -> viewModel.formulaActions.open(offset?.let { code.offsetIn(part, it) }) }
+        formulaOpen = { part, offset -> viewModel.formulaActions.open(offset?.let { code.offsetIn(part, it) }) },
+        languages = code::languages,
+        chooseLanguage = code::chooseLanguage
     )
 }
