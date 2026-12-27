@@ -57,13 +57,15 @@ import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import com.example.notesapp.ui.editor.viewmodel.FormulaSheetState
 import com.example.notesapp.ui.editor.viewmodel.FormulaValidation
+import com.example.notesapp.ui.theme.AppColors
 import java.io.File
 import org.json.JSONArray
 
 // Review fixtures for the note editor conformance review (UI_contract.md UI-01 to UI-26). Shared by the
 // review capture (roborazzi package) and the structural check so both render the same production screen.
 
-internal val NOTE_EDITOR_REVIEW_SCREEN: Color = Color(0xFFF4F7FF)
+internal val NOTE_EDITOR_REVIEW_SCREEN: Color
+    get() = if (AppColors.isDark) AppColors.Background else Color(0xFFF4F7FF)
 internal const val NOTE_EDITOR_REVIEW_STATUS_BAR_DP = 62
 internal const val NOTE_EDITOR_REVIEW_KEYBOARD_DP = 305.9f
 

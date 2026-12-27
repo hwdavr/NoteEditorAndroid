@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,14 +36,20 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
+import com.example.notesapp.domain.theme.ThemeChoice
 import com.example.notesapp.ui.auth.viewmodel.AccountUi
 import com.example.notesapp.ui.auth.viewmodel.SignOutUiStatus
 import com.example.notesapp.ui.theme.AppColors
+import com.example.notesapp.ui.theme.viewmodel.ThemeUiState
+
+private val SETTINGS_LINE_HEIGHT = 1.2.em
 
 // Vertical rhythm follows the Settings design frame: header 32, promo card 104, section labels 17 with 5 dp
 // to their cards and 20 dp between groups.
@@ -49,7 +58,22 @@ fun SettingsScreen(
     parentPadding: PaddingValues,
     account: AccountUi,
     onSignOut: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    theme: ThemeControls = ThemeControls()
+) {
+    // Lines sit as close as the frame draws them, not at the 24 sp of Material's body style.
+    ProvideTextStyle(TextStyle(lineHeight = SETTINGS_LINE_HEIGHT)) {
+        SettingsContent(parentPadding, account, onSignOut, modifier, theme)
+    }
+}
+
+@Composable
+private fun SettingsContent(
+    parentPadding: PaddingValues,
+    account: AccountUi,
+    onSignOut: () -> Unit,
+    modifier: Modifier,
+    theme: ThemeControls
 ) {
     Column(
         modifier.padding(parentPadding).verticalScroll(rememberScrollState())
@@ -131,16 +155,56 @@ fun SettingsScreen(
                 AppText(R.string.sample_notion_info, 12, AppColors.Secondary)
             }
         }
-        SettingsSection(R.string.sample_general) {
+        // The rows space themselves, so the Theme row can be a 48 dp target without moving the rows around it.
+        SettingsSection(R.string.sample_general, spacing = 0.dp) {
             SettingsRow(R.string.sample_languages, R.drawable.ic_globe, AppColors.Background, AppColors.IconGlobe)
+            Spacer(Modifier.height(12.dp))
             SettingsDivider()
+            Spacer(Modifier.height(6.dp))
+            ThemeSettingRow(theme.state.choice, theme.open)
+            Spacer(Modifier.height(6.dp))
+            SettingsDivider()
+            Spacer(Modifier.height(12.dp))
             SettingsRow(R.string.sample_restore, R.drawable.ic_cart, AppColors.Mint, AppColors.IconCart)
         }
+    }
+    val (choice, choosing) = theme.state
+    if (choosing) ThemeSheet(choice, theme.choose, theme.dismiss)
+}
+
+/** The Theme row and its sheet: what is chosen, and what the user can do about it. */
+class ThemeControls(
+    val state: ThemeUiState = ThemeUiState(),
+    val open: () -> Unit = {},
+    val dismiss: () -> Unit = {},
+    val choose: (ThemeChoice) -> Unit = {}
+)
+
+// One target named by its title and value; a value too wide for the line wraps below the title.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThemeSettingRow(choice: ThemeChoice, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen)
+            .testTag("settings_theme"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsIcon(R.drawable.ic_moon, AppColors.Background, AppColors.Primary)
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+            AppText(R.string.settings_theme_title)
+            AppText(
+                choice.label,
+                color = AppColors.Secondary,
+                modifier = Modifier.testTag("settings_theme_value")
+            )
+        }
+        AppIcon(R.drawable.ic_chevron_right, AppColors.Secondary)
     }
 }
 
 @Composable
-private fun SettingsSection(titleId: Int, content: @Composable () -> Unit) {
+private fun SettingsSection(titleId: Int, spacing: Dp = 12.dp, content: @Composable () -> Unit) {
     Spacer(Modifier.height(20.dp))
     AppText(titleId, 13, AppColors.Secondary, modifier = Modifier.height(17.dp))
     Spacer(Modifier.height(5.dp))
@@ -148,7 +212,7 @@ private fun SettingsSection(titleId: Int, content: @Composable () -> Unit) {
         AppColors.Surface,
         Modifier.fillMaxWidth(),
         padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        spacing = 12.dp,
+        spacing = spacing,
         content = content
     )
 }

@@ -20,6 +20,7 @@ import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteSyncRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
+import com.example.notesapp.data.theme.SharedPreferencesThemeRepository
 import com.example.notesapp.domain.auth.repository.ProtectedRequestSession
 import com.example.notesapp.domain.auth.repository.SessionRepository
 import com.example.notesapp.domain.notes.editor.DraftStore
@@ -32,6 +33,7 @@ import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
+import com.example.notesapp.domain.theme.ThemeRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -89,6 +91,10 @@ abstract class AuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindNoteSyncRepository(repository: DefaultNoteSyncRepository): NoteSyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindThemeRepository(repository: SharedPreferencesThemeRepository): ThemeRepository
 
     @Binds
     abstract fun bindDraftStore(store: AndroidDraftStore): DraftStore

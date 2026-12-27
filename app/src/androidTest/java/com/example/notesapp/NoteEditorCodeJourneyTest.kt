@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.auth.InitialAccount
@@ -76,7 +77,7 @@ class NoteEditorCodeJourneyTest {
 
     // code-blocks#AC-001 code-blocks#AC-007 code-blocks#AC-011 code-blocks#AC-012 code-blocks#AC-014
     // code-blocks#AC-024 code-blocks#AC-037 document-blocks#AC-001 note-editor#AC-030 note-editor#AC-160
-    // note-editor#AC-187 state:editor-code-empty state:editor-code-keyboard keyboard-open:code_block_input
+    // note-editor#AC-187 state:editor-code-keyboard keyboard-open:code_block_input
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])
@@ -85,15 +86,7 @@ class NoteEditorCodeJourneyTest {
         focusAtEnd()
         insertCode()
 
-        compose.onNodeWithTag(CODE).assertIsFocused()
         compose.waitUntil(WAIT_MILLIS) { imeVisible() }
-        assertEquals("", textOf(CODE))
-        assertLinesNumbered(1)
-        compose.onNodeWithTag("editor_tool_add").assertIsNotEnabled()
-        compose.onNodeWithTag("editor_tool_checklist").assertIsNotEnabled()
-        compose.onNodeWithTag("editor_tool_format").assertIsNotEnabled()
-        compose.onNodeWithTag("editor_tool_undo").assertIsEnabled()
-
         type(SNIPPET)
         assertEquals(SNIPPET, textOf(CODE))
         assertLinesNumbered(4)
@@ -102,6 +95,7 @@ class NoteEditorCodeJourneyTest {
         assertEquals("$SNIPPET\n\n", textOf(CODE))
         assertLinesNumbered(6)
         assertAboveKeyboard(CODE, "editor_tool_undo")
+        assertToolbarAboveKeyboard()
 
         val cardWidth = boundsOf("code_block").width
         val bodyLeft = boundsOf(BODY).left
@@ -123,33 +117,35 @@ class NoteEditorCodeJourneyTest {
         assertEquals(entered, textOf(CODE))
     }
 
+    // code-blocks#AC-001 code-blocks#AC-007 state:editor-code-empty keyboard-open:code_block_input
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun aNewCodeBlockIsEmptyFocusedAndNumbered() {
+        openGroceries()
+        focusAtEnd()
+        insertCode()
+
+        compose.onNodeWithTag(CODE).assertIsFocused()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        assertEquals("", textOf(CODE))
+        assertLinesNumbered(1)
+        compose.onNodeWithTag("editor_tool_add").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_tool_checklist").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_tool_format").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_tool_undo").assertIsEnabled()
+        assertToolbarAboveKeyboard()
+    }
+
     // code-blocks#AC-009 code-blocks#AC-010 code-blocks#AC-015 code-blocks#AC-016 code-blocks#AC-017
     // note-editor#AC-029 note-editor#AC-058 note-editor#AC-059 note-editor#AC-060 note-editor#AC-061
-    // note-editor#AC-163 state:editor-code-ready state:editor-code-text-keyboard state:editor-code-format-row
-    // keyboard-open:editor_body
+    // note-editor#AC-163 state:editor-code-ready
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])
     fun moveBetweenTextAndCodeAndSelectInsideOne() {
-        openGroceries()
-        focusAtEnd()
-        insertCode()
-        type("val a = 1")
-
-        // The empty space below the block starts a text line.
-        compose.onNodeWithTag("editor_body_gap").performScrollTo().performClick()
-        compose.waitUntil(WAIT_MILLIS) { bodies().size == 2 }
-        compose.onAllNodesWithTag(BODY)[1].assertIsFocused()
-        type("After")
-        insertCode()
-        type("two")
-        compose.onAllNodesWithTag(CODE).assertCountEquals(2)
-
-        compose.onAllNodesWithTag(BODY)[1].performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onAllNodesWithTag(BODY)[1].assertIsFocused()
-        assertTrue("the keyboard closed", imeVisible())
-        compose.onNodeWithTag("editor_tool_add").assertIsEnabled()
+        twoCodeBlocksAroundText()
+        focusTheTextBetween()
 
         compose.onNodeWithTag("editor_tool_format").performClick()
         compose.onNodeWithTag("editor_format_bold").assertIsEnabled()
@@ -179,9 +175,39 @@ class NoteEditorCodeJourneyTest {
         awaitSaved()
     }
 
+    // code-blocks#AC-009 code-blocks#AC-010 state:editor-code-text-keyboard keyboard-open:editor_body
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun aTextLineBetweenBlocksKeepsTheKeyboardAndToolbar() {
+        twoCodeBlocksAroundText()
+        focusTheTextBetween()
+
+        compose.onNodeWithTag("editor_tool_add").assertIsEnabled()
+        assertToolbarAboveKeyboard()
+    }
+
+    // code-blocks#AC-015 code-blocks#AC-016 state:editor-code-format-row keyboard-open:code_block_input
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun theFormatRowOffersNothingInsideCode() {
+        twoCodeBlocksAroundText()
+        focusTheTextBetween()
+        compose.onNodeWithTag("editor_tool_format").performClick()
+        compose.onNodeWithTag("editor_format_bold").assertIsEnabled()
+        compose.onAllNodesWithTag(CODE)[0].performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("editor_format_bold").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_format_formula").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_format_collapse").assertIsEnabled()
+        assertToolbarAboveKeyboard("editor_format_collapse")
+    }
+
     // code-blocks#AC-004 code-blocks#AC-005 code-blocks#AC-047 code-blocks#AC-048 code-blocks#AC-049
     // code-blocks#AC-052 code-blocks#AC-054 code-blocks#AC-055 state:editor-code-options
-    // state:editor-code-options-empty state:editor-code-copied code-blocks#AC-032 code-blocks#AC-034
+    // code-blocks#AC-032 code-blocks#AC-034
     // code-blocks#AC-008
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -233,18 +259,45 @@ class NoteEditorCodeJourneyTest {
         awaitSaved()
     }
 
-    // code-blocks#AC-027 code-blocks#AC-053 note-editor#AC-062 note-editor#AC-163 state:editor-code-readonly
-    // state:editor-code-options-readonly
+    // code-blocks#AC-047 code-blocks#AC-048 state:editor-code-options-empty
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun anEmptyBlocksOptionsOfferDeleteOnly() {
+        openGroceries()
+        focusAtEnd()
+        insertCode()
+        openOptions()
+
+        compose.onNodeWithTag("code_option_copy").assertIsNotEnabled()
+        compose.onNodeWithTag("code_option_delete").assertIsEnabled()
+    }
+
+    // code-blocks#AC-049 code-blocks#AC-052 state:editor-code-copied
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun copyingABlockSaysCopiedAndClosesTheSheet() {
+        setClipboard("unchanged")
+        openGroceries()
+        focusAtEnd()
+        insertCode()
+        type("one")
+        openOptions()
+        compose.onNodeWithTag("code_option_copy").performClick()
+
+        compose.waitUntilAtLeastOneExists(hasTestTag("code_copied"), WAIT_MILLIS)
+        compose.onAllNodesWithTag("code_options_sheet").assertCountEquals(0)
+        assertEquals("one", clipboardText())
+    }
+
+    // code-blocks#AC-027 code-blocks#AC-053 note-editor#AC-062 note-editor#AC-163 state:editor-code-options-readonly
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("editor-readonly-code-note")
     fun aReadOnlyNoteCopiesItsCodeAndOffersNothingElse() {
         openGroceries()
         val code = textOf(CODE)
-        compose.onNodeWithTag("editor_tool_add").assertIsNotEnabled()
-        compose.onNodeWithTag("editor_tool_undo").assertIsNotEnabled()
-        compose.onAllNodesWithTag("editor_body_gap").assertCountEquals(0)
-        compose.onNodeWithTag("code_language", useUnmergedTree = true).assert(hasClickAction().not())
 
         openOptions()
         compose.onAllNodesWithTag("code_option_delete").assertCountEquals(0)
@@ -252,6 +305,20 @@ class NoteEditorCodeJourneyTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("code_copied"), WAIT_MILLIS)
         assertEquals(code, clipboardText())
         assertTrue(notes.changes().isEmpty())
+    }
+
+    // code-blocks#AC-027 note-editor#AC-062 state:editor-code-readonly
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("editor-readonly-code-note")
+    fun aReadOnlyNoteOffersNoWayToChangeItsCode() {
+        openGroceries()
+
+        compose.onNodeWithTag(CODE).assertIsDisplayed()
+        compose.onNodeWithTag("editor_tool_add").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_tool_undo").assertIsNotEnabled()
+        compose.onAllNodesWithTag("editor_body_gap").assertCountEquals(0)
+        compose.onNodeWithTag("code_language", useUnmergedTree = true).assert(hasClickAction().not())
     }
 
     // code-blocks#AC-035 code-blocks#AC-053
@@ -430,6 +497,29 @@ class NoteEditorCodeJourneyTest {
         return drawn.spanStyles.filter {
             it.item.color.isSpecified
         }.sortedBy { it.start }.map { drawn.text.substring(it.start, it.end) }
+    }
+
+    private fun twoCodeBlocksAroundText() {
+        openGroceries()
+        focusAtEnd()
+        insertCode()
+        type("val a = 1")
+
+        // The empty space below the block starts a text line.
+        compose.onNodeWithTag("editor_body_gap").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MILLIS) { bodies().size == 2 }
+        compose.onAllNodesWithTag(BODY)[1].assertIsFocused()
+        type("After")
+        insertCode()
+        type("two")
+        compose.onAllNodesWithTag(CODE).assertCountEquals(2)
+    }
+
+    private fun focusTheTextBetween() {
+        compose.onAllNodesWithTag(BODY)[1].performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(BODY)[1].assertIsFocused()
+        assertTrue("the keyboard closed", imeVisible())
     }
 
     private fun awaitSaved() = compose.waitUntil(WAIT_MILLIS) {
@@ -612,6 +702,40 @@ class NoteEditorCodeJourneyTest {
         tags.drop(1).forEach {
             assertTrue("$it is under the keyboard", boundsOf(it).bottom <= keyboardTop + 1)
         }
+    }
+
+    // code-blocks#AC-006 keyboard-dismiss:code_block_input
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun backClosesTheKeyboardFromCodeAndPutsTheToolbarBack() {
+        openGroceries()
+        val closedBottom = compose.onNodeWithTag("editor_tool_add").fetchSemanticsNode().boundsInWindow.bottom
+        focusAtEnd()
+        insertCode()
+        assertToolbarAboveKeyboard()
+
+        Espresso.pressBack()
+
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitForIdle()
+        val insets = checkNotNull(ViewCompat.getRootWindowInsets(compose.activity.window.decorView))
+        assertEquals(0, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+        val restoredBottom = compose.onNodeWithTag("editor_tool_add").fetchSemanticsNode().boundsInWindow.bottom
+        assertEquals("the toolbar did not go back down", closedBottom, restoredBottom, 1f)
+    }
+
+    private fun assertToolbarAboveKeyboard(tag: String = "editor_tool_add") {
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        compose.waitForIdle()
+        val root = compose.activity.window.decorView
+        val insets = checkNotNull(ViewCompat.getRootWindowInsets(root))
+        val keyboardTop = root.height - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val toolbar = compose.onNodeWithTag(tag)
+        // The keyboard reports itself visible while the toolbar is still moving up with it.
+        compose.waitUntil(WAIT_MILLIS) { toolbar.fetchSemanticsNode().boundsInWindow.bottom <= keyboardTop + 1 }
+        val toolbarBottom = toolbar.fetchSemanticsNode().boundsInWindow.bottom
+        assertTrue("the toolbar is under the keyboard", toolbarBottom <= keyboardTop + 1)
     }
 
     private fun imeVisible(): Boolean {

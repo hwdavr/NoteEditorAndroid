@@ -5,15 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
@@ -33,19 +28,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.codeText
-import com.example.notesapp.ui.components.SheetCancelButton
 import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
+import com.example.notesapp.ui.items.screen.ChoiceSheet
+import com.example.notesapp.ui.items.screen.ChoiceTags
+import com.example.notesapp.ui.items.screen.Choices
 import com.example.notesapp.ui.items.screen.OptionsBottomSheet
 import com.example.notesapp.ui.theme.AppColors
-
-private const val SHEET_HEIGHT_SHARE = 0.8f
 
 /** Copy, and Delete where the note can be changed (code-blocks#AC-052, AC-053). */
 @Composable
@@ -83,6 +77,8 @@ internal fun CodeOptionsSheet(state: EditorUiState, callbacks: CodeCallbacks) {
     }
 }
 
+private const val SHEET_HEIGHT_SHARE = 0.8f
+
 /** The sixteen languages, the block's own one marked (code-blocks#AC-041). */
 @Composable
 internal fun CodeLanguageSheet(state: EditorUiState, callbacks: CodeCallbacks) {
@@ -91,41 +87,21 @@ internal fun CodeLanguageSheet(state: EditorUiState, callbacks: CodeCallbacks) {
     val dismiss = { callbacks.languages(null) }
     // The sheet leaves the top of the note in view; the list scrolls in what is left.
     val height = (LocalConfiguration.current.screenHeightDp * SHEET_HEIGHT_SHARE).dp
-    OptionsBottomSheet(false, "code_language_sheet", dismiss, maxContentHeight = height) {
-        SheetHeading(stringResource(R.string.editor_code_language_title), null, "code_language_heading")
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            CodeLanguage.entries.forEach { language ->
-                LanguageRow(language, language == chosen) { callbacks.chooseLanguage(block.id, language) }
-            }
-        }
-        SheetCancelButton(
-            dismiss,
-            enabled = true,
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).height(48.dp)
-                .testTag("code_language_cancel")
-        )
-    }
-}
-
-@Composable
-private fun LanguageRow(language: CodeLanguage, chosen: Boolean, onChoose: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onChoose)
-            .padding(horizontal = 16.dp).testTag("code_language_option"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            language.label(),
-            Modifier.weight(1f),
-            color = AppColors.Text,
-            fontSize = 16.sp,
-            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal
-        )
-        if (chosen) {
-            Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(20.dp), tint = AppColors.Primary)
-        }
-    }
+    val choices = Choices(CodeLanguage.entries, chosen) { it.label() }
+    val tags = ChoiceTags(
+        "code_language_sheet",
+        "code_language_heading",
+        "code_language_option",
+        "code_language_cancel"
+    )
+    ChoiceSheet(
+        tags,
+        stringResource(R.string.editor_code_language_title),
+        choices,
+        { callbacks.chooseLanguage(block.id, it) },
+        dismiss,
+        maxContentHeight = height
+    )
 }
 
 /** What a card shows above its code; [onLanguage] is null where the language cannot be changed. */

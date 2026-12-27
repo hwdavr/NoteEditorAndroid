@@ -60,7 +60,8 @@ fun MainTabsScreen(
     itemActions: ItemActions = ItemActions(),
     model: TabSelectionViewModel = viewModel(),
     homeSearchQuery: String = "",
-    onHomeSearchQueryChange: (String) -> Unit = {}
+    onHomeSearchQueryChange: (String) -> Unit = {},
+    theme: ThemeControls = ThemeControls()
 ) {
     val selected by model.selectedTab.collectAsState()
     val parentPadding = WindowInsets.statusBars.asPaddingValues()
@@ -92,7 +93,8 @@ fun MainTabsScreen(
                         parentPadding,
                         account,
                         onSignOut,
-                        Modifier.fillMaxSize().testTag("sample_settings_content")
+                        Modifier.fillMaxSize().testTag("sample_settings_content"),
+                        theme
                     )
                 }
             }

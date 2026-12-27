@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.ui.auth.viewmodel.OnboardingStatus
 import com.example.notesapp.ui.theme.AppColors
+import com.example.notesapp.ui.theme.IllustrationColors
 
 // Geometry follows the onboarding design frames (390 x 844): title 28 sp, 220 dp illustration, 32 sp headline,
 // 194 x 58 action at 701, 48 dp log-in target (prompt at 777), status row 40 dp above the action. The status bar inset replaces the frame's 62 dp chrome.
@@ -93,22 +94,23 @@ private fun OnboardingTitle() {
 private fun OnboardingIllustration() {
     Box(Modifier.size(220.dp).background(AppColors.IllustrationDisc, CircleShape)) {
         Box(
-            Modifier.offset(42.dp, 156.dp).size(136.dp, 28.dp).background(AppColors.IllustrationShadow, CircleShape)
+            Modifier.offset(42.dp, 156.dp).size(136.dp, 28.dp).background(IllustrationColors.Shadow, CircleShape)
         )
         Box(
-            Modifier.offset(44.dp, 56.dp).size(132.dp, 106.dp).background(AppColors.Surface, RoundedCornerShape(14.dp))
+            Modifier.offset(44.dp, 56.dp).size(132.dp, 106.dp)
+                .background(IllustrationColors.Book, RoundedCornerShape(14.dp))
         ) {
             BookPage(14.dp)
             BookPage(76.dp)
-            Box(Modifier.offset(63.dp, 0.dp).size(6.dp, 106.dp).background(AppColors.OnboardingBackground))
+            Box(Modifier.offset(63.dp, 0.dp).size(6.dp, 106.dp).background(IllustrationColors.Spine))
         }
         Box(
             Modifier.offset(106.dp, 133.dp).size(22.dp).rotate(PENCIL_TIP_ANGLE)
-                .background(AppColors.IllustrationTip, RoundedCornerShape(2.dp))
+                .background(IllustrationColors.PencilTip, RoundedCornerShape(2.dp))
         )
         Box(
             Modifier.offset(99.dp, 47.dp).size(18.dp, 118.dp).rotate(PENCIL_ANGLE)
-                .background(AppColors.Accent, RoundedCornerShape(9.dp))
+                .background(IllustrationColors.Pencil, RoundedCornerShape(9.dp))
         )
     }
 }

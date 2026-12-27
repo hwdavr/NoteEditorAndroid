@@ -689,6 +689,10 @@
     <string name="sample_general">General</string>
     <string name="sample_languages">App Languages</string>
     <string name="sample_restore">Restore Purchase</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_system">System</string>
     <string name="home_empty_folders">No folders yet.</string>
     <plurals name="home_folder_note_count">
         <item quantity="one">%d note</item>

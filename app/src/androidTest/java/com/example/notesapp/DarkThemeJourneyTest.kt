@@ -337,6 +337,7 @@ class DarkThemeJourneyTest {
 
     // The sheet follows the keyboard's animation, so wait for it to settle.
     private fun assertTwelveAboveKeyboard(tag: String) {
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
         val gap = 12 * compose.activity.resources.displayMetrics.density
         fun measured(): Float? = keyboardTop()?.let { top ->
             top - compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow.bottom
@@ -347,6 +348,7 @@ class DarkThemeJourneyTest {
             SystemClock.sleep(100)
         }
         assertEquals("space between $tag and the keyboard, in pixels", gap, measured() ?: -1f, 2f)
+        assertTrue("$tag is under the keyboard", (measured() ?: -1f) >= 0f)
     }
 
     // Whether the system draws dark icons on its bars, which is what a light screen needs.

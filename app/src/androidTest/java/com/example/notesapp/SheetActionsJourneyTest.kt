@@ -229,6 +229,7 @@ class SheetActionsJourneyTest {
         assertOpens("item_action_description", "sheet_description_field")
     }
 
+    // keyboard-dismiss:sheet_description_field
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("sheet-actions")

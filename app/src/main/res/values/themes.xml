@@ -3,4 +3,8 @@
     <color name="window_background_dark">#121212</color>
 
     <style name="Theme.NotesTakingApp" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <!-- Applied over the activity theme for the theme in effect, which may differ from the device setting, so
+         platform menus and selection controls match. -->
+    <style name="ThemeOverlay.NotesTakingApp.Light" parent="ThemeOverlay.AppCompat.Light" />
+    <style name="ThemeOverlay.NotesTakingApp.Dark" parent="ThemeOverlay.AppCompat.Dark" />
 </resources>

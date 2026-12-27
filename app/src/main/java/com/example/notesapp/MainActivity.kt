@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,9 +57,11 @@ import com.example.notesapp.ui.notes.viewmodel.HomeUiState
 import com.example.notesapp.ui.notes.viewmodel.HomeViewModel
 import com.example.notesapp.ui.tabs.screen.FoldersActions
 import com.example.notesapp.ui.tabs.screen.MainTabsScreen
+import com.example.notesapp.ui.tabs.screen.ThemeControls
 import com.example.notesapp.ui.tabs.viewmodel.TabSelectionViewModel
 import com.example.notesapp.ui.theme.AppColors
 import com.example.notesapp.ui.theme.AppTheme
+import com.example.notesapp.ui.theme.viewmodel.ThemeViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import javax.inject.Inject
@@ -76,12 +79,20 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var codeHighlighter: CodeHighlighter
 
+    private val themes: ThemeViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NativeFormulaValidator.initialize(applicationContext)
         applyTheme(resources.configuration)
         val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates, codeHighlighter)
-        setContent { AppTheme { AppHost(editorDrafts, editorUseCases) } }
+        setContent {
+            val theme by themes.state.collectAsStateWithLifecycle()
+            // A new choice takes effect at once, on the screen that is showing (settings-tab#AC-016).
+            LaunchedEffect(theme.choice) { applyTheme(resources.configuration) }
+            val controls = ThemeControls(theme, themes::openChoices, themes::dismissChoices, themes::choose)
+            AppTheme { AppHost(editorDrafts, editorUseCases, controls) }
+        }
     }
 
     // A device theme change arrives here instead of recreating the activity, so the screen and its input stay.
@@ -91,7 +102,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyTheme(configuration: Configuration) {
-        val dark = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val deviceDark =
+            configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val dark = themes.state.value.choice.isDark(deviceDark)
         AppColors.isDark = dark
         // Edge-to-edge: the screens paint their background behind the transparent system bars, whose icons must
         // contrast with it.
@@ -102,7 +115,9 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // Platform menus and the window behind the screens follow as well.
-        theme.applyStyle(R.style.Theme_NotesTakingApp, true)
+        val overlay =
+            if (dark) R.style.ThemeOverlay_NotesTakingApp_Dark else R.style.ThemeOverlay_NotesTakingApp_Light
+        theme.applyStyle(overlay, true)
         window.setBackgroundDrawable(ColorDrawable(AppColors.Background.toArgb()))
     }
 }
@@ -113,7 +128,8 @@ private fun SignedInHome(
     sessionKey: Long,
     onSignOut: () -> Unit,
     editorDrafts: EditorDraftUseCase,
-    editorUseCases: EditorUseCases
+    editorUseCases: EditorUseCases,
+    theme: ThemeControls
 ) {
     // Activity-scoped, so the titles survive tab changes; the model drops them when the session changes.
     val home: HomeViewModel = hiltViewModel()
@@ -174,6 +190,7 @@ private fun SignedInHome(
             MainTabsScreen(
                 account = account,
                 onSignOut = onSignOut,
+                theme = theme,
                 homeState = homeState,
                 onRetryHome = home::retry,
                 onSelectHomeFolder = home::selectFolder,
@@ -331,7 +348,7 @@ private fun NavGraphBuilder.linkPickerDestination(
 
 // Signed-in screens exist only while a session does, so back from Home can never reveal onboarding.
 @Composable
-private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseCases) {
+private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseCases, theme: ThemeControls) {
     AuthRoot { state, onSignIn, onSignOut ->
         when (state.screen) {
             AppScreen.RESTORING -> RestoringScreen()
@@ -341,7 +358,8 @@ private fun AppHost(editorDrafts: EditorDraftUseCase, editorUseCases: EditorUseC
                 state.sessionKey,
                 onSignOut,
                 editorDrafts,
-                editorUseCases
+                editorUseCases,
+                theme
             )
         }
     }

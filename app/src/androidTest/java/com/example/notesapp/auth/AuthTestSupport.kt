@@ -16,6 +16,7 @@ import com.example.notesapp.data.notes.repository.DefaultEditorNoteRepository
 import com.example.notesapp.data.notes.repository.DefaultItemActionsRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteSyncRepository
 import com.example.notesapp.data.notes.repository.DefaultNoteTitleRepository
+import com.example.notesapp.data.theme.SharedPreferencesThemeRepository
 import com.example.notesapp.di.AuthBindingsModule
 import com.example.notesapp.domain.auth.model.AccountProfile
 import com.example.notesapp.domain.auth.model.Session
@@ -31,6 +32,7 @@ import com.example.notesapp.domain.notes.repository.HomePreviewRepository
 import com.example.notesapp.domain.notes.repository.ItemActionsRepository
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
 import com.example.notesapp.domain.notes.repository.NoteTitleRepository
+import com.example.notesapp.domain.theme.ThemeRepository
 import com.example.notesapp.failingDraftStore
 import dagger.Binds
 import dagger.Module
@@ -115,6 +117,10 @@ abstract class FakeAuthBindingsModule {
     @Binds
     @Singleton
     abstract fun bindItemActionsRepository(repository: DefaultItemActionsRepository): ItemActionsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindThemeRepository(repository: SharedPreferencesThemeRepository): ThemeRepository
 
     @Binds
     abstract fun bindNoteContentCodec(codec: NoteContentJsonCodec): NoteContentCodec

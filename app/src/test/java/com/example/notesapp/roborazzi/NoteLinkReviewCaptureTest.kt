@@ -62,7 +62,7 @@ private const val LINK_EVIDENCE = "../../.scratch/2026-12-24-note-editor-links/e
 private const val STATUS_BAR_DP = 57
 private const val DIALOG_SCRIM_ALPHA = 0.4f
 
-private val ALL_NOTES = listOf(
+internal val ALL_NOTES = listOf(
     NoteTitle(
         "a",
         "Hong Kong Itinerary",
@@ -95,7 +95,7 @@ private val PLAN_MATCHES = listOf(
 )
 
 private const val LINKED_TEXT = "See Quarterly roadmap for dates."
-private val LINKED = EditorUiState(
+internal val LINKED = EditorUiState(
     loading = false,
     access = EditorAccess.EDITABLE,
     title = "Meeting notes",
@@ -181,7 +181,7 @@ class NoteLinkReviewCaptureTest {
 
     private fun show(keyboard: Boolean, dimmed: Boolean = false, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { LinkReviewFrame(keyboard, dimmed, content) }
+        compose.setContent { LinkReviewFrame(keyboard, dimmed, content = content) }
         compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
     }
@@ -196,7 +196,12 @@ class NoteLinkReviewCaptureTest {
 
 // Review chrome around the production content: the status bar and, for keyboard states, the keyboard and its inset.
 @Composable
-internal fun LinkReviewFrame(keyboard: Boolean, dimmed: Boolean, content: @Composable () -> Unit) {
+internal fun LinkReviewFrame(
+    keyboard: Boolean,
+    dimmed: Boolean,
+    statusBar: Int = STATUS_BAR_DP,
+    content: @Composable () -> Unit
+) {
     val view = LocalView.current
     val density = LocalDensity.current
     LaunchedEffect(keyboard) {
@@ -213,10 +218,10 @@ internal fun LinkReviewFrame(keyboard: Boolean, dimmed: Boolean, content: @Compo
     }
     val chrome = remember { Modifier.fillMaxSize().background(NOTE_EDITOR_REVIEW_SCREEN) }
     Box(chrome) {
-        Box(Modifier.fillMaxSize().padding(top = STATUS_BAR_DP.dp)) { content() }
+        Box(Modifier.fillMaxSize().padding(top = statusBar.dp)) { content() }
         if (keyboard) KeyboardImage()
         Row(
-            Modifier.fillMaxWidth().height(STATUS_BAR_DP.dp).background(NOTE_EDITOR_REVIEW_SCREEN)
+            Modifier.fillMaxWidth().height(statusBar.dp).background(NOTE_EDITOR_REVIEW_SCREEN)
                 .padding(start = 16.dp, end = 16.dp, top = 18.dp)
         ) {
             Text("9:41", Modifier.weight(1f))
