@@ -1,0 +1,36 @@
+{
+  "approved": "hwdavr, 2026-12-27",
+  "settings": {
+    "permissions": [
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      "android.permission.INTERNET",
+      "android.permission.POST_NOTIFICATIONS",
+      "android.permission.RECORD_AUDIO",
+      "com.example.notesapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+      "com.google.android.apps.aicore.service.BIND_SERVICE"
+    ],
+    "declared_permissions": [
+      "com.example.notesapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (signature)"
+    ],
+    "exported_components": [
+      "activity com.auth0.android.provider.RedirectActivity (permission: none; opened by: VIEW, custom link, link host, link pathPrefix)",
+      "activity com.example.notesapp.MainActivity (permission: none; opened by: MAIN)",
+      "receiver androidx.profileinstaller.ProfileInstallReceiver (permission: android.permission.DUMP; opened by: INSTALL_PROFILE, SKIP_FILE, SAVE_PROFILE, BENCHMARK_OPERATION)"
+    ],
+    "file_sharing_providers": [],
+    "backup": [
+      "allowed",
+      "backup_rules: exclude domain=file path=voice-notes",
+      "data_extraction_rules: cloud-backup/exclude domain=file path=voice-notes",
+      "data_extraction_rules: device-transfer/exclude domain=file path=voice-notes"
+    ],
+    "network": [
+      "cleartext blocked"
+    ],
+    "debuggable": "no",
+    "code_shrinking": "off",
+    "signing": "not set"
+  }
+}
