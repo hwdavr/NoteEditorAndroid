@@ -181,8 +181,11 @@ dependencies {
     implementation("com.github.gregcockroft:AndroidMath:v1.1.0") { isTransitive = false }
     implementation("com.google.mlkit:genai-summarization:1.0.0-beta1")
     implementation("com.google.ai.edge.aicore:aicore:0.0.1-exp01")
-    implementation("com.google.mediapipe:tasks-text:0.10.35")
     ksp("androidx.room:room-compiler:2.6.1")
+    constraints {
+        // javascriptengine, media3 and aicore bring Guava in; releases before 33.7.2 have GHSA-xxph-c9ww-hj94.
+        implementation("com.google.guava:guava:33.7.2-android")
+    }
 
     // Hilt
     implementation("com.google.dagger:hilt-android:2.51")

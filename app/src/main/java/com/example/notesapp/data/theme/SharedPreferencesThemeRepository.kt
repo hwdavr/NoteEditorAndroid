@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 private const val PREFS_NAME = "app_theme"
 private const val KEY_CHOICE = "theme"
-private const val TAG = "ThemeRepository"
+private const val TAG = "NotesApp/ThemeRepository"
 
 @Singleton
 class SharedPreferencesThemeRepository @Inject constructor(

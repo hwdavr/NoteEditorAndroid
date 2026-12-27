@@ -16,6 +16,8 @@ import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.parts
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
+import com.example.notesapp.domain.notes.repository.RemoteNote
+import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.repository.RemoteWrite
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
@@ -186,6 +188,31 @@ class EditorViewModelCodeTest {
         assertTrue(remote.saves.last().content.contains("\"code\""))
         assertFalse(model.state.value.saveError)
         assertTrue(model.state.value.synced)
+    }
+
+    // code-blocks#AC-024
+    @Test
+    fun aFailedSaveOfACodeOnlyChangeShowsAnErrorAndRetrySendsTheCode() {
+        remote.onSave = { remote.saved(it, checkNotNull(it.expectedVersion) + 1) }
+        val model = open()
+        val id = withCode(model)
+        val stored = remote.saves.last()
+        val storedVersion = checkNotNull(stored.expectedVersion) + 1
+        remote.onSave = { RemoteWrite.Unknown }
+
+        model.codeActions.partChanged(id, "a", TextSelection.cursor(1), false)
+
+        assertTrue(model.state.value.saveError)
+        val failed = remote.saves.size
+
+        remote.onSave = { remote.saved(it, checkNotNull(it.expectedVersion) + 1) }
+        remote.onRead = { RemoteRead.Found(RemoteNote(stored.title, stored.content, storedVersion)) }
+        model.retrySave()
+
+        assertFalse(model.state.value.saveError)
+        assertEquals(failed + 1, remote.saves.size)
+        assertEquals(storedVersion, remote.saves.last().expectedVersion)
+        assertTrue(remote.saves.last().content.contains("\"text\":\"a\""))
     }
 
     // code-blocks#AC-035

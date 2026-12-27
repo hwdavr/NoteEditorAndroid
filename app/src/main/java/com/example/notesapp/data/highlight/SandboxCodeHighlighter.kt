@@ -2,9 +2,9 @@ package com.example.notesapp.data.highlight
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.concurrent.futures.await
 import androidx.javascriptengine.IsolateStartupParameters
-import androidx.javascriptengine.JavaScriptException
 import androidx.javascriptengine.JavaScriptIsolate
 import androidx.javascriptengine.JavaScriptSandbox
 import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
@@ -12,12 +12,15 @@ import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.highlight.CodeToken
 import com.example.notesapp.domain.notes.editor.highlight.CodeTokenKind
 import com.example.notesapp.domain.notes.editor.highlight.MAX_HIGHLIGHTED_CODE_LENGTH
+import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,15 +36,21 @@ private val SCRIPTS = listOf("highlight/highlight.min.js", "highlight/highlight-
 // A process may bind the sandbox only once, so the connection and its isolate are the process's.
 private object Engine {
     val mutex = Mutex()
-    var sandbox: JavaScriptSandbox? = null
+
+    // Waits for the connection apart from the caller, so that leaving a note does not cancel it.
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    var connection: ListenableFuture<JavaScriptSandbox>? = null
     var isolate: JavaScriptIsolate? = null
     var passed = 0L
 
     fun close() {
         isolate?.close()
         isolate = null
-        sandbox?.close()
-        sandbox = null
+        // A connection still being made is kept: cancelling it would leave the service counted as bound for good.
+        val made = connection?.takeIf { it.isDone } ?: return
+        connection = null
+        // A connection that failed has nothing to close.
+        runCatching { made.get().close() }
     }
 }
 
@@ -51,10 +60,20 @@ private object Engine {
  * too long, shows the code plain.
  */
 @Singleton
-class SandboxCodeHighlighter @Inject constructor(
-    @ApplicationContext private val context: Context
+class SandboxCodeHighlighter @VisibleForTesting internal constructor(
+    private val context: Context,
+    private val runLimitMillis: Long,
+    private val engineSupported: () -> Boolean
 ) : CodeHighlighter {
+    @Inject
+    constructor(@ApplicationContext context: Context) :
+        this(context, RUN_LIMIT_MILLIS, JavaScriptSandbox::isSupported)
+
     private var unavailable = false
+
+    /** Drops the process's engine, so that the next run connects again. */
+    @VisibleForTesting
+    internal suspend fun closeEngine() = Engine.mutex.withLock { Engine.close() }
 
     override suspend fun highlight(code: String, language: CodeLanguage): List<CodeToken>? {
         if (language == CodeLanguage.PLAINTEXT || code.isEmpty()) return emptyList()
@@ -67,7 +86,7 @@ class SandboxCodeHighlighter @Inject constructor(
         return try {
             // Starting the engine is not counted against the time a run may take.
             val ready = Engine.isolate ?: start() ?: return null
-            val output = withTimeoutOrNull(RUN_LIMIT_MILLIS) { ready.tokens(code, language) }
+            val output = withTimeoutOrNull(runLimitMillis) { ready.tokens(code, language) }
             if (output == null) {
                 Log.w(TAG, "Highlighting took too long")
                 Engine.close()
@@ -76,11 +95,8 @@ class SandboxCodeHighlighter @Inject constructor(
         } catch (error: CancellationException) {
             Engine.close()
             throw error
-        } catch (error: JavaScriptException) {
-            failed(error)
-        } catch (error: IOException) {
-            failed(error)
-        } catch (error: IllegalStateException) {
+        } catch (error: Exception) {
+            // The library reports a failing engine with several types, plain RuntimeException among them.
             failed(error)
         }
     }
@@ -92,9 +108,8 @@ class SandboxCodeHighlighter @Inject constructor(
     }
 
     private suspend fun start(): JavaScriptIsolate? {
-        if (!JavaScriptSandbox.isSupported()) return giveUp()
-        val connected = Engine.sandbox
-            ?: JavaScriptSandbox.createConnectedInstanceAsync(context).await().also { Engine.sandbox = it }
+        if (!engineSupported()) return giveUp()
+        val connected = connect()
         val needed = listOf(
             JavaScriptSandbox.JS_FEATURE_PROMISE_RETURN,
             JavaScriptSandbox.JS_FEATURE_PROVIDE_CONSUME_ARRAY_BUFFER
@@ -112,6 +127,13 @@ class SandboxCodeHighlighter @Inject constructor(
             created.evaluateJavaScriptAsync("$script\n;''").await()
         }
         return created
+    }
+
+    // A process may have only one connection, so one that is still being made is waited for, not replaced.
+    private suspend fun connect(): JavaScriptSandbox {
+        val connection = Engine.connection
+            ?: JavaScriptSandbox.createConnectedInstanceAsync(context).also { Engine.connection = it }
+        return Engine.scope.async { connection.await() }.await()
     }
 
     private fun giveUp(): JavaScriptIsolate? {
