@@ -49,6 +49,9 @@ empty-blocks:
 
 exceptions:
   active: true
+  # Rule IMPL: TODO() and NotImplementedError compile but implement nothing.
+  NotImplementedDeclaration:
+    active: true
   TooGenericExceptionCaught:
     active: true
     exceptionNames:
@@ -90,8 +93,18 @@ potential-bugs:
 
 style:
   active: true
+  # Rule IMPL: comments that say the code around them is not the real implementation.
   ForbiddenComment:
-    active: false
+    active: true
+    comments:
+      - value: '^\s*(TODO|FIXME)\b|\b(TODO|FIXME)\b\s*[:(]'
+        reason: 'Implement it now; this comment marks missing behavior.'
+      - value: '(?i)^\s*(dummy|placeholder|stub|temporary|hardcoded|not (yet )?implemented)\s*[.!]?\s*$'
+        reason: 'Implement it now; production code must not contain stubs.'
+      - value: '(?i)\b(dummy|placeholder|stub(bed)?|fake|temporary) (implementation|code|logic|return value)\b'
+        reason: 'Implement it now; production code must not contain stubs.'
+      - value: '(?i)\b(stub(bed)?|hardcoded|placeholder|dummy|fake|no-op) for now\b|\breplace before merge\b'
+        reason: 'Implement it now; production code must not contain stubs.'
   MagicNumber:
     active: false
   MaxLineLength:
