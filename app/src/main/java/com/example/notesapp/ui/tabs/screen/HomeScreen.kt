@@ -214,56 +214,73 @@ private fun HomeLoaded(
 ) {
     Column(
         Modifier.fillMaxSize().testTag("notes_loaded_content").verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+            .padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (hasLoadError) HomeLoadError(onRetry)
-        AppSectionTitle(R.string.sample_recent)
-        if (folders.isEmpty()) {
-            Text(
-                stringResource(R.string.home_empty_folders),
-                modifier = Modifier.heightIn(min = 103.dp).padding(start = 12.dp, top = 12.dp)
-                    .testTag("home_empty_folders"),
-                color = AppColors.Secondary,
-                fontSize = 14.sp
-            )
-        } else {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).testTag("notes_folder_preview"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FolderPreviewCard(
-                    name = stringResource(R.string.sample_all),
-                    noteCount = allNotesCount,
-                    slot = 0,
-                    selected = selectedFolderId == null,
-                    testTag = "home_all_notes_card",
-                    onClick = { onSelectFolder(null) }
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (hasLoadError) HomeLoadError(onRetry)
+            AppSectionTitle(R.string.sample_recent)
+            if (folders.isEmpty()) {
+                Text(
+                    stringResource(R.string.home_empty_folders),
+                    modifier = Modifier.heightIn(min = 103.dp).padding(start = 12.dp, top = 12.dp)
+                        .testTag("home_empty_folders"),
+                    color = AppColors.Secondary,
+                    fontSize = 14.sp
                 )
-                folders.forEachIndexed { index, folder ->
-                    FolderPreviewCard(
-                        name = folder.name,
-                        noteCount = folder.noteCount,
-                        slot = index + 1,
-                        selected = folder.id == selectedFolderId,
-                        testTag = "home_folder_card",
-                        onClick = { onSelectFolder(folder.id) }
-                    )
-                }
             }
         }
-        NotesHeading(selectedFolderName)
-        if (notes.isEmpty() && isSearching) {
-            Text(
-                stringResource(R.string.home_search_empty_state),
-                modifier = Modifier.testTag("home_search_empty"),
-                color = AppColors.Secondary,
-                fontSize = 14.sp
+        if (folders.isNotEmpty()) FolderPreviewRow(folders, allNotesCount, selectedFolderId, onSelectFolder)
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NotesHeading(selectedFolderName)
+            if (notes.isEmpty() && isSearching) {
+                Text(
+                    stringResource(R.string.home_search_empty_state),
+                    modifier = Modifier.testTag("home_search_empty"),
+                    color = AppColors.Secondary,
+                    fontSize = 14.sp
+                )
+            } else if (notes.isEmpty()) {
+                Text(
+                    stringResource(R.string.home_empty_notes),
+                    modifier = Modifier.padding(start = 12.dp, top = 12.dp).testTag("notes_empty_message")
+                )
+            } else {
+                NoteTitleGrid(notes, onOpenNoteOptions, onOpenNote)
+            }
+        }
+    }
+}
+
+// Scrolls across the full screen width; the page margin is inside the scrolled content, so cards run to the edge.
+@Composable
+private fun FolderPreviewRow(
+    folders: List<FolderPreview>,
+    allNotesCount: Int,
+    selectedFolderId: String?,
+    onSelectFolder: (String?) -> Unit
+) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("notes_folder_preview"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FolderPreviewCard(
+            name = stringResource(R.string.sample_all),
+            noteCount = allNotesCount,
+            slot = 0,
+            selected = selectedFolderId == null,
+            testTag = "home_all_notes_card",
+            onClick = { onSelectFolder(null) }
+        )
+        folders.forEachIndexed { index, folder ->
+            FolderPreviewCard(
+                name = folder.name,
+                noteCount = folder.noteCount,
+                slot = index + 1,
+                selected = folder.id == selectedFolderId,
+                testTag = "home_folder_card",
+                onClick = { onSelectFolder(folder.id) }
             )
-        } else if (notes.isEmpty()) {
-            Text(stringResource(R.string.home_empty_notes), modifier = Modifier.testTag("notes_empty_message"))
-        } else {
-            NoteTitleGrid(notes, onOpenNoteOptions, onOpenNote)
         }
     }
 }

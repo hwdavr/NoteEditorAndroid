@@ -5,7 +5,11 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -27,6 +31,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val LONG_NAME = "Quarterly planning notes and follow ups for the whole team"
+private val DESIGN_FOLDERS = listOf(
+    FolderPreview("empty", "Empty", 0),
+    FolderPreview("root", "Projects", 2),
+    FolderPreview("nested", "Plans", 1)
+)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w390dp-h844dp-mdpi", sdk = [34])
@@ -36,28 +45,49 @@ class HomeNotesHeadingStructureTest {
 
     @get:Rule val composeWithTestHost = withRobolectricComposeHost(compose)
 
-    // UI-01 to UI-03 layouts: the selected card and, relative to it, the heading below.
+    // The folder row, the selected card and, relative to it, the heading below.
+    // state:folder-border-populated
     @Test
     fun allNotesSelectedMatchesTheDesignBounds() = assertDesignBounds(selectedFolderId = null, cardLeft = 16.dp)
 
+    // state:folder-border-empty-selected
     @Test
-    fun emptySelectedMatchesTheDesignBounds() = assertDesignBounds(selectedFolderId = "empty", cardLeft = 120.dp)
+    fun emptySelectedMatchesTheDesignBounds() {
+        assertDesignBounds(selectedFolderId = "empty", cardLeft = 120.dp)
 
+        val heading = compose.onNodeWithTag("home_notes_heading").getUnclippedBoundsInRoot()
+        val message = compose.onNodeWithTag("notes_empty_message").getUnclippedBoundsInRoot()
+        assertNear("empty message left", 28.dp, message.left, 4.dp)
+        assertNear("empty message below the heading", 50.dp, message.top - heading.top, 4.dp)
+    }
+
+    // state:folder-border-plans-selected
     @Test
     fun plansSelectedMatchesTheDesignBounds() = assertDesignBounds(selectedFolderId = "nested", cardLeft = 328.dp)
 
+    // At rest the row starts at the page margin; scrolled to its end, the last card stops at the same margin.
+    @Test
+    fun lastFolderCardScrollsFullyIntoView() {
+        showHome(DESIGN_FOLDERS, selectedFolderId = null)
+
+        compose.onNodeWithText("Plans").performScrollTo()
+
+        val lastCard = compose.onAllNodesWithTag("home_folder_card").onLast().getUnclippedBoundsInRoot()
+        assertTrue("the last card ends at ${lastCard.right}", lastCard.right <= 390.dp)
+    }
+
     private fun assertDesignBounds(selectedFolderId: String?, cardLeft: Dp) {
-        val folders = listOf(
-            FolderPreview("empty", "Empty", 0),
-            FolderPreview("root", "Projects", 2),
-            FolderPreview("nested", "Plans", 1)
-        )
-        showHome(folders, selectedFolderId)
+        showHome(DESIGN_FOLDERS, selectedFolderId)
 
         val card = compose.onNode(isSelected() and hasAnyTestTag("home_all_notes_card", "home_folder_card"))
             .getUnclippedBoundsInRoot()
         val heading = compose.onNodeWithTag("home_notes_heading").getUnclippedBoundsInRoot()
 
+        // boundsInRoot is clipped to what is visible; the viewport is mdpi, so 1 px is 1 dp.
+        val visibleRow = compose.onNodeWithTag("notes_folder_preview").fetchSemanticsNode().boundsInRoot
+        val firstCard = compose.onNodeWithTag("home_all_notes_card").getUnclippedBoundsInRoot()
+        assertNear("first card left", 16.dp, firstCard.left, 4.dp)
+        assertNear("folder row visible right edge", 390.dp, visibleRow.right.dp, 4.dp)
         assertNear("card left", cardLeft, card.left, 4.dp)
         assertNear("card width", 96.dp, card.right - card.left, 4.8.dp)
         assertNear("card height", 103.dp, card.bottom - card.top, 5.15.dp)

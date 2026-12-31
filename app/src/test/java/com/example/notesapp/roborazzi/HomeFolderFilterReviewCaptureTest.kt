@@ -142,6 +142,7 @@ class HomeFolderFilterReviewCaptureTest {
         BORDER_EVIDENCE
     )
 
+    // state:folder-border-plans-selected
     @Test
     fun folderBorderPlansSelected() = capture(
         HomeUiState.Loaded(
@@ -154,6 +155,7 @@ class HomeFolderFilterReviewCaptureTest {
         BORDER_EVIDENCE
     )
 
+    // state:folder-border-empty-selected
     @Test
     fun folderBorderEmptySelected() = capture(
         HomeUiState.Loaded(
