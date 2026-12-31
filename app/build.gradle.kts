@@ -148,6 +148,8 @@ android {
 }
 
 dependencies {
+    detektPlugins(project(":detekt-rules"))
+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.javascriptengine:javascriptengine:1.1.1")

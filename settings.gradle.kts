@@ -19,3 +19,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "NotesTakingApp"
 include(":app")
+include(":detekt-rules")
+project(":detekt-rules").projectDir = file("harness/detekt-rules")
