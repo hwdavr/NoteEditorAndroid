@@ -147,6 +147,7 @@ private fun codeCallbacks(viewModel: EditorViewModel): CodeCallbacks {
         changed = code::partChanged,
         selected = code::partSelected,
         insert = code::insert,
+        diagram = DiagramCallbacks(code::chooseTemplate, code::confirmTemplate, code::cancelTemplate),
         remove = code::remove,
         bodyLine = code::startBodyLine,
         backspaceAtStart = code::backspaceAtStart,

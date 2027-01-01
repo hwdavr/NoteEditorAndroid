@@ -6,7 +6,7 @@ import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
 import com.example.notesapp.domain.notes.editor.richtext.MarkSpan
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 
-// One line of a note, or one code block. The id survives edits so anything attached to the block stays attached.
+// One line of a note, or one code or diagram block. The id survives edits so anything attached to the block stays attached.
 // spans are marks over this line's own text (offsets start at 0); no spans means plain text.
 data class NoteParagraph(
     val id: String,
@@ -62,7 +62,7 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
             code.start == starts[index] -> NoteParagraph(
                 code.id,
                 body.text.substring(code.start, code.end),
-                code = ParagraphCode(code.language)
+                code = ParagraphCode(code.language, code.diagram)
             )
             else -> null
         }

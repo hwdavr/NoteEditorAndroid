@@ -245,7 +245,7 @@ private fun ColumnScope.EditorBody(
             callbacks.formulaRender,
             Modifier.weight(1f),
             callbacks.openLink,
-            DraftCards(state.copiedBlock, state.highlights, callbacks.code.showOptions)
+            DraftCards(state.copiedBlock, state.highlights, callbacks.code.showOptions, callbacks.code.copied)
         )
         else -> {
             NotePage(state, callbacks, word, BodyFocus(bodyFocused, onBodyFocus), Modifier.weight(1f))

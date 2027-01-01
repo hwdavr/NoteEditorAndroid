@@ -49,9 +49,14 @@ internal fun CodeOptionsSheet(state: EditorUiState, callbacks: CodeCallbacks) {
     val clipboard = LocalClipboardManager.current
     OptionsBottomSheet(false, "code_options_sheet", callbacks.dismissOptions) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            val tags = if (block.diagram) MERMAID_OPTION_TAGS else CODE_OPTION_TAGS
             SheetHeading(
-                CodeLanguage.of(block.language).label(),
-                stringResource(R.string.editor_code_options),
+                if (block.diagram) {
+                    stringResource(R.string.editor_mermaid_title)
+                } else {
+                    CodeLanguage.of(block.language).label()
+                },
+                stringResource(if (block.diagram) R.string.editor_mermaid_options else R.string.editor_code_options),
                 "code_options_heading"
             )
             val copy = {
@@ -61,7 +66,7 @@ internal fun CodeOptionsSheet(state: EditorUiState, callbacks: CodeCallbacks) {
             CodeOption(
                 Icons.Outlined.ContentCopy,
                 R.string.editor_code_copy,
-                Modifier.testTag("code_option_copy"),
+                Modifier.testTag(tags.copy),
                 AppColors.Text,
                 copy.takeIf { code.isNotEmpty() }
             )
@@ -69,13 +74,18 @@ internal fun CodeOptionsSheet(state: EditorUiState, callbacks: CodeCallbacks) {
                 CodeOption(
                     Icons.Outlined.Delete,
                     R.string.editor_code_delete,
-                    Modifier.testTag("code_option_delete"),
+                    Modifier.testTag(tags.delete),
                     AppColors.Error
                 ) { callbacks.remove(block.id) }
             }
         }
     }
 }
+
+private class OptionTags(val copy: String, val delete: String)
+
+private val CODE_OPTION_TAGS = OptionTags("code_option_copy", "code_option_delete")
+private val MERMAID_OPTION_TAGS = OptionTags("mermaid_option_copy", "mermaid_option_delete")
 
 private const val SHEET_HEIGHT_SHARE = 0.8f
 
@@ -111,6 +121,14 @@ internal class CodeCardHeader(
     val onOptions: () -> Unit,
     val onLanguage: (() -> Unit)? = null
 )
+
+/** What tells the field of a diagram from a code field: its test tag and what an empty one says. */
+internal class CodeInputKind(val tag: String = "code_block_input", val hint: String? = null) {
+    companion object {
+        @Composable
+        fun diagram() = CodeInputKind("mermaid_source", stringResource(R.string.editor_mermaid_source_hint))
+    }
+}
 
 @Composable
 internal fun CodeLanguage.label(): String = stringArrayResource(R.array.editor_code_languages)[ordinal]

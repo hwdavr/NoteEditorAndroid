@@ -14,7 +14,7 @@ private data class ShownCode(val id: String, val code: String, val language: Cod
 
 private val EditorUiState.shownCode: List<ShownCode>
     get() = shownBody.let { body ->
-        body.codes.map { ShownCode(it.id, body.codeText(it), CodeLanguage.of(it.language)) }
+        body.codes.filterNot { it.diagram }.map { ShownCode(it.id, body.codeText(it), CodeLanguage.of(it.language)) }
     }
 
 /**

@@ -109,7 +109,9 @@ data class EditorUiState(
     val languageSheet: String? = null,
     val highlights: Map<String, CodeHighlight> = emptyMap(),
     // The field the screen is asked to move the cursor to.
-    val focusRequest: FocusRequest? = null
+    val focusRequest: FocusRequest? = null,
+    // The starter waiting for the user to agree that it replaces an edited diagram source.
+    val pendingTemplate: PendingTemplate? = null
 ) {
     // The top-bar status and the draft banner, derived from the fields above.
     val display: EditorStatusDisplay get() = deriveEditorStatus(this)

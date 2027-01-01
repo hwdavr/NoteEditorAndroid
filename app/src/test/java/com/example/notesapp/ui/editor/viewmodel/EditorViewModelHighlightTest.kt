@@ -140,7 +140,7 @@ class EditorViewModelHighlightTest {
         val model = open(highlighter, language = "kotlin")
         model.moveTo(TextSelection.cursor(5))
 
-        model.codeActions.insert()
+        model.codeActions.insert(false)
 
         val added = model.state.value.body.codes.last()
         assertEquals("plaintext", added.language)

@@ -61,7 +61,11 @@ internal object DraftSyncJson {
             DraftFormulaJson.put(item, "formulas", it.formulas)
             DraftLinkJson.put(item, "links", it.links)
             it.block?.let { block -> item.put("block", DraftItemJson.json(block)) }
-            it.code?.let { code -> item.put("code", JSONObject().put("language", code.language)) }
+            it.code?.let { code ->
+                val block = JSONObject().put("language", code.language)
+                if (code.diagram) block.put("diagram", true)
+                item.put("code", block)
+            }
             put(item)
         }
     }
@@ -77,7 +81,9 @@ internal object DraftSyncJson {
             DraftLinkJson.read(item, "links", text),
             item.optJSONObject("block")?.let { block -> DraftItemJson.read(block, 0) }
                 ?: if (item.has("checked")) LineBlock(0, item.getBoolean("checked")) else null,
-            item.optJSONObject("code")?.let { code -> ParagraphCode(code.optionalString("language")) }
+            item.optJSONObject("code")?.let { code ->
+                ParagraphCode(code.optionalString("language"), code.optBoolean("diagram"))
+            }
         )
     }
 

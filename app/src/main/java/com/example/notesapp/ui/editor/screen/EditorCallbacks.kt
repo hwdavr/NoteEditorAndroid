@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.screen
 
+import com.example.notesapp.domain.notes.editor.MermaidTemplate
 import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FormulaImage
@@ -52,7 +53,9 @@ internal data class EditorCallbacks(
 internal data class CodeCallbacks(
     val changed: (String, String, TextSelection, Boolean) -> Unit = { _, _, _, _ -> },
     val selected: (String, TextSelection) -> Unit = { _, _ -> },
-    val insert: () -> Unit = {},
+    // True for a Mermaid diagram.
+    val insert: (Boolean) -> Unit = {},
+    val diagram: DiagramCallbacks = DiagramCallbacks(),
     val remove: (String) -> Unit = {},
     // True for the empty space above the block.
     val bodyLine: (String, Boolean) -> Unit = { _, _ -> },
@@ -68,6 +71,12 @@ internal data class CodeCallbacks(
     // The block whose language list to open; null closes it.
     val languages: (String?) -> Unit = {},
     val chooseLanguage: (String, CodeLanguage) -> Unit = { _, _ -> }
+)
+
+internal data class DiagramCallbacks(
+    val chooseTemplate: (String, MermaidTemplate) -> Unit = { _, _ -> },
+    val confirmTemplate: () -> Unit = {},
+    val cancelTemplate: () -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.

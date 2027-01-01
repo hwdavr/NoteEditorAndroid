@@ -57,8 +57,14 @@ internal fun EditorCallbacks.after(word: UnfinishedWord) = copy(
 private fun CodeCallbacks.after(word: UnfinishedWord) = copy(
     insert = {
         word.handOver()
-        insert()
+        insert(it)
     },
+    diagram = diagram.copy(
+        chooseTemplate = { id, template ->
+            word.handOver()
+            diagram.chooseTemplate(id, template)
+        }
+    ),
     bodyLine = { id, above ->
         word.handOver()
         bodyLine(id, above)

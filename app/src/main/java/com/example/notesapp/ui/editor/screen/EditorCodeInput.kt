@@ -11,6 +11,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +53,8 @@ internal fun CodeInput(
     onValueChange: (TextFieldValue) -> Unit,
     editable: Boolean,
     modifier: Modifier = Modifier,
-    tokens: List<CodeToken> = emptyList()
+    tokens: List<CodeToken> = emptyList(),
+    kind: CodeInputKind = CodeInputKind()
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -62,7 +64,7 @@ internal fun CodeInput(
                 value = value,
                 onValueChange = { onValueChange(keepTypedSpaces(value, it)) },
                 modifier = modifier.widthIn(min = cardWidth).followingCursor(value.selection, layout)
-                    .testTag("code_block_input"),
+                    .testTag(kind.tag),
                 onTextLayout = { layout = it },
                 readOnly = !editable,
                 textStyle = codeTextStyle(),
@@ -73,7 +75,13 @@ internal fun CodeInput(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Default
                 ),
-                cursorBrush = SolidColor(AppColors.Primary)
+                cursorBrush = SolidColor(AppColors.Primary),
+                decorationBox = { field ->
+                    if (value.text.isEmpty() && kind.hint != null) {
+                        Text(kind.hint, style = codeTextStyle().copy(color = AppColors.Secondary))
+                    }
+                    field()
+                }
             )
         }
     }

@@ -3,10 +3,16 @@ package com.example.notesapp.domain.notes.editor.richtext
 private const val LINE_BREAK = '\n'
 
 /**
- * One code block: a range of whole lines, [end] excluding the line break after its last line. [language] is null for a
- * stored block without one.
+ * One source block, code or a Mermaid [diagram]: a range of whole lines, [end] excluding the line break after its last
+ * line. [language] is null for a diagram and for a stored code block without one.
  */
-data class CodeRange(val id: String, val start: Int, val end: Int, val language: String?) {
+data class CodeRange(
+    val id: String,
+    val start: Int,
+    val end: Int,
+    val language: String?,
+    val diagram: Boolean = false
+) {
     fun holds(offset: Int): Boolean = offset in start..end
 
     fun shifted(delta: Int): CodeRange = copy(start = start + delta, end = end + delta)
@@ -147,10 +153,10 @@ private fun StyledText.spliced(at: Int, removed: Int, inserted: String, codes: L
 }
 
 /**
- * An empty code block for the Code tile: in place of a blank line, else after the last line the cursor or selection
+ * An empty code or diagram block for its tile: in place of a blank line, else after the last line the cursor or selection
  * touches, opening it first when it is a closed toggle. A cursor in code puts the block after that one.
  */
-fun StyledText.insertCodeBlock(selection: TextSelection, id: String): StyledEdit {
+fun StyledText.insertCodeBlock(selection: TextSelection, id: String, diagram: Boolean = false): StyledEdit {
     val low = selection.low.coerceIn(0, length)
     val high = selection.high.coerceIn(low, length)
     val last = if (low == high) low else maxOf(high - 1, low)
@@ -158,20 +164,38 @@ fun StyledText.insertCodeBlock(selection: TextSelection, id: String): StyledEdit
     val start = lineStart(last)
     val end = inside?.end ?: text.indexOf(LINE_BREAK, start).let { if (it < 0) length else it }
     if (low == high && inside == null && start == end) {
-        val added = CodeRange(id, start, start, CodeRange.PLAIN_TEXT)
+        val added = newBlock(id, start, diagram)
         val body = StyledText.of(text, spans, formulas, links, blocks, codes + added)
         return StyledEdit(body, TextSelection.cursor(start), null)
     }
     val closed = blocks.any { it.start == start && it.type == BlockType.TOGGLE && !it.open }
     val open = if (closed) toggleOpen(start) else this
-    val added = CodeRange(id, end + 1, end + 1, CodeRange.PLAIN_TEXT)
+    val added = newBlock(id, end + 1, diagram)
     val moved = codes.map { if (it.start > end) it.shifted(1) else it }
     return StyledEdit(open.spliced(end, 0, "\n", moved + added), TextSelection.cursor(end + 1), null)
 }
 
-/** The block in another language; null when there is no such block or it already stores that name. */
+private fun newBlock(id: String, at: Int, diagram: Boolean) =
+    CodeRange(id, at, at, CodeRange.PLAIN_TEXT.takeUnless { diagram }, diagram)
+
+/** The block with other source and the cursor at its end; null when there is no such block or nothing changes. */
+fun StyledText.withBlockSource(id: String, source: String): StyledEdit? {
+    val block = codes.firstOrNull { it.id == id }?.takeIf { codeText(it) != source } ?: return null
+    val delta = source.length - (block.end - block.start)
+    val moved = codes.map {
+        when {
+            it.id == id -> it.copy(end = it.end + delta)
+            it.start > block.end -> it.shifted(delta)
+            else -> it
+        }
+    }
+    val body = spliced(block.start, block.end - block.start, source, moved)
+    return StyledEdit(body, TextSelection.cursor(block.start + source.length), null)
+}
+
+/** The block in another language; null when there is no such code block or it already stores that name. */
 fun StyledText.withCodeLanguage(id: String, language: String): StyledText? {
-    codes.firstOrNull { it.id == id }?.takeIf { it.language != language } ?: return null
+    codes.firstOrNull { it.id == id }?.takeIf { !it.diagram && it.language != language } ?: return null
     val changed = codes.map { if (it.id == id) it.copy(language = language) else it }
     return StyledText.of(text, spans, formulas, links, blocks, changed)
 }

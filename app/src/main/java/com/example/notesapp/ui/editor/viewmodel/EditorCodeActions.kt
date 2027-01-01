@@ -1,5 +1,6 @@
 package com.example.notesapp.ui.editor.viewmodel
 
+import com.example.notesapp.domain.notes.editor.MermaidTemplate
 import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BodyPart
 import com.example.notesapp.domain.notes.editor.richtext.StyledEdit
@@ -8,11 +9,13 @@ import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.backspaceAtPartStart
 import com.example.notesapp.domain.notes.editor.richtext.bodyLineAfter
 import com.example.notesapp.domain.notes.editor.richtext.bodyLineBefore
+import com.example.notesapp.domain.notes.editor.richtext.codeText
 import com.example.notesapp.domain.notes.editor.richtext.deleteForwardAtPartEnd
 import com.example.notesapp.domain.notes.editor.richtext.insertCodeBlock
 import com.example.notesapp.domain.notes.editor.richtext.partAt
 import com.example.notesapp.domain.notes.editor.richtext.parts
 import com.example.notesapp.domain.notes.editor.richtext.removeCodeBlock
+import com.example.notesapp.domain.notes.editor.richtext.withBlockSource
 import com.example.notesapp.domain.notes.editor.richtext.withCodeLanguage
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +28,9 @@ private const val COPIED_MILLIS = 2_000L
 /** Where the cursor is to move; [openKeyboard] also asks for it when no body field has focus. */
 data class FocusRequest(val partId: String, val openKeyboard: Boolean)
 
+/** A starter the user chose for the diagram [blockId], not applied yet. */
+data class PendingTemplate(val blockId: String, val template: MermaidTemplate)
+
 /** How code blocks change the body. */
 internal class BodyChanges(
     // The whole body's text and selection after a change the user made.
@@ -36,7 +42,7 @@ internal class BodyChanges(
 )
 
 /**
- * Code blocks. A note that holds one is edited one part at a time, each text run and each block in its own field, so
+ * Code and diagram blocks. A note that holds one is edited one part at a time, each text run and each block in its own field, so
  * what a field reports is relative to its part.
  */
 internal class EditorCodeActions(
@@ -76,11 +82,12 @@ internal class EditorCodeActions(
         changes.type(current().body.text, moved, false)
     }
 
-    /** The Code tile: the new block takes the cursor, with the keyboard shown. */
-    fun insert() {
+    /** The Code or Mermaid tile: the new block takes the cursor, with the keyboard shown. */
+    fun insert(diagram: Boolean) {
         val state = current()
         if (accepting()) {
-            changes.commit(state, state.body.insertCodeBlock(state.selection, UUID.randomUUID().toString()))
+            val id = UUID.randomUUID().toString()
+            changes.commit(state, state.body.insertCodeBlock(state.selection, id, diagram))
             moveFocus(true)
         }
         update(current().copy(blocksPanelOpen = false))
@@ -124,6 +131,30 @@ internal class EditorCodeActions(
     }
 
     fun focusMoved() = update(current().copy(focusRequest = null))
+
+    /** A starter the user chose. It replaces an empty or starter source at once and any other only once confirmed. */
+    fun chooseTemplate(id: String, template: MermaidTemplate) {
+        val body = current().body
+        val block = body.codes.firstOrNull { it.id == id && it.diagram }?.takeIf { accepting() } ?: return
+        if (MermaidTemplate.replaceableWithoutAsking(body.codeText(block))) {
+            replaceSource(id, template)
+        } else {
+            update(current().copy(pendingTemplate = PendingTemplate(id, template)))
+        }
+    }
+
+    fun confirmTemplate() {
+        val pending = current().pendingTemplate ?: return
+        update(current().copy(pendingTemplate = null))
+        replaceSource(pending.blockId, pending.template)
+    }
+
+    fun cancelTemplate() = update(current().copy(pendingTemplate = null))
+
+    private fun replaceSource(id: String, template: MermaidTemplate) {
+        val state = current()
+        state.body.withBlockSource(id, template.source)?.takeIf { accepting() }?.let { changes.commit(state, it) }
+    }
 
     fun showOptions(id: String) = update(current().copy(codeSheet = id))
 

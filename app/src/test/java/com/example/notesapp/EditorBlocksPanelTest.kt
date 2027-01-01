@@ -31,13 +31,14 @@ class EditorBlocksPanelTest {
     private val picked = mutableListOf<BlockType?>()
     private var converted = 0
     private var inserted = 0
+    private var diagrams = 0
 
     private fun show(state: EditorUiState) {
         val callbacks = NO_OP.copy(
             blocksPanel = { opened += it },
             blockType = { picked += it },
             checklist = { converted++ },
-            code = CodeCallbacks(insert = { inserted++ })
+            code = CodeCallbacks(insert = { if (it) diagrams++ else inserted++ })
         )
         compose.setContent { EditorScreenContent(state, callbacks) }
         compose.waitForIdle()
@@ -94,10 +95,10 @@ class EditorBlocksPanelTest {
 
     // state:editor-blocks-panel-advanced note-editor#AC-187 document-blocks#AC-001
     @Test
-    fun advancedBlocksButCodeAreShownDisabled() {
+    fun advancedBlocksButCodeAndMermaidAreShownDisabled() {
         show(blocksReady().copy(blocksPanelOpen = true))
 
-        listOf("web_bookmark", "mermaid", "bar_chart", "line_chart", "pie_chart").forEach {
+        listOf("web_bookmark", "bar_chart", "line_chart", "pie_chart").forEach {
             tile("editor_block_$it").assertIsNotEnabled().performClick()
         }
 
@@ -113,6 +114,17 @@ class EditorBlocksPanelTest {
 
         assertEquals(1, inserted)
         assertEquals(emptyList<BlockType?>(), picked)
+    }
+
+    // state:mermaid-panel note-editor#AC-187 document-blocks#AC-001 mermaid-diagrams#AC-001
+    @Test
+    fun theMermaidTileAsksForADiagram() {
+        show(blocksReady().copy(blocksPanelOpen = true))
+
+        tile("editor_block_mermaid").assertIsEnabled().performClick()
+
+        assertEquals(1, diagrams)
+        assertEquals(0, inserted)
     }
 
     // state:editor-blocks-readonly note-editor#AC-163

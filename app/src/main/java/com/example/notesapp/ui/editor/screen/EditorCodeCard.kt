@@ -125,7 +125,7 @@ private fun LanguageName(header: CodeCardHeader) {
 }
 
 @Composable
-private fun CopiedNote() {
+internal fun CopiedNote() {
     Row(
         // Read out once when it appears, without moving the screen reader's focus.
         Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
@@ -154,7 +154,7 @@ private fun OptionsButton(onClick: () -> Unit) {
 // Set in the code's own style, so each number stands beside its line. They are read with the code, not on their own.
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun LineNumbers(code: String) {
+internal fun LineNumbers(code: String) {
     val numbers = (1..code.count { it == '\n' } + 1).joinToString("\n")
     Text(
         numbers,

@@ -77,7 +77,7 @@ class EditorViewModelCodeTest {
 
     private fun withCode(model: EditorViewModel): String {
         model.moveTo(TextSelection.cursor(3))
-        model.codeActions.insert()
+        model.codeActions.insert(false)
         return model.state.value.body.codes.single().id
     }
 
@@ -168,7 +168,7 @@ class EditorViewModelCodeTest {
     fun aReadOnlyNoteTakesNoCodeChange() {
         val model = open(EditorContentAccess.READ_ONLY)
 
-        model.codeActions.insert()
+        model.codeActions.insert(false)
 
         assertTrue(model.state.value.body.codes.isEmpty())
         assertEquals("One", model.state.value.body.text)

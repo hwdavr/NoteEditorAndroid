@@ -43,19 +43,28 @@ internal object DraftItemJson {
     }
 }
 
-// Code ranges of a draft record: [{"id":string,"start":int,"end":int,"language":string}], language left out when the
-// stored block had none. Invalid ranges fail closed, as for links, so a block is never silently turned into text.
+// Source blocks of a draft record. "bodyCodes": [{"id":string,"start":int,"end":int,"language":string}], language left
+// out when the stored block had none. "bodyMermaids": the same without a language; a draft from before diagrams has
+// none. Invalid ranges fail closed, as for links, so a block is never silently turned into text.
 internal object DraftCodeJson {
-    fun put(owner: JSONObject, key: String, codes: List<CodeRange>) {
-        owner.putEach(key, codes) {
+    private const val CODES = "bodyCodes"
+    private const val DIAGRAMS = "bodyMermaids"
+
+    fun put(owner: JSONObject, codes: List<CodeRange>) {
+        val json: (CodeRange) -> JSONObject = {
             JSONObject().put("id", it.id).put("start", it.start).put("end", it.end).put("language", it.language)
         }
+        owner.putEach(CODES, codes.filterNot { it.diagram }, json)
+        owner.putEach(DIAGRAMS, codes.filter { it.diagram }, json)
     }
 
-    fun read(owner: JSONObject, key: String, text: String): List<CodeRange> =
-        owner.readEach(key, ::code).let { stored ->
-            normalizeCodes(text, stored).also { require(it.size == stored.size) }
+    fun read(owner: JSONObject, text: String): List<CodeRange> {
+        val stored = owner.readEach(CODES, ::code) + owner.readEach(DIAGRAMS) { value ->
+            require(!value.has("language"))
+            code(value).copy(diagram = true)
         }
+        return normalizeCodes(text, stored).also { require(it.size == stored.size) }
+    }
 
     private fun code(value: JSONObject): CodeRange {
         val id = value.get("id")

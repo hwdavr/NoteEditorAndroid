@@ -4,6 +4,7 @@ import com.example.notesapp.data.notes.local.editor.DraftSyncJson
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.KeptDraft
+import com.example.notesapp.domain.notes.editor.MermaidTemplate
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.reconcileParagraphs
@@ -31,6 +32,7 @@ class NoteContentCodecTest {
 
     // note-editor#AC-040 note-editor#AC-041 note-editor#AC-028 note-editor#AC-056 note-editor#AC-068
     // note-editor#AC-133 note-editor#AC-183 note-editor#AC-184 note-editor#AC-185 code-blocks#AC-029
+    // mermaid-diagrams#AC-010 mermaid-diagrams#AC-036 mermaid-diagrams#AC-037
     @Test
     fun sharedContentClassificationCasesHold() {
         val scenarioFile = File("../../sharedContracts/test-scenarios/note-editor-content-classification.json")
@@ -46,6 +48,12 @@ class NoteContentCodecTest {
                 val blocks = expectedBlocks(case, expected.length())
                 assertEquals(name, blocks, read?.map { it.block })
                 assertEquals(name, blocks, codec.read(codec.write(checkNotNull(read)))?.map { it.block })
+                val diagrams = case.optJSONArray("diagrams")
+                val expectedDiagrams = List(diagrams?.length() ?: 0) { checkNotNull(diagrams).getInt(it) }
+                assertEquals(name, expectedDiagrams, diagramLines(checkNotNull(read)))
+                val reread = checkNotNull(codec.read(codec.write(read)))
+                assertEquals(name, expectedDiagrams, diagramLines(reread))
+                assertEquals(name, read.map { it.id to it.text }, reread.map { it.id to it.text })
                 case.optJSONArray("runs")?.let { assertEquals(name, expectedRuns(it), read?.map(::runsOf)) }
                 case.optJSONArray("links")?.let {
                     assertEquals(name, expectedLinks(it), read?.map(::linksOf))
@@ -116,6 +124,19 @@ class NoteContentCodecTest {
         assertEquals(listOf("a", "b"), result.map { it.id })
         assertEquals(listOf(MarkSpan(0, 3, MarkSet.of(Mark.ITALIC))), result[1].spans)
         assertTrue(result[0].spans.isEmpty())
+    }
+
+    private fun diagramLines(paragraphs: List<NoteParagraph>) =
+        paragraphs.indices.filter { paragraphs[it].code?.diagram == true }
+
+    // mermaid-diagrams#AC-002
+    @Test
+    fun theStartersAreTheSharedOnes() {
+        val scenario = JSONObject(File("../../sharedContracts/test-scenarios/note-editor-mermaid.json").readText())
+        val starters = scenario.getJSONObject("starters")
+
+        assertEquals(MermaidTemplate.entries.size, starters.length())
+        MermaidTemplate.entries.forEach { assertEquals(it.name, starters.getString(it.name), it.source) }
     }
 
     // (label, target) pairs of one paragraph.

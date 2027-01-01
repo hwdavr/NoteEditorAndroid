@@ -27,6 +27,7 @@ private val TOGGLE_KEYS = BLOCK_KEYS + "expanded"
 private val CHILD_KEYS = setOf("text", "marks")
 private const val PARAGRAPH = "paragraph"
 private const val CODE = "code"
+private const val MERMAID = "mermaid"
 private val CODE_KEYS = BLOCK_KEYS + "language"
 private val LINK_KEYS = CHILD_KEYS + "linkTargetId" + "inlineId"
 
@@ -98,11 +99,11 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return "{\"version\":1,\"blocks\":[$blocks]}"
     }
 
-    // All the lines of a code block are one run without marks.
+    // All the lines of a code or diagram block are one run without marks.
     private fun codeBlock(paragraph: NoteParagraph, code: ParagraphCode): Map<String, Any> {
         val block = linkedMapOf(
             "id" to paragraph.id,
-            "type" to CODE,
+            "type" to if (code.diagram) MERMAID else CODE,
             "children" to listOf(child(paragraph.text, MarkSet.EMPTY)),
             "checked" to false
         )
@@ -202,23 +203,32 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return values
     }
 
-    // A code block is editable only when saving it again loses nothing: one unmarked run of text and, at most, a
-    // language name.
-    private fun codeParagraph(block: Map<*, *>): NoteParagraph? {
+    // A code or diagram block is editable only when saving it again loses nothing: one unmarked run of text and, for
+    // code only, at most a language name.
+    private fun codeParagraph(block: Map<*, *>, diagram: Boolean): NoteParagraph? {
         val id = (block["id"] as? String)?.takeIf { it.isNotBlank() }
         val child = (block["children"] as? List<*>)?.singleOrNull() as? Map<*, *>
         val text = child?.takeIf { CHILD_KEYS.containsAll(it.keys) }?.get("text") as? String
         val unmarked = child != null && ("marks" !in child || (child["marks"] as? List<*>)?.isEmpty() == true)
         val language = block["language"] as? String
-        val known = CODE_KEYS.containsAll(block.keys) && ("checked" !in block || block["checked"] == false) &&
+        val keys = if (diagram) BLOCK_KEYS else CODE_KEYS
+        val known = keys.containsAll(block.keys) && ("checked" !in block || block["checked"] == false) &&
             ("language" !in block || language != null)
         return text?.takeIf { unmarked && known }?.let { code ->
-            id?.let { NoteParagraph(it, code, code = ParagraphCode(language)) }
+            id?.let { NoteParagraph(it, code, code = ParagraphCode(language, diagram)) }
         }
     }
 
     private fun paragraph(value: Any?, raw: String): NoteParagraph? {
-        if ((value as? Map<*, *>)?.get("type") == CODE) return codeParagraph(value)
+        val type = (value as? Map<*, *>)?.get("type")
+        return if (type == CODE || type == MERMAID) {
+            codeParagraph(value as Map<*, *>, type == MERMAID)
+        } else {
+            lineParagraph(value, raw)
+        }
+    }
+
+    private fun lineParagraph(value: Any?, raw: String): NoteParagraph? {
         val block = (value as? Map<*, *>)?.takeIf(::isLine)
         val id = (block?.get("id") as? String)?.takeIf { it.isNotBlank() }
         val children = block?.get("children") as? List<*>

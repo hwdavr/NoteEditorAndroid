@@ -32,8 +32,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.notesapp.R
+import com.example.notesapp.domain.notes.editor.MermaidTemplate
 import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.richtext.BodyPart
+import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.TextSelection
 import com.example.notesapp.domain.notes.editor.richtext.codeText
 import com.example.notesapp.domain.notes.editor.richtext.parts
@@ -106,14 +108,19 @@ internal fun NoteBody(
                 if (index == 0 || parts[index - 1].code != null) {
                     Gap(state.formatEnabled, GAP_BETWEEN_CARDS) { callbacks.code.bodyLine(code.id, true) }
                 }
-                val header = CodeCardHeader(
-                    CodeLanguage.of(code.language),
-                    state.copiedBlock == code.id,
-                    { callbacks.code.showOptions(code.id) },
-                    { callbacks.code.languages(code.id) }.takeIf { state.formatEnabled }
-                )
-                CodeCard(state.body.codeText(code), header) {
+                val source = @Composable {
                     CodePart(state, part, callbacks, word, editable, FocusAt(requester(part), focus.changed))
+                }
+                if (code.diagram) {
+                    DiagramBlock(state, code, callbacks.code, source)
+                } else {
+                    val header = CodeCardHeader(
+                        CodeLanguage.of(code.language),
+                        state.copiedBlock == code.id,
+                        { callbacks.code.showOptions(code.id) },
+                        { callbacks.code.languages(code.id) }.takeIf { state.formatEnabled }
+                    )
+                    CodeCard(state.body.codeText(code), header, source)
                 }
                 if (index == parts.lastIndex) {
                     Gap(state.formatEnabled, GAP_AFTER_LAST_CARD) { callbacks.code.bodyLine(code.id, false) }
@@ -121,6 +128,22 @@ internal fun NoteBody(
             }
         }
     }
+}
+
+@Composable
+private fun DiagramBlock(
+    state: EditorUiState,
+    block: CodeRange,
+    callbacks: CodeCallbacks,
+    source: @Composable () -> Unit
+) {
+    val choose = { template: MermaidTemplate -> callbacks.diagram.chooseTemplate(block.id, template) }
+    MermaidCard(
+        state.body.codeText(block),
+        MermaidCardHeader(state.copiedBlock == block.id) { callbacks.showOptions(block.id) },
+        choose.takeIf { state.formatEnabled },
+        source
+    )
 }
 
 private class FocusAt(val requester: FocusRequester, val changed: (Boolean) -> Unit)
@@ -194,7 +217,8 @@ private fun CodePart(
     editable: Boolean,
     focus: FocusAt
 ) {
-    val text = state.body.codeText(checkNotNull(part.code))
+    val block = checkNotNull(part.code)
+    val text = state.body.codeText(block)
     val local = state.selectionIn(part)
     var field by remember(state.replaceToken) {
         val cursor = local?.let { TextRange(it.start, it.end) } ?: TextRange.Zero
@@ -223,6 +247,7 @@ private fun CodePart(
             },
             editable = editable,
             tokens = state.highlights[part.id]?.tokensFor(text).orEmpty(),
+            kind = if (block.diagram) CodeInputKind.diagram() else CodeInputKind(),
             modifier = Modifier.focusRequester(focus.requester)
                 .onFocusChanged {
                     if (it.isFocused != focused) {

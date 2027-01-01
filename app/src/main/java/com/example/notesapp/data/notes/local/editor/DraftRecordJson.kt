@@ -33,7 +33,7 @@ internal object DraftRecordJson {
         DraftFormulaJson.put(record, "bodyFormulas", content.style.formulas)
         DraftLinkJson.put(record, "bodyLinks", content.style.links)
         DraftItemJson.put(record, "bodyItems", content.style.blocks)
-        DraftCodeJson.put(record, "bodyCodes", content.style.codes)
+        DraftCodeJson.put(record, content.style.codes)
     }
 
     fun readStyle(record: JSONObject, body: String, marks: DraftMarksReader) = BodyStyle(
@@ -41,7 +41,7 @@ internal object DraftRecordJson {
         DraftFormulaJson.read(record, "bodyFormulas", body),
         DraftLinkJson.read(record, "bodyLinks", body),
         DraftItemJson.read(record, "bodyItems", body),
-        DraftCodeJson.read(record, "bodyCodes", body)
+        DraftCodeJson.read(record, body)
     )
 
     // The bytes to encrypt. A record over the cap cannot be stored; the failure is the one every write failure uses.

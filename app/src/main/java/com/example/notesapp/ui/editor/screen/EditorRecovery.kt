@@ -91,7 +91,8 @@ private enum class Recovery(val title: Int, val message: Int, val tag: String) {
         R.string.editor_link_unreachable_title,
         R.string.editor_link_unreachable_message,
         "editor_link_unavailable_dialog"
-    )
+    ),
+    TEMPLATE(R.string.editor_mermaid_replace_title, R.string.editor_mermaid_replace_message, "mermaid_template_dialog")
 }
 
 // At most one recovery dialog is shown; the local-draft failure comes first because text is at risk.
@@ -128,6 +129,7 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
             }
             RecoveryDialog(Recovery.SAVE, retry) { callbacks.recover(EditorRecovery.LEAVE) }
         }
+        state.pendingTemplate != null && state.formatEnabled -> TemplateDialog(callbacks.code.diagram)
         state.linkNotice != null -> {
             val ok = DialogChoice(
                 R.string.editor_link_unavailable_ok,
@@ -142,6 +144,26 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
             RecoveryDialog(kind, ok, onBack = callbacks.dismissLinkNotice)
         }
     }
+}
+
+@Composable
+private fun TemplateDialog(callbacks: DiagramCallbacks) {
+    RecoveryDialog(
+        Recovery.TEMPLATE,
+        DialogChoice(
+            R.string.editor_mermaid_replace,
+            "mermaid_template_replace",
+            ActionStyle.DESTRUCTIVE,
+            callbacks.confirmTemplate
+        ),
+        DialogChoice(
+            R.string.editor_mermaid_cancel,
+            "mermaid_template_cancel",
+            ActionStyle.SECONDARY,
+            callbacks.cancelTemplate
+        ),
+        onBack = callbacks.cancelTemplate
+    )
 }
 
 @Composable
@@ -254,7 +276,7 @@ internal fun ConflictDraft(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(stringResource(R.string.editor_your_draft), color = AppColors.Secondary, fontSize = 14.sp)
-        val drawn = DraftDrawing(spaced, supported, openLink)
+        val drawn = DraftDrawing(spaced, supported, openLink) { clipboard.setText(AnnotatedString(it)) }
         CompositionLocalProvider(LocalClipboardManager provides copied) {
             val title: @Composable () -> Unit = {
                 Text(conflict.draftTitle, color = AppColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -297,10 +319,17 @@ internal fun ConflictDraft(
 internal class DraftCards(
     val copied: String? = null,
     val highlights: Map<String, CodeHighlight> = emptyMap(),
-    val showOptions: (String) -> Unit = {}
+    val showOptions: (String) -> Unit = {},
+    val onCopied: (String) -> Unit = {}
 )
 
-private class DraftDrawing(val spaced: SpacedFont, val supported: Set<Int>, val openLink: (String) -> Unit)
+private class DraftDrawing(
+    val spaced: SpacedFont,
+    val supported: Set<Int>,
+    val openLink: (String) -> Unit,
+    // Puts the exact source of a diagram on the clipboard.
+    val copy: (String) -> Unit = {}
+)
 
 @Composable
 private fun DraftParts(draft: StyledText, drawn: DraftDrawing, cards: DraftCards) {
@@ -313,6 +342,13 @@ private fun DraftParts(draft: StyledText, drawn: DraftDrawing, cards: DraftCards
             SelectionContainer { DraftText(text, DraftDrawing(drawn.spaced, supported, drawn.openLink)) }
         } else {
             val code = draft.codeText(block)
+            if (block.diagram) {
+                MermaidDraftCard(code, cards.copied == block.id) {
+                    drawn.copy(code)
+                    cards.onCopied(block.id)
+                }
+                return@forEach
+            }
             val header = CodeCardHeader(
                 CodeLanguage.of(block.language),
                 cards.copied == block.id,

@@ -7,7 +7,9 @@ import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.ParagraphCode
 import com.example.notesapp.domain.notes.editor.PendingSave
+import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
 import com.example.notesapp.domain.notes.editor.richtext.Mark
 import com.example.notesapp.domain.notes.editor.richtext.MarkSet
@@ -20,6 +22,7 @@ import org.json.JSONTokener
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -274,6 +277,44 @@ class DraftRecordJsonTest {
                 DraftRecordJson.bytes(DraftRecordJson.encode(over))
             }
         )
+    }
+
+    // mermaid-diagrams#AC-021 mermaid-diagrams#AC-035
+    @Test
+    fun aDiagramSurvivesTheDraftRecordAndADraftFromBeforeDiagramsOpensAsBefore() {
+        val diagram = CodeRange("d1", 4, 20, null, diagram = true)
+        val code = CodeRange("c1", 21, 22, "kotlin")
+        val body = "One\nflowchart TD\nA-B\nx"
+        val content = listOf(
+            NoteParagraph("p", "One"),
+            NoteParagraph("d1", "flowchart TD\nA-B", code = ParagraphCode(null, diagram = true))
+        )
+        val draft = EditorDraft(
+            "T",
+            body,
+            1,
+            DraftSync(paragraphs = content),
+            BodyStyle(codes = listOf(diagram, code))
+        )
+
+        val record = JSONObject(DraftRecordJson.encode(draft).toString())
+        val restored = DraftRecordJson.decode(record)
+
+        assertEquals(listOf(diagram, code), restored.style.codes)
+        assertEquals(content, restored.sync.paragraphs)
+        record.remove("bodyMermaids")
+        assertEquals(listOf(code), DraftRecordJson.decode(record).style.codes)
+    }
+
+    // mermaid-diagrams#AC-021
+    @Test
+    fun aDiagramRecordThatDoesNotHoldUpFailsRatherThanBecomingText() {
+        val diagram = CodeRange("d1", 0, 3, null, diagram = true)
+        val draft = EditorDraft("T", "abc", 1, DraftSync(), BodyStyle(codes = listOf(diagram)))
+        val record = JSONObject(DraftRecordJson.encode(draft).toString())
+        record.getJSONArray("bodyMermaids").getJSONObject(0).put("end", 9)
+
+        assertThrows(IllegalArgumentException::class.java) { DraftRecordJson.decode(record) }
     }
 
     private fun failure(block: () -> Unit): DraftFailure? = try {
