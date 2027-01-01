@@ -31,7 +31,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
-import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
+import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.usecase.EditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
 import com.example.notesapp.domain.notes.usecase.LoadLinkCandidatesUseCase
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var loadLinkCandidates: LoadLinkCandidatesUseCase
 
-    @Inject lateinit var codeHighlighter: CodeHighlighter
+    @Inject lateinit var blockEngines: BlockEngines
 
     private val themes: ThemeViewModel by viewModels()
 
@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         NativeFormulaValidator.initialize(applicationContext)
         applyTheme(resources.configuration)
-        val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates, codeHighlighter)
+        val editorUseCases = EditorUseCases(loadEditorNote, syncNote, loadLinkCandidates, blockEngines)
         setContent {
             val theme by themes.state.collectAsStateWithLifecycle()
             // A new choice takes effect at once, on the screen that is showing (settings-tab#AC-016).
@@ -253,7 +253,7 @@ private fun SignedInHome(
                             editorUseCases.load,
                             editorUseCases.sync,
                             NativeFormulaValidator,
-                            editorUseCases.highlighter
+                            editorUseCases.engines
                         )
                     }
                 }
@@ -369,7 +369,7 @@ private class EditorUseCases(
     val load: LoadEditorNoteUseCase,
     val sync: NoteSyncUseCase,
     val linkCandidates: LoadLinkCandidatesUseCase,
-    val highlighter: CodeHighlighter
+    val engines: BlockEngines
 )
 
 private object NoteEditorRoutes {

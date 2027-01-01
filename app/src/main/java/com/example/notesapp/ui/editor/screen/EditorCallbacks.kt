@@ -76,7 +76,15 @@ internal data class CodeCallbacks(
 internal data class DiagramCallbacks(
     val chooseTemplate: (String, MermaidTemplate) -> Unit = { _, _ -> },
     val confirmTemplate: () -> Unit = {},
-    val cancelTemplate: () -> Unit = {}
+    val cancelTemplate: () -> Unit = {},
+    // True for the chart of a block, false for its source.
+    val show: (String, Boolean) -> Unit = { _, _ -> },
+    val openViewer: (String) -> Unit = {},
+    val closeViewer: () -> Unit = {},
+    val share: (String) -> Unit = {},
+    // True when the system took the file.
+    val shared: (Boolean) -> Unit = {},
+    val dismissShareError: () -> Unit = {}
 )
 
 // The choices offered after a failed save or a conflict.

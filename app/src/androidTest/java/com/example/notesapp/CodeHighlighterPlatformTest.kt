@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.data.highlight.SandboxCodeHighlighter
+import com.example.notesapp.data.script.SandboxLimits
 import com.example.notesapp.domain.notes.editor.highlight.CodeLanguage
 import com.example.notesapp.domain.notes.editor.highlight.CodeToken
 import com.example.notesapp.domain.notes.editor.highlight.CodeTokenKind
@@ -102,7 +103,7 @@ class CodeHighlighterPlatformTest {
     // code-blocks#AC-044
     @Test
     fun aDeviceWithoutTheEngineShowsTheCodePlain() {
-        val unsupported = SandboxCodeHighlighter(target, 2_000) { false }
+        val unsupported = SandboxCodeHighlighter(target, SandboxLimits(2_000) { false })
 
         assertNull(unsupported.highlightNow())
     }
@@ -124,7 +125,7 @@ class CodeHighlighterPlatformTest {
     @Test
     fun aRunOverTheTimeLimitLeavesTheCodePlainAndTheNextRunColorsIt() {
         val largest = "val name = \"value\" // note\n".repeat(MAX_HIGHLIGHTED_CODE_LENGTH / 27)
-        val hurried = SandboxCodeHighlighter(target, 1) { true }
+        val hurried = SandboxCodeHighlighter(target, SandboxLimits(1) { true })
 
         assertNull(runBlocking { hurried.highlight(largest, CodeLanguage.KOTLIN) })
         assertEquals(CodeTokenKind.KEYWORD, highlighter.highlightNow()?.firstOrNull()?.kind)

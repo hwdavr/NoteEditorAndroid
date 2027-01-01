@@ -181,6 +181,7 @@ internal fun EditorScreenContent(
     }
     if (state.more && !state.sessionEnded) MoreSheet(state, busy, callbacks)
     if (state.codeSheet != null && !state.sessionEnded) CodeOptionsSheet(state, callbacks.code)
+    if (!state.sessionEnded) DiagramViewer(state, callbacks.code)
     if (state.languageSheet != null && !state.sessionEnded) CodeLanguageSheet(state, callbacks.code)
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
 }

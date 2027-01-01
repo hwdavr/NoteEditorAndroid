@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.auth.InitialAccount
@@ -66,8 +67,8 @@ class NoteEditorMermaidJourneyTest {
 
     // mermaid-diagrams#AC-001 mermaid-diagrams#AC-002 mermaid-diagrams#AC-007 mermaid-diagrams#AC-014
     // mermaid-diagrams#AC-030 mermaid-diagrams#AC-031 mermaid-diagrams#AC-032 note-editor#AC-029
-    // note-editor#AC-030 note-editor#AC-041 note-editor#AC-163 state:mermaid-source-empty-keyboard
-    // state:mermaid-template-confirm keyboard-open:mermaid_source TC-US-1-PLATFORM
+    // note-editor#AC-030 note-editor#AC-041 note-editor#AC-163
+    // keyboard-open:mermaid_source TC-US-1-PLATFORM
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])
@@ -118,8 +119,30 @@ class NoteEditorMermaidJourneyTest {
         assertEquals(edited, source())
     }
 
-    // mermaid-diagrams#AC-018 mermaid-diagrams#AC-019 mermaid-diagrams#AC-020 state:mermaid-options
-    // state:mermaid-options-empty
+    // mermaid-diagrams#AC-030 keyboard-open:mermaid_source keyboard-dismiss:mermaid_source
+    @Test
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun backClosesTheKeyboardFromADiagramAndPutsTheToolbarBack() {
+        openGroceries()
+        val closedBottom = compose.onNodeWithTag("editor_tool_add").fetchSemanticsNode().boundsInWindow.bottom
+        focusAtEnd()
+        insertDiagram()
+        compose.waitUntil(WAIT_MILLIS) { imeVisible() }
+        assertToolbarAboveKeyboard()
+
+        Espresso.pressBack()
+
+        compose.waitUntil(WAIT_MILLIS) { !imeVisible() }
+        compose.waitForIdle()
+        val insets = checkNotNull(ViewCompat.getRootWindowInsets(compose.activity.window.decorView))
+        assertEquals(0, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+        val restoredBottom = compose.onNodeWithTag("editor_tool_add").fetchSemanticsNode().boundsInWindow.bottom
+        assertEquals("the toolbar did not go back down", closedBottom, restoredBottom, 1f)
+        assertEquals("", source())
+    }
+
+    // mermaid-diagrams#AC-018 mermaid-diagrams#AC-019 mermaid-diagrams#AC-020
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-home", outcomes = ["saved"])
@@ -174,7 +197,7 @@ class NoteEditorMermaidJourneyTest {
         notes.releaseChange()
     }
 
-    // mermaid-diagrams#AC-009 mermaid-diagrams#AC-022 state:mermaid-conflict-draft
+    // mermaid-diagrams#AC-009 mermaid-diagrams#AC-022
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
     @NotesScenario("note-editor-conflict-latest", outcomes = ["conflict"], holdFirstChange = true)

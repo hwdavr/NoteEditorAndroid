@@ -127,7 +127,9 @@ internal class EditorCodeActions(
     fun moveFocus(openKeyboard: Boolean) {
         val state = current()
         val part = state.body.partAt(state.selection.start) ?: return
-        update(state.copy(focusRequest = FocusRequest(part.id, openKeyboard)))
+        // A cursor that moves into a diagram shows its source, which is where the field is.
+        val diagrams = state.diagrams.copy(chosen = state.diagrams.chosen - part.id)
+        update(state.copy(focusRequest = FocusRequest(part.id, openKeyboard), diagrams = diagrams))
     }
 
     fun focusMoved() = update(current().copy(focusRequest = null))

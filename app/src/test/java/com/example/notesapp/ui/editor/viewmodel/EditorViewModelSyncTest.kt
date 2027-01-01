@@ -7,6 +7,7 @@ import com.example.notesapp.bound
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.editor.DraftFailure
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
@@ -16,6 +17,8 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
@@ -305,7 +308,7 @@ class EditorViewModelSyncTest {
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
         NativeFormulaValidator,
-        FakeCodeHighlighter()
+        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
     )
 
     private fun note(version: Long, favorite: Boolean = false) = EditorNote(

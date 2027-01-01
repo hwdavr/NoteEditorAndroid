@@ -50,6 +50,16 @@
                     android:scheme="${auth0Scheme}" />
             </intent-filter>
         </activity>
+        <!-- Serves only the SVG of a shared diagram, and only to an app granted that one address. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.diagrams"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/diagram_share_paths" />
+        </provider>
     </application>
 
 </manifest>

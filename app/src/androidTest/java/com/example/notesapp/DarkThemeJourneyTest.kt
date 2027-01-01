@@ -2,6 +2,7 @@ package com.example.notesapp
 
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.graphics.Color
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInputSelection
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.Auth0Scenarios
 import com.example.notesapp.auth.InitialAccount
@@ -154,6 +157,33 @@ class DarkThemeJourneyTest {
         click("editor_tool_add")
         compose.waitUntilAtLeastOneExists(hasTestTag("basic_blocks_panel"), WAIT_MILLIS)
         assertScreenIsDark("blocks panel")
+    }
+
+    // mermaid-diagrams#AC-003 mermaid-diagrams#AC-004
+    @Test
+    @DeviceInDark
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
+    @NotesScenario("note-editor-home", outcomes = ["saved"])
+    fun aDiagramChartAndItsViewerAreDarkWhenTheDeviceIsDark() {
+        openGroceries()
+        compose.onNodeWithTag(BODY).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(BODY).performTextInputSelection(TextRange(textOf(BODY).length))
+        click("editor_tool_add")
+        compose.waitUntilAtLeastOneExists(hasTestTag("basic_blocks_panel"), WAIT_MILLIS)
+        compose.onNodeWithTag("basic_blocks_panel").performScrollToNode(hasTestTag("editor_block_mermaid"))
+        click("editor_block_mermaid")
+        compose.waitUntilAtLeastOneExists(hasTestTag("mermaid_template_flowchart"), WAIT_MILLIS)
+        compose.onNodeWithTag("mermaid_template_flowchart").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("mermaid_view_chart").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("mermaid_chart_canvas"), WAIT_MILLIS)
+        compose.onNodeWithTag("mermaid_fullscreen").performScrollTo()
+        assertScreenIsDark("diagram chart")
+        click("mermaid_fullscreen")
+        compose.waitUntilAtLeastOneExists(hasTestTag("mermaid_viewer_canvas"), WAIT_MILLIS)
+        assertScreenIsDark("diagram viewer")
     }
 
     // code-blocks#AC-057

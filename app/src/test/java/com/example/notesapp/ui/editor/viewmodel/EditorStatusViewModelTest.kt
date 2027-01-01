@@ -3,6 +3,7 @@ package com.example.notesapp.ui.editor.viewmodel
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.editor.DraftAccountIdentity
 import com.example.notesapp.domain.notes.editor.DraftEntry
 import com.example.notesapp.domain.notes.editor.DraftFailure
@@ -15,6 +16,8 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.repository.EditorNoteRepository
 import com.example.notesapp.domain.notes.repository.NoteSyncRepository
@@ -170,7 +173,7 @@ class EditorStatusViewModelTest {
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus()),
         NativeFormulaValidator,
-        FakeCodeHighlighter()
+        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
     )
 
     // The service never answers, so drafts stay on the device.

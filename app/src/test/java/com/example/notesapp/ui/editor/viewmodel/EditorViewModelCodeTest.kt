@@ -7,9 +7,12 @@ import com.example.notesapp.bound
 import com.example.notesapp.data.notes.formula.NativeFormulaValidator
 import com.example.notesapp.data.notes.mapper.NoteContentJsonCodec
 import com.example.notesapp.domain.notes.ItemChangeBus
+import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
+import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
@@ -71,7 +74,7 @@ class EditorViewModelCodeTest {
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
             NativeFormulaValidator,
-            FakeCodeHighlighter()
+            BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
         )
     }
 

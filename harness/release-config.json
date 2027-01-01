@@ -1,5 +1,5 @@
 {
-  "approved": "hwdavr, 2026-12-27",
+  "approved": "hwdavr, 2027-01-01",
   "settings": {
     "permissions": [
       "android.permission.ACCESS_NETWORK_STATE",
@@ -19,7 +19,9 @@
       "activity com.example.notesapp.MainActivity (permission: none; opened by: MAIN)",
       "receiver androidx.profileinstaller.ProfileInstallReceiver (permission: android.permission.DUMP; opened by: INSTALL_PROFILE, SKIP_FILE, SAVE_PROFILE, BENCHMARK_OPERATION)"
     ],
-    "file_sharing_providers": [],
+    "file_sharing_providers": [
+      "androidx.core.content.FileProvider"
+    ],
     "backup": [
       "allowed",
       "backup_rules: exclude domain=file path=voice-notes",

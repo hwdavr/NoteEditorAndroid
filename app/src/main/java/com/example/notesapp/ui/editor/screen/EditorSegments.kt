@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,10 @@ import com.example.notesapp.domain.notes.editor.richtext.codeText
 import com.example.notesapp.domain.notes.editor.richtext.parts
 import com.example.notesapp.domain.notes.editor.richtext.slice
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
+import com.example.notesapp.ui.editor.viewmodel.chartsOnly
+import com.example.notesapp.ui.editor.viewmodel.renderOf
+import com.example.notesapp.ui.editor.viewmodel.showsChart
+import com.example.notesapp.ui.editor.viewmodel.sourceReachable
 
 private val GAP_BETWEEN_CARDS = 24.dp
 private val GAP_AFTER_LAST_CARD = 160.dp
@@ -138,9 +143,21 @@ private fun DiagramBlock(
     source: @Composable () -> Unit
 ) {
     val choose = { template: MermaidTemplate -> callbacks.diagram.chooseTemplate(block.id, template) }
+    val focus = LocalFocusManager.current
+    val view = MermaidView(
+        chart = state.showsChart(block.id),
+        render = state.renderOf(block.id),
+        sourceEnabled = state.sourceReachable(block.id),
+        show = { chart ->
+            if (chart) focus.clearFocus()
+            callbacks.diagram.show(block.id, chart)
+        },
+        fullScreen = { callbacks.diagram.openViewer(block.id) }
+    )
     MermaidCard(
         state.body.codeText(block),
-        MermaidCardHeader(state.copiedBlock == block.id) { callbacks.showOptions(block.id) },
+        MermaidCardHeader(state.copiedBlock == block.id, !state.chartsOnly) { callbacks.showOptions(block.id) },
+        view,
         choose.takeIf { state.formatEnabled },
         source
     )

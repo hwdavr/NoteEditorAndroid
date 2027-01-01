@@ -3,6 +3,7 @@ package com.example.notesapp.ui.editor.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.editor.DraftStoreException
 import com.example.notesapp.domain.notes.editor.DraftSync
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
@@ -10,7 +11,6 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.highlight.CodeHighlight
-import com.example.notesapp.domain.notes.editor.highlight.CodeHighlighter
 import com.example.notesapp.domain.notes.editor.richtext.EditHistory
 import com.example.notesapp.domain.notes.editor.richtext.FormulaService
 import com.example.notesapp.domain.notes.editor.richtext.LinkSpan
@@ -111,7 +111,8 @@ data class EditorUiState(
     // The field the screen is asked to move the cursor to.
     val focusRequest: FocusRequest? = null,
     // The starter waiting for the user to agree that it replaces an edited diagram source.
-    val pendingTemplate: PendingTemplate? = null
+    val pendingTemplate: PendingTemplate? = null,
+    val diagrams: DiagramsState = DiagramsState()
 ) {
     // The top-bar status and the draft banner, derived from the fields above.
     val display: EditorStatusDisplay get() = deriveEditorStatus(this)
@@ -165,7 +166,7 @@ class EditorViewModel(
     private val loadNote: LoadEditorNoteUseCase,
     private val syncer: NoteSyncUseCase,
     private val formulaService: FormulaService,
-    highlighter: CodeHighlighter
+    engines: BlockEngines
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EditorUiState())
     val state = mutableState.asStateFlow()
@@ -247,8 +248,18 @@ class EditorViewModel(
         )
     }
 
+    internal val diagramActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorDiagramActions(
+            current = { mutableState.value },
+            update = { mutableState.value = it },
+            files = engines.files,
+            scope = viewModelScope
+        )
+    }
+
     init {
-        viewModelScope.launch { mutableState.highlightCode(highlighter) }
+        viewModelScope.launch { mutableState.highlightCode(engines.highlighter) }
+        viewModelScope.launch { mutableState.renderDiagrams(engines.diagrams) }
         viewModelScope.launch {
             drafts.identityChanges.collect {
                 if (!drafts.isBoundSessionCurrent()) showSessionEnded()

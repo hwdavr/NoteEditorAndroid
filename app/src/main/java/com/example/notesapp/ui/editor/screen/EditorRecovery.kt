@@ -71,7 +71,7 @@ private data class DialogChoice(
     val onClick: () -> Unit
 )
 
-internal enum class ActionStyle { PRIMARY, SECONDARY, DESTRUCTIVE }
+internal enum class ActionStyle { PRIMARY, SECONDARY, DESTRUCTIVE, DESTRUCTIVE_FILLED }
 
 // The conflict prompt has its own frame: a narrower inset, a regular title and ink-coloured message.
 
@@ -92,7 +92,12 @@ private enum class Recovery(val title: Int, val message: Int, val tag: String) {
         R.string.editor_link_unreachable_message,
         "editor_link_unavailable_dialog"
     ),
-    TEMPLATE(R.string.editor_mermaid_replace_title, R.string.editor_mermaid_replace_message, "mermaid_template_dialog")
+    TEMPLATE(R.string.editor_mermaid_replace_title, R.string.editor_mermaid_replace_message, "mermaid_template_dialog"),
+    SHARE(
+        R.string.editor_mermaid_share_error_title,
+        R.string.editor_mermaid_share_error_message,
+        "mermaid_share_error_dialog"
+    )
 }
 
 // At most one recovery dialog is shown; the local-draft failure comes first because text is at risk.
@@ -153,7 +158,7 @@ private fun TemplateDialog(callbacks: DiagramCallbacks) {
         DialogChoice(
             R.string.editor_mermaid_replace,
             "mermaid_template_replace",
-            ActionStyle.DESTRUCTIVE,
+            ActionStyle.DESTRUCTIVE_FILLED,
             callbacks.confirmTemplate
         ),
         DialogChoice(
@@ -163,6 +168,20 @@ private fun TemplateDialog(callbacks: DiagramCallbacks) {
             callbacks.cancelTemplate
         ),
         onBack = callbacks.cancelTemplate
+    )
+}
+
+@Composable
+internal fun ShareFailedDialog(onDismiss: () -> Unit) {
+    RecoveryDialog(
+        Recovery.SHARE,
+        DialogChoice(
+            R.string.editor_mermaid_share_error_ok,
+            "mermaid_share_error_dismiss",
+            ActionStyle.SECONDARY,
+            onDismiss
+        ),
+        onBack = onDismiss
     )
 }
 
@@ -226,22 +245,28 @@ private fun RecoveryDialog(
 
 @Composable
 internal fun DialogActionButton(onClick: () -> Unit, label: Int, tag: String, style: ActionStyle, modifier: Modifier) {
-    val primary = style == ActionStyle.PRIMARY
+    val filled = style == ActionStyle.PRIMARY || style == ActionStyle.DESTRUCTIVE_FILLED
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).testTag(tag),
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 8.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (primary) AppColors.Primary else AppColors.Gray)
+        colors = ButtonDefaults.buttonColors(
+            containerColor = when (style) {
+                ActionStyle.PRIMARY -> AppColors.Primary
+                ActionStyle.DESTRUCTIVE_FILLED -> AppColors.Error
+                ActionStyle.SECONDARY, ActionStyle.DESTRUCTIVE -> AppColors.Gray
+            }
+        )
     ) {
         Text(
             stringResource(label),
             color = when (style) {
-                ActionStyle.PRIMARY -> AppColors.OnPrimary
+                ActionStyle.PRIMARY, ActionStyle.DESTRUCTIVE_FILLED -> AppColors.OnPrimary
                 ActionStyle.SECONDARY -> AppColors.Text
                 ActionStyle.DESTRUCTIVE -> AppColors.Error
             },
-            fontWeight = if (primary) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (filled) FontWeight.Bold else FontWeight.Normal,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
