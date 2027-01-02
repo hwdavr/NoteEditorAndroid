@@ -253,7 +253,8 @@ private fun SignedInHome(
                             editorUseCases.load,
                             editorUseCases.sync,
                             NativeFormulaValidator,
-                            editorUseCases.engines
+                            editorUseCases.engines,
+                            entry.savedStateHandle
                         )
                     }
                 }

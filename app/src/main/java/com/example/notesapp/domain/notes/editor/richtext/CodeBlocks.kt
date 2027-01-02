@@ -1,18 +1,25 @@
 package com.example.notesapp.domain.notes.editor.richtext
 
+import com.example.notesapp.domain.notes.editor.bookmark.BookmarkDetails
+
 private const val LINE_BREAK = '\n'
 
 /**
- * One source block, code or a Mermaid [diagram]: a range of whole lines, [end] excluding the line break after its last
- * line. [language] is null for a diagram and for a stored code block without one.
+ * One protected block, code, a Mermaid [diagram] or a [bookmark]: a range of whole lines, [end] excluding the line
+ * break after its last line. A bookmark's text is its address and no field edits it. [language] is null except for a
+ * code block that stores one.
  */
 data class CodeRange(
     val id: String,
     val start: Int,
     val end: Int,
     val language: String?,
-    val diagram: Boolean = false
+    val diagram: Boolean = false,
+    val bookmark: BookmarkDetails? = null
 ) {
+    /** A code block proper, with a language and colored lines. */
+    val isCode: Boolean get() = !diagram && bookmark == null
+
     fun holds(offset: Int): Boolean = offset in start..end
 
     fun shifted(delta: Int): CodeRange = copy(start = start + delta, end = end + delta)
@@ -77,6 +84,20 @@ val StyledText.parts: List<BodyPart>
     }
 
 fun StyledText.partAt(offset: Int): BodyPart? = parts.firstOrNull { it.holds(offset) }
+
+/**
+ * [at] or, inside a bookmark, which has no field, the nearest place in the text before it, else after it. A note of
+ * bookmarks alone has no such place and keeps [at].
+ */
+fun StyledText.textPosition(at: Int): Int {
+    if (codeAt(at)?.bookmark == null) return at
+    val text = parts.filter { it.code == null }
+    return text.lastOrNull { it.end < at }?.end ?: text.firstOrNull { it.start > at }?.start ?: at
+}
+
+/** Both ends of a selection moved to where a field can hold them. */
+fun StyledText.textSelection(selection: TextSelection): TextSelection =
+    TextSelection(textPosition(selection.start), textPosition(selection.end))
 
 /** The text of one code block. */
 fun StyledText.codeText(code: CodeRange): String = text.substring(code.start, code.end)
@@ -195,7 +216,7 @@ fun StyledText.withBlockSource(id: String, source: String): StyledEdit? {
 
 /** The block in another language; null when there is no such code block or it already stores that name. */
 fun StyledText.withCodeLanguage(id: String, language: String): StyledText? {
-    codes.firstOrNull { it.id == id }?.takeIf { !it.diagram && it.language != language } ?: return null
+    codes.firstOrNull { it.id == id }?.takeIf { it.isCode && it.language != language } ?: return null
     val changed = codes.map { if (it.id == id) it.copy(language = language) else it }
     return StyledText.of(text, spans, formulas, links, blocks, changed)
 }
@@ -210,7 +231,8 @@ fun StyledText.removeCodeBlock(id: String): StyledEdit? {
         else -> 0 to length
     }
     val others = codes.filter { it.id != id }.map { if (it.start > code.end) it.shifted(-removed) else it }
-    return StyledEdit(spliced(at, removed, "", others), TextSelection.cursor(at), null)
+    val body = spliced(at, removed, "", others)
+    return StyledEdit(body, TextSelection.cursor(body.textPosition(at)), null)
 }
 
 /** A blank Body line with the cursor in the empty space above a block; null where a text line is already there. */
@@ -245,7 +267,10 @@ fun StyledText.backspaceAtPartStart(selection: TextSelection): StyledEdit? {
     if (part.start == 0 || !blank) return null
     val above = part.start - 1
     val moved = codes.map { if (it.start > above) it.shifted(-1) else it }
-    return StyledEdit(spliced(above, 1, "", moved), TextSelection.cursor(above), null)
+    val body = spliced(above, 1, "", moved)
+    // Below a card, the cursor stays in the lines that follow the removed one, if any.
+    val cursor = if (part.end > part.start && codeAt(above)?.bookmark != null) part.start else body.textPosition(above)
+    return StyledEdit(body, TextSelection.cursor(cursor), null)
 }
 
 /** Forward Delete at the end of a part: only a blank Body line directly before a block is removed. */
@@ -255,5 +280,38 @@ fun StyledText.deleteForwardAtPartEnd(selection: TextSelection): StyledEdit? {
     val blankLine = part != null && lineStart(at) == at && blocks.none { it.start == at }
     if (!blankLine) return null
     val moved = codes.map { if (it.start > at) it.shifted(-1) else it }
-    return StyledEdit(spliced(at, 1, "", moved), selection, null)
+    val body = spliced(at, 1, "", moved)
+    return StyledEdit(body, body.textSelection(selection), null)
+}
+
+/**
+ * A bookmark after the block that holds [focus], opening it first when it is a closed toggle, or at the end of the note
+ * when no block had focus. A blank focused line is kept and the cursor stays where it was (web-bookmarks#AC-005,
+ * AC-006).
+ */
+fun StyledText.insertBookmark(focus: Int?, id: String, address: String, details: BookmarkDetails): StyledEdit {
+    val at = focus?.coerceIn(0, length)
+    val inside = at?.let(::codeAt)
+    val start = at?.let(::lineStart)
+    val end = when {
+        at == null -> length
+        inside != null -> inside.end
+        else -> text.indexOf(LINE_BREAK, at).let { if (it < 0) length else it }
+    }
+    val closed = inside == null && blocks.any { it.start == start && it.type == BlockType.TOGGLE && !it.open }
+    val open = if (closed && start != null) toggleOpen(start) else this
+    val added = CodeRange(id, end + 1, end + 1 + address.length, null, bookmark = details)
+    val moved = codes.map { if (it.start > end) it.shifted(address.length + 1) else it }
+    val body = open.spliced(end, 0, "\n$address", moved + added)
+    return StyledEdit(body, TextSelection.cursor(body.textPosition(at ?: end)), null)
+}
+
+/** The bookmark with another address and its details, in place; null when it is gone or the address is the same. */
+fun StyledText.withBookmark(id: String, address: String, details: BookmarkDetails): StyledEdit? {
+    val changed = codes.firstOrNull { it.id == id && it.bookmark != null } ?: return null
+    val edit = withBlockSource(changed.id, address) ?: return null
+    val codes = edit.text.codes.map { if (it.id == id) it.copy(bookmark = details) else it }
+    val body = edit.text
+    val next = StyledText.of(body.text, body.spans, body.formulas, body.links, body.blocks, codes)
+    return StyledEdit(next, TextSelection.cursor(next.textPosition(changed.start)), null)
 }

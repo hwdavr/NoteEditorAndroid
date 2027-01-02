@@ -28,12 +28,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -126,21 +124,12 @@ private fun LanguageName(header: CodeCardHeader) {
 
 @Composable
 internal fun CopiedNote() {
-    Row(
-        // Read out once when it appears, without moving the screen reader's focus.
-        Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            .testTag("code_copied"),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Outlined.Check, contentDescription = null, Modifier.size(18.dp), tint = AppColors.Secondary)
-        Text(
-            stringResource(R.string.editor_code_copied),
-            color = AppColors.Secondary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    EditorIconNote(
+        Icons.Outlined.Check,
+        R.string.editor_code_copied,
+        NoteStyle(AppColors.Secondary, 18.dp, 14.sp, FontWeight.SemiBold),
+        Modifier.padding(horizontal = 8.dp).testTag("code_copied")
+    )
 }
 
 @Composable

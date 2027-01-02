@@ -57,6 +57,7 @@ import com.example.notesapp.domain.notes.editor.richtext.codeText
 import com.example.notesapp.domain.notes.editor.richtext.parts
 import com.example.notesapp.domain.notes.editor.richtext.slice
 import com.example.notesapp.domain.notes.editor.richtext.toggleOpen
+import com.example.notesapp.ui.editor.viewmodel.BookmarkPrompt
 import com.example.notesapp.ui.editor.viewmodel.ConflictUi
 import com.example.notesapp.ui.editor.viewmodel.ConflictView
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
@@ -97,7 +98,9 @@ private enum class Recovery(val title: Int, val message: Int, val tag: String) {
         R.string.editor_mermaid_share_error_title,
         R.string.editor_mermaid_share_error_message,
         "mermaid_share_error_dialog"
-    )
+    ),
+    BOOKMARK_DELETE(R.string.bookmark_delete_title, R.string.bookmark_delete_message, "bookmark_delete_dialog"),
+    BOOKMARK_BROWSER(R.string.bookmark_browser_error_title, R.string.bookmark_browser_error, "bookmark_browser_error")
 }
 
 // At most one recovery dialog is shown; the local-draft failure comes first because text is at risk.
@@ -126,7 +129,7 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
         )
         state.conflict?.view == ConflictView.ERROR -> {
             val retry = latest(R.string.editor_retry_label, "editor_retry_latest")
-            RecoveryDialog(Recovery.LATEST, retry, viewDraft, viewDraft.onClick)
+            RecoveryDialog(Recovery.LATEST, retry, viewDraft, onBack = viewDraft.onClick)
         }
         state.saveError -> {
             val retry = DialogChoice(R.string.editor_retry_label, "editor_retry") {
@@ -135,6 +138,9 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
             RecoveryDialog(Recovery.SAVE, retry) { callbacks.recover(EditorRecovery.LEAVE) }
         }
         state.pendingTemplate != null && state.formatEnabled -> TemplateDialog(callbacks.code.diagram)
+        state.bookmarkPrompt is BookmarkPrompt.ConfirmDelete && state.formatEnabled ->
+            BookmarkDeleteDialog(callbacks.bookmark)
+        state.bookmarkPrompt == BookmarkPrompt.BrowserError -> BookmarkBrowserDialog(callbacks.bookmark.dismissPrompt)
         state.linkNotice != null -> {
             val ok = DialogChoice(
                 R.string.editor_link_unavailable_ok,
@@ -153,21 +159,48 @@ internal fun EditorDialogs(state: EditorUiState, callbacks: EditorCallbacks) {
 
 @Composable
 private fun TemplateDialog(callbacks: DiagramCallbacks) {
-    RecoveryDialog(
+    DestructiveDialog(
         Recovery.TEMPLATE,
-        DialogChoice(
-            R.string.editor_mermaid_replace,
-            "mermaid_template_replace",
-            ActionStyle.DESTRUCTIVE_FILLED,
-            callbacks.confirmTemplate
-        ),
-        DialogChoice(
-            R.string.editor_mermaid_cancel,
-            "mermaid_template_cancel",
-            ActionStyle.SECONDARY,
-            callbacks.cancelTemplate
-        ),
-        onBack = callbacks.cancelTemplate
+        Confirmation(R.string.editor_mermaid_replace, "mermaid_template_replace", callbacks.confirmTemplate),
+        Confirmation(R.string.editor_mermaid_cancel, "mermaid_template_cancel", callbacks.cancelTemplate)
+    )
+}
+
+@Composable
+private fun BookmarkDeleteDialog(callbacks: BookmarkCallbacks) {
+    DestructiveDialog(
+        Recovery.BOOKMARK_DELETE,
+        Confirmation(R.string.bookmark_delete, "bookmark_delete_confirm", callbacks.confirmDelete),
+        Confirmation(R.string.bookmark_cancel, "bookmark_delete_cancel", callbacks.dismissPrompt),
+        dismissOutside = true
+    )
+}
+
+private class Confirmation(val label: Int, val tag: String, val onClick: () -> Unit)
+
+// A question with one destructive answer; leaving it any other way is the same as cancelling.
+@Composable
+private fun DestructiveDialog(
+    kind: Recovery,
+    confirm: Confirmation,
+    cancel: Confirmation,
+    dismissOutside: Boolean = false
+) {
+    RecoveryDialog(
+        kind,
+        DialogChoice(confirm.label, confirm.tag, ActionStyle.DESTRUCTIVE_FILLED, confirm.onClick),
+        DialogChoice(cancel.label, cancel.tag, ActionStyle.SECONDARY, cancel.onClick),
+        dismissOutside = dismissOutside,
+        onBack = cancel.onClick
+    )
+}
+
+@Composable
+private fun BookmarkBrowserDialog(onDismiss: () -> Unit) {
+    RecoveryDialog(
+        Recovery.BOOKMARK_BROWSER,
+        DialogChoice(R.string.bookmark_ok, "bookmark_browser_error_ok", ActionStyle.SECONDARY, onDismiss),
+        onBack = onDismiss
     )
 }
 
@@ -200,12 +233,14 @@ private fun RecoveryDialog(
     kind: Recovery,
     primary: DialogChoice,
     secondary: DialogChoice? = null,
+    // Only a question that keeps everything as it was when left unanswered may be left by a tap outside it.
+    dismissOutside: Boolean = false,
     onBack: () -> Unit = {}
 ) {
     val prompt = kind == Recovery.CONFLICT
     Dialog(
         onDismissRequest = onBack,
-        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)
+        properties = DialogProperties(dismissOnClickOutside = dismissOutside, usePlatformDefaultWidth = false)
     ) {
         Column(
             Modifier.padding(horizontal = if (prompt) 24.dp else 30.dp).widthIn(max = 342.dp).fillMaxWidth()
@@ -345,7 +380,8 @@ internal class DraftCards(
     val copied: String? = null,
     val highlights: Map<String, CodeHighlight> = emptyMap(),
     val showOptions: (String) -> Unit = {},
-    val onCopied: (String) -> Unit = {}
+    val onCopied: (String) -> Unit = {},
+    val openBookmark: (String) -> Unit = {}
 )
 
 private class DraftDrawing(
@@ -367,6 +403,11 @@ private fun DraftParts(draft: StyledText, drawn: DraftDrawing, cards: DraftCards
             SelectionContainer { DraftText(text, DraftDrawing(drawn.spaced, supported, drawn.openLink)) }
         } else {
             val code = draft.codeText(block)
+            val bookmark = block.bookmark
+            if (bookmark != null) {
+                BookmarkCard(bookmark, code, BookmarkCardActions({ cards.openBookmark(block.id) }))
+                return@forEach
+            }
             if (block.diagram) {
                 MermaidDraftCard(code, cards.copied == block.id) {
                     drawn.copy(code)

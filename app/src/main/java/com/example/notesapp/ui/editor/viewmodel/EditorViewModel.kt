@@ -1,6 +1,7 @@
 package com.example.notesapp.ui.editor.viewmodel
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.notesapp.domain.notes.editor.BlockEngines
@@ -23,6 +24,7 @@ import com.example.notesapp.domain.notes.editor.richtext.canLink
 import com.example.notesapp.domain.notes.editor.richtext.isChecklist
 import com.example.notesapp.domain.notes.editor.richtext.linkAt
 import com.example.notesapp.domain.notes.editor.richtext.revealing
+import com.example.notesapp.domain.notes.editor.richtext.textSelection
 import com.example.notesapp.domain.notes.editor.styledBody
 import com.example.notesapp.domain.notes.editor.toStyledText
 import com.example.notesapp.domain.notes.model.CollectionItemType
@@ -112,7 +114,9 @@ data class EditorUiState(
     val focusRequest: FocusRequest? = null,
     // The starter waiting for the user to agree that it replaces an edited diagram source.
     val pendingTemplate: PendingTemplate? = null,
-    val diagrams: DiagramsState = DiagramsState()
+    val diagrams: DiagramsState = DiagramsState(),
+    val bookmarkSession: BookmarkSession? = null,
+    val bookmarkPrompt: BookmarkPrompt? = null
 ) {
     // The top-bar status and the draft banner, derived from the fields above.
     val display: EditorStatusDisplay get() = deriveEditorStatus(this)
@@ -133,8 +137,14 @@ data class EditorUiState(
     // The Checklist tool shows as active while every line the cursor or selection touches is an item.
     val checklistActive: Boolean get() = textToolsEnabled && body.isChecklist(selection)
 
+    // Nothing is added inside code; a bookmark has no field, so a cursor left at one does not stop Add.
+    val addEnabled: Boolean get() = formatEnabled && body.codeAt(selection.low)?.let { it.bookmark != null } != false
+
+    // The address editor, while the note can still be changed.
+    val addressSession: BookmarkSession? get() = bookmarkSession?.takeIf { formatEnabled }
+
     // A note that stops being changeable has no panel to offer.
-    val blocksPanelShown: Boolean get() = blocksPanelOpen && textToolsEnabled
+    val blocksPanelShown: Boolean get() = blocksPanelOpen && addEnabled
 
     // The marks shown as active: those new typing would receive at a cursor, those every selected character has.
     val activeMarks: MarkSet get() = body.activeMarks(selection, typingOverride)
@@ -166,8 +176,10 @@ class EditorViewModel(
     private val loadNote: LoadEditorNoteUseCase,
     private val syncer: NoteSyncUseCase,
     private val formulaService: FormulaService,
-    engines: BlockEngines
+    engines: BlockEngines,
+    saved: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
+    private val bookmarkKeeper = BookmarkSessionKeeper(saved)
     private val mutableState = MutableStateFlow(EditorUiState())
     val state = mutableState.asStateFlow()
     private val events = Channel<Unit>(Channel.BUFFERED)
@@ -248,6 +260,16 @@ class EditorViewModel(
         )
     }
 
+    internal val bookmarkActions by lazy(LazyThreadSafetyMode.NONE) {
+        EditorBookmarkActions(
+            current = { mutableState.value },
+            update = { mutableState.value = it },
+            accepting = { accepting },
+            commit = commit,
+            keeper = bookmarkKeeper
+        )
+    }
+
     internal val diagramActions by lazy(LazyThreadSafetyMode.NONE) {
         EditorDiagramActions(
             current = { mutableState.value },
@@ -315,9 +337,12 @@ class EditorViewModel(
             kept != null -> ConflictUi(ConflictView.LATEST, kept.title, kept.styledBody)
             else -> null
         }
+        val body = unsent?.styledBody ?: remoteBody ?: StyledText.plain(initial.body.orEmpty())
         mutableState.value = EditorUiState(
             title = unsent?.title ?: remote?.title ?: initial.title.orEmpty(),
-            body = unsent?.styledBody ?: remoteBody ?: StyledText.plain(initial.body.orEmpty()),
+            body = body,
+            selection = body.textSelection(TextSelection.cursor(0)),
+            bookmarkSession = bookmarkKeeper.restore(body),
             replaceToken = ++replacements,
             access = access,
             loading = false,
@@ -341,6 +366,7 @@ class EditorViewModel(
 
     private fun showSessionEnded() {
         history.clear()
+        bookmarkKeeper.keep(null)
         note = null
         latest = null
         seed = DraftSync()
@@ -402,7 +428,7 @@ class EditorViewModel(
         edit(
             current.copy(
                 body = result.text,
-                selection = result.selection,
+                selection = result.text.textSelection(result.selection),
                 typingOverride = result.typingOverride,
                 replaceToken = ++replacements
             )
@@ -566,7 +592,7 @@ class EditorViewModel(
                     canUndo = false, canRedo = false,
                     title = stored.title,
                     body = stored.styledBody,
-                    selection = TextSelection.cursor(0),
+                    selection = stored.styledBody.textSelection(TextSelection.cursor(0)),
                     typingOverride = null,
                     replaceToken = ++replacements,
                     conflict = conflict.copy(view = ConflictView.LATEST)
@@ -588,11 +614,13 @@ class EditorViewModel(
         latest = remote.takeIf { unresolved && paragraphs != null }
         history.clear()
         seed = DraftSync(remote.version, paragraphs.orEmpty(), dirty = false)
+        val body = (paragraphs ?: syncer.protectedParagraphs(remote.content))?.toStyledText()
+            ?: StyledText.plain(remote.content)
         mutableState.value = mutableState.value.copy(
             canUndo = false, canRedo = false,
             title = remote.title,
-            body = paragraphs?.toStyledText() ?: StyledText.plain(remote.content),
-            selection = TextSelection.cursor(0),
+            body = body,
+            selection = body.textSelection(TextSelection.cursor(0)),
             typingOverride = null,
             replaceToken = ++replacements,
             access = if (paragraphs == null) EditorAccess.UNSUPPORTED else EditorAccess.EDITABLE,

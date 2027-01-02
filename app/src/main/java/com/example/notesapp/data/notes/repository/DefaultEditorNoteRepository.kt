@@ -103,7 +103,7 @@ class DefaultEditorNoteRepository @Inject constructor(
             version = item.version,
             isFavorite = item.isFavorite == true,
             parentId = item.parentId,
-            paragraphs = paragraphs.orEmpty()
+            paragraphs = paragraphs ?: codec.readProtected(item.content).orEmpty()
         )
     }
 

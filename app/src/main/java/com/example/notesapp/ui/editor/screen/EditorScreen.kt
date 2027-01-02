@@ -172,7 +172,22 @@ internal fun EditorScreenContent(
                     closeKeyboard()
                 }
             )
-            val own = wrapped.copy(blocksPanel = blocksPanel, blockType = blockType, code = code)
+            // Leaving for the sheet, the card's actions or the browser closes the keyboard, and it stays closed.
+            val bookmark = wrapped.bookmark.copy(
+                add = { held ->
+                    wrapped.bookmark.add(held)
+                    closeKeyboard()
+                },
+                open = {
+                    closeKeyboard()
+                    wrapped.bookmark.open(it)
+                },
+                actions = {
+                    wrapped.bookmark.actions(it)
+                    closeKeyboard()
+                }
+            )
+            val own = wrapped.copy(blocksPanel = blocksPanel, blockType = blockType, code = code, bookmark = bookmark)
             EditorBody(state, own, word, bodyFocused) { bodyFocused = it }
         }
     }
@@ -183,6 +198,12 @@ internal fun EditorScreenContent(
     if (state.codeSheet != null && !state.sessionEnded) CodeOptionsSheet(state, callbacks.code)
     if (!state.sessionEnded) DiagramViewer(state, callbacks.code)
     if (state.languageSheet != null && !state.sessionEnded) CodeLanguageSheet(state, callbacks.code)
+    if (!state.sessionEnded) {
+        state.addressSession?.let {
+            BookmarkAddressSheet(it, callbacks.bookmark, formulaImeInsets, formulaNavigationInsets)
+        }
+        BookmarkActionsSheet(state, callbacks.bookmark)
+    }
     if (!state.sessionEnded) EditorDialogs(state, callbacks)
 }
 
@@ -246,7 +267,13 @@ private fun ColumnScope.EditorBody(
             callbacks.formulaRender,
             Modifier.weight(1f),
             callbacks.openLink,
-            DraftCards(state.copiedBlock, state.highlights, callbacks.code.showOptions, callbacks.code.copied)
+            DraftCards(
+                state.copiedBlock,
+                state.highlights,
+                callbacks.code.showOptions,
+                callbacks.code.copied,
+                callbacks.bookmark.open
+            )
         )
         else -> {
             NotePage(state, callbacks, word, BodyFocus(bodyFocused, onBodyFocus), Modifier.weight(1f))
@@ -257,7 +284,10 @@ private fun ColumnScope.EditorBody(
                     EditorLinkBar({ callbacks.openLink(link.targetId) }, callbacks.removeLink)
                 }
                 EditorToolbar(state, callbacks)
-                if (state.blocksPanelShown) EditorBlocksPanel(callbacks.blockType, callbacks.code.insert)
+                if (state.blocksPanelShown) {
+                    val addBookmark = { callbacks.bookmark.add(bodyFocused) }
+                    EditorBlocksPanel(callbacks.blockType, callbacks.code.insert, addBookmark)
+                }
             }
         }
     }

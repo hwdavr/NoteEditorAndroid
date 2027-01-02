@@ -46,7 +46,23 @@ internal data class EditorCallbacks(
     val toggleOpen: (Int) -> Unit = {},
     // Forward Delete after the last character; true when it did something in place of the field.
     val deleteForwardAtEnd: () -> Boolean = { false },
-    val code: CodeCallbacks = CodeCallbacks()
+    val code: CodeCallbacks = CodeCallbacks(),
+    val bookmark: BookmarkCallbacks = BookmarkCallbacks()
+)
+
+// Web bookmarks: each call names its block by identity.
+internal data class BookmarkCallbacks(
+    // True when a body field had focus, so the bookmark goes after its block.
+    val add: (Boolean) -> Unit = {},
+    val draft: (String) -> Unit = {},
+    val cancel: () -> Unit = {},
+    val save: () -> Unit = {},
+    val open: (String) -> Unit = {},
+    val actions: (String) -> Unit = {},
+    val edit: (String) -> Unit = {},
+    val delete: (String) -> Unit = {},
+    val confirmDelete: () -> Unit = {},
+    val dismissPrompt: () -> Unit = {}
 )
 
 // What a note with code adds: each call names the part or block it comes from, with offsets from the part's start.

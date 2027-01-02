@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notesapp.R
 import com.example.notesapp.domain.notes.model.CollectionItemType
+import com.example.notesapp.ui.components.FieldWithHint
 import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.folders.viewmodel.FoldersSheetUi
 import com.example.notesapp.ui.items.screen.SheetPrimaryButton
@@ -189,12 +190,12 @@ private fun NameField(sheet: FoldersSheetUi.Name, actions: SheetActions, modifie
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { actions.onCreate() }),
         decorationBox = { field ->
-            Box(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), Alignment.CenterStart) {
-                if (sheet.name.isEmpty()) {
-                    Text(stringResource(R.string.folders_add_name_label), color = AppColors.Secondary, fontSize = 16.sp)
-                }
-                field()
-            }
+            FieldWithHint(
+                sheet.name.isEmpty(),
+                R.string.folders_add_name_label,
+                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
+                field
+            )
         }
     )
 }

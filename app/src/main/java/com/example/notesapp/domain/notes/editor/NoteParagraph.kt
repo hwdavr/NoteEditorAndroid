@@ -26,6 +26,10 @@ interface NoteContentCodec {
     // The editable paragraphs of stored content, or null when the content must stay read-only.
     fun read(raw: String?): List<NoteParagraph>?
 
+    // What to show, and never to save, of content that is read-only only because of its bookmarks: the other blocks
+    // with a stand-in for each bookmark that cannot be kept. Null for any other content.
+    fun readProtected(raw: String?): List<NoteParagraph>?
+
     fun write(paragraphs: List<NoteParagraph>): String
 }
 
@@ -62,7 +66,7 @@ fun reconcileParagraphs(previous: List<NoteParagraph>, body: StyledText, newId: 
             code.start == starts[index] -> NoteParagraph(
                 code.id,
                 body.text.substring(code.start, code.end),
-                code = ParagraphCode(code.language, code.diagram)
+                code = ParagraphCode(code.language, code.diagram, code.bookmark)
             )
             else -> null
         }

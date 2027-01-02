@@ -108,7 +108,7 @@ open class SheetKeyboardScreens {
     }
 
     // A sheet has its own window, so the keyboard is read from whichever window holds the focus.
-    private fun keyboardShown(): Boolean = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+    protected fun keyboardShown(): Boolean = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
         .any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } || activityKeyboardShown()
 
     private fun activityKeyboardShown(): Boolean {

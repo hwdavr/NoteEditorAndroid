@@ -95,10 +95,10 @@ class EditorBlocksPanelTest {
 
     // state:editor-blocks-panel-advanced note-editor#AC-187 document-blocks#AC-001
     @Test
-    fun advancedBlocksButCodeAndMermaidAreShownDisabled() {
+    fun chartBlocksAreShownDisabled() {
         show(blocksReady().copy(blocksPanelOpen = true))
 
-        listOf("web_bookmark", "bar_chart", "line_chart", "pie_chart").forEach {
+        listOf("bar_chart", "line_chart", "pie_chart").forEach {
             tile("editor_block_$it").assertIsNotEnabled().performClick()
         }
 
@@ -125,6 +125,15 @@ class EditorBlocksPanelTest {
 
         assertEquals(1, diagrams)
         assertEquals(0, inserted)
+    }
+
+    // state:editor-blocks-panel note-editor#AC-187 document-blocks#AC-001
+    @Test
+    fun theWebBookmarkTileIsEnabled() {
+        show(blocksReady().copy(blocksPanelOpen = true))
+
+        tile("editor_block_web_bookmark").assertIsEnabled()
+        assertEquals(emptyList<BlockType?>(), picked)
     }
 
     // state:editor-blocks-readonly note-editor#AC-163

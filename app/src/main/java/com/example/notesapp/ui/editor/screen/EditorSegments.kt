@@ -75,7 +75,7 @@ internal class FieldPlace(
 }
 
 /**
- * The body: one field for a note without code; for a note with code, a field for each run of text lines and a card for
+ * The body: one field for a note without code; for a note with blocks, a field for each run of text lines and a card for
  * each block, so that a selection stays inside one of them (code-blocks#AC-017).
  */
 @Composable
@@ -116,7 +116,14 @@ internal fun NoteBody(
                 val source = @Composable {
                     CodePart(state, part, callbacks, word, editable, FocusAt(requester(part), focus.changed))
                 }
-                if (code.diagram) {
+                val bookmark = code.bookmark
+                if (bookmark != null) {
+                    val actions = BookmarkCardActions(
+                        { callbacks.bookmark.open(code.id) },
+                        { callbacks.bookmark.actions(code.id) }.takeIf { state.formatEnabled }
+                    )
+                    BookmarkCard(bookmark, state.body.codeText(code), actions)
+                } else if (code.diagram) {
                     DiagramBlock(state, code, callbacks.code, source)
                 } else {
                     val header = CodeCardHeader(

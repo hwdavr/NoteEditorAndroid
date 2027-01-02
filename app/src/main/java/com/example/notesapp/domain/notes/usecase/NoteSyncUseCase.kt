@@ -102,6 +102,8 @@ class NoteSyncUseCase @Inject constructor(
 
     fun paragraphs(content: String) = codec.read(content)
 
+    fun protectedParagraphs(content: String) = codec.readProtected(content)
+
     // The user's own edit of the latest saved version. The conflicting draft stays beside it, after any one already
     // kept, and is returned.
     suspend fun editLatest(

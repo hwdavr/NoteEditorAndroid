@@ -161,7 +161,7 @@ private fun RowScope.AddTool(action: EditorAction, state: EditorUiState, callbac
     val open = state.blocksPanelShown
     Box(
         Modifier.weight(1f)
-            .toolTarget(action.tag, stringResource(action.label), state.textToolsEnabled) {
+            .toolTarget(action.tag, stringResource(action.label), state.addEnabled) {
                 callbacks.blocksPanel(!open)
             }
             .activeState(open),

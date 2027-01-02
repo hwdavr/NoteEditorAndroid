@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import com.example.notesapp.domain.notes.model.ItemChange
 import com.example.notesapp.ui.editor.viewmodel.EditorViewModel
@@ -24,7 +25,13 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
     var pendingChange by remember { mutableStateOf<BusyAction?>(null) }
     var failedChange by remember { mutableStateOf<BusyAction?>(null) }
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
     LaunchedEffect(viewModel) { viewModel.backEvents.collect { onBack() } }
+    LaunchedEffect(viewModel, context) {
+        viewModel.bookmarkActions.opened.collect {
+            if (!context.openInBrowser(it)) viewModel.bookmarkActions.openFailed()
+        }
+    }
     LaunchedEffect(viewModel) { viewModel.linkActions.opened.collect { links.open(it) } }
     LaunchedEffect(viewModel, items) {
         items.applied.collect { change ->
@@ -119,7 +126,8 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
             viewModel.checklistActions::showPanel,
             viewModel.checklistActions::setType,
             viewModel.checklistActions::toggleOpen,
-            code = codeCallbacks(viewModel)
+            code = codeCallbacks(viewModel),
+            bookmark = bookmarkCallbacks(viewModel)
         ),
         busy
     )
@@ -139,6 +147,22 @@ fun EditorScreen(viewModel: EditorViewModel, items: ItemActionsViewModel, links:
             )
         )
     }
+}
+
+private fun bookmarkCallbacks(viewModel: EditorViewModel): BookmarkCallbacks {
+    val bookmarks = viewModel.bookmarkActions
+    return BookmarkCallbacks(
+        add = bookmarks::add,
+        draft = bookmarks::draftChanged,
+        cancel = bookmarks::cancel,
+        save = bookmarks::save,
+        open = bookmarks::open,
+        actions = bookmarks::showActions,
+        edit = bookmarks::edit,
+        delete = bookmarks::requestDelete,
+        confirmDelete = bookmarks::confirmDelete,
+        dismissPrompt = bookmarks::dismissPrompt
+    )
 }
 
 private fun codeCallbacks(viewModel: EditorViewModel): CodeCallbacks {

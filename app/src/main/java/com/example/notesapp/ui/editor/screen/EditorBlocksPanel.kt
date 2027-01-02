@@ -80,7 +80,7 @@ private val BASIC = with(Icons.Outlined) {
     )
 }
 
-// Code and Mermaid can be used; the others are shown so the user knows of them.
+// Code, Web bookmark and Mermaid can be used; the charts are shown so the user knows of them.
 private val ADVANCED = with(Icons.Outlined) {
     listOf(
         BlockTile(R.string.editor_block_code, Code, "editor_block_code"),
@@ -94,7 +94,7 @@ private val ADVANCED = with(Icons.Outlined) {
 
 /** The block types the Add tool offers, below the toolbar in the keyboard's place. [onSource] is true for Mermaid. */
 @Composable
-internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit, onSource: (Boolean) -> Unit) {
+internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit, onSource: (Boolean) -> Unit, onBookmark: () -> Unit = {}) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxWidth().height(PANEL_HEIGHT).background(AppColors.Surface)
@@ -111,8 +111,11 @@ internal fun EditorBlocksPanel(onPick: (BlockType?) -> Unit, onSource: (Boolean)
         item(span = { GridItemSpan(maxLineSpan) }) { PanelHeading(R.string.editor_advanced_blocks) }
         items(ADVANCED) { tile ->
             val diagram = tile.label == R.string.editor_block_mermaid
-            val usable = diagram || tile.label == R.string.editor_block_code
-            PanelTile(tile, enabled = usable) { if (usable) onSource(diagram) }
+            val bookmark = tile.label == R.string.editor_block_web_bookmark
+            val source = diagram || tile.label == R.string.editor_block_code
+            PanelTile(tile, enabled = source || bookmark) {
+                if (bookmark) onBookmark() else if (source) onSource(diagram)
+            }
         }
     }
 }

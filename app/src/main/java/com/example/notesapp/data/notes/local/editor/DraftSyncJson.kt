@@ -64,6 +64,10 @@ internal object DraftSyncJson {
             it.code?.let { code ->
                 val block = JSONObject().put("language", code.language)
                 if (code.diagram) block.put("diagram", true)
+                code.bookmark?.let { bookmark ->
+                    val details = JSONObject().put("title", bookmark.title).put("description", bookmark.description)
+                    block.put("bookmark", details)
+                }
                 item.put("code", block)
             }
             put(item)
@@ -82,7 +86,11 @@ internal object DraftSyncJson {
             item.optJSONObject("block")?.let { block -> DraftItemJson.read(block, 0) }
                 ?: if (item.has("checked")) LineBlock(0, item.getBoolean("checked")) else null,
             item.optJSONObject("code")?.let { code ->
-                ParagraphCode(code.optionalString("language"), code.optBoolean("diagram"))
+                ParagraphCode(
+                    code.optionalString("language"),
+                    code.optBoolean("diagram"),
+                    code.optJSONObject("bookmark")?.let(DraftCodeJson::details)
+                )
             }
         )
     }

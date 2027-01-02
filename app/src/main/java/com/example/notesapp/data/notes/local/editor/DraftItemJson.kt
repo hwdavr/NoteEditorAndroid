@@ -1,5 +1,7 @@
 package com.example.notesapp.data.notes.local.editor
 
+import com.example.notesapp.domain.notes.editor.bookmark.BookmarkDetails
+import com.example.notesapp.domain.notes.editor.bookmark.bookmarkAddress
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.LineBlock
@@ -45,25 +47,46 @@ internal object DraftItemJson {
 
 // Source blocks of a draft record. "bodyCodes": [{"id":string,"start":int,"end":int,"language":string}], language left
 // out when the stored block had none. "bodyMermaids": the same without a language; a draft from before diagrams has
-// none. Invalid ranges fail closed, as for links, so a block is never silently turned into text.
+// none. "bodyBookmarks": the same with "title" and, when stored, "description"; the range's text is the address. Invalid
+// ranges fail closed, as for links, so a block is never silently turned into text.
 internal object DraftCodeJson {
     private const val CODES = "bodyCodes"
     private const val DIAGRAMS = "bodyMermaids"
+    private const val BOOKMARKS = "bodyBookmarks"
 
     fun put(owner: JSONObject, codes: List<CodeRange>) {
         val json: (CodeRange) -> JSONObject = {
             JSONObject().put("id", it.id).put("start", it.start).put("end", it.end).put("language", it.language)
         }
-        owner.putEach(CODES, codes.filterNot { it.diagram }, json)
+        owner.putEach(CODES, codes.filter { it.isCode }, json)
         owner.putEach(DIAGRAMS, codes.filter { it.diagram }, json)
+        owner.putEach(BOOKMARKS, codes.filter { it.bookmark != null }) { range ->
+            json(range).put("title", range.bookmark?.title).put("description", range.bookmark?.description)
+        }
     }
 
     fun read(owner: JSONObject, text: String): List<CodeRange> {
         val stored = owner.readEach(CODES, ::code) + owner.readEach(DIAGRAMS) { value ->
             require(!value.has("language"))
             code(value).copy(diagram = true)
+        } + owner.readEach(BOOKMARKS) { value ->
+            require(!value.has("language"))
+            code(value).copy(bookmark = details(value))
         }
-        return normalizeCodes(text, stored).also { require(it.size == stored.size) }
+        return normalizeCodes(text, stored).also { ranges ->
+            require(ranges.size == stored.size)
+            ranges.filter { it.bookmark != null }.forEach {
+                val address = text.substring(it.start, it.end)
+                require(bookmarkAddress(address) == address)
+            }
+        }
+    }
+
+    fun details(value: JSONObject): BookmarkDetails {
+        val title = value.get("title")
+        val description = if (value.has("description")) value.get("description") else null
+        require(title is String && (description == null || description is String))
+        return BookmarkDetails(title, description as String?)
     }
 
     private fun code(value: JSONObject): CodeRange {

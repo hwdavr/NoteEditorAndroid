@@ -3,6 +3,8 @@ package com.example.notesapp.data.notes.mapper
 import com.example.notesapp.domain.notes.editor.NoteContentCodec
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.ParagraphCode
+import com.example.notesapp.domain.notes.editor.bookmark.BookmarkDetails
+import com.example.notesapp.domain.notes.editor.bookmark.bookmarkAddress
 import com.example.notesapp.domain.notes.editor.richtext.BlockType
 import com.example.notesapp.domain.notes.editor.richtext.FORMULA_PLACEHOLDER
 import com.example.notesapp.domain.notes.editor.richtext.FormulaElement
@@ -29,6 +31,8 @@ private const val PARAGRAPH = "paragraph"
 private const val CODE = "code"
 private const val MERMAID = "mermaid"
 private val CODE_KEYS = BLOCK_KEYS + "language"
+private const val BOOKMARK = "web_bookmark"
+private val BOOKMARK_KEYS = BLOCK_KEYS + "url" + "description"
 private val LINK_KEYS = CHILD_KEYS + "linkTargetId" + "inlineId"
 
 // Stored content is editable only when saving it again, with the five marks it may carry, cannot lose anything.
@@ -45,7 +49,14 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         }
     }
 
+    override fun readProtected(raw: String?): List<NoteParagraph>? {
+        val content = raw.orEmpty()
+        if (content.trimStart().firstOrNull() != '{' || read(content) != null) return null
+        return readDocument(content, standIns = true)
+    }
+
     override fun write(paragraphs: List<NoteParagraph>): String {
+        require(paragraphs.none { it.code?.bookmark?.available == false }) { "A stand-in is never written" }
         if (paragraphs.any { it.formulas.isNotEmpty() }) return writeFormulaDocument(paragraphs)
         val canonical = paragraphs.map {
             val styled = StyledText.of(it.text, it.spans, links = it.links)
@@ -101,6 +112,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
 
     // All the lines of a code or diagram block are one run without marks.
     private fun codeBlock(paragraph: NoteParagraph, code: ParagraphCode): Map<String, Any> {
+        code.bookmark?.let { return bookmarkBlock(paragraph, it) }
         val block = linkedMapOf(
             "id" to paragraph.id,
             "type" to if (code.diagram) MERMAID else CODE,
@@ -108,6 +120,19 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
             "checked" to false
         )
         code.language?.let { block["language"] = it }
+        return block
+    }
+
+    // The address is the paragraph's text; the title is the one child, which Home previews already show.
+    private fun bookmarkBlock(paragraph: NoteParagraph, bookmark: BookmarkDetails): Map<String, Any> {
+        val block = linkedMapOf(
+            "id" to paragraph.id,
+            "type" to BOOKMARK,
+            "url" to paragraph.text,
+            "children" to listOf(child(bookmark.title, MarkSet.EMPTY)),
+            "checked" to false
+        )
+        bookmark.description?.let { block["description"] = it }
         return block
     }
 
@@ -153,7 +178,7 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return child
     }
 
-    private fun readDocument(content: String): List<NoteParagraph>? {
+    private fun readDocument(content: String, standIns: Boolean = false): List<NoteParagraph>? {
         val document = try {
             json.fromJson(content) as? Map<*, *>
         } catch (_: IOException) {
@@ -174,13 +199,50 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
         return if (blocks == null || rawBlocks == null || rawBlocks.size != blocks.size) {
             null
         } else {
-            val paragraphs = blocks.mapIndexedNotNull { index, block -> paragraph(block, rawBlocks[index]) }
+            val read = blocks.mapIndexedNotNull { index, block -> paragraph(block, rawBlocks[index]) }
+            val paragraphs = if (standIns) withStandIns(blocks, rawBlocks) else read
             when {
                 paragraphs.size != blocks.size || paragraphs.map { it.id }.toSet().size != paragraphs.size -> null
                 paragraphs.isEmpty() -> listOf(NoteParagraph(UUID.randomUUID().toString(), ""))
                 else -> paragraphs
             }
         }
+    }
+
+    // The document with a stand-in for each bookmark that cannot be kept; null when anything else cannot be.
+    private fun withStandIns(blocks: List<*>, rawBlocks: List<String>): List<NoteParagraph> {
+        val seen = HashSet<String>()
+        return blocks.mapIndexedNotNull { index, block ->
+            val read = paragraph(block, rawBlocks[index])?.takeIf { seen.add(it.id) }
+            val bookmark = (block as? Map<*, *>)?.get("type") == BOOKMARK
+            read ?: standIn().takeIf { bookmark }
+        }
+    }
+
+    private fun standIn() = NoteParagraph(
+        UUID.randomUUID().toString(),
+        "",
+        code = ParagraphCode(null, bookmark = BookmarkDetails.UNAVAILABLE)
+    )
+
+    // A bookmark is editable only with a valid address stored as it is, and one unmarked run of text as its title.
+    private fun bookmarkParagraph(block: Map<*, *>): NoteParagraph? {
+        val id = (block["id"] as? String)?.takeIf { it.isNotBlank() }
+        val title = unmarkedText(block)
+        val address = (block["url"] as? String)?.takeIf { bookmarkAddress(it) == it }
+        val description = block["description"] as? String
+        val known = BOOKMARK_KEYS.containsAll(block.keys) && ("checked" !in block || block["checked"] == false) &&
+            ("description" !in block || description != null)
+        val details = title?.let { BookmarkDetails(it, description) }?.takeIf { known }
+        if (id == null || address == null || details == null) return null
+        return NoteParagraph(id, address, code = ParagraphCode(null, bookmark = details))
+    }
+
+    // The text of a block's one child when that child is a run without marks.
+    private fun unmarkedText(block: Map<*, *>): String? {
+        val child = (block["children"] as? List<*>)?.singleOrNull() as? Map<*, *> ?: return null
+        val unmarked = "marks" !in child || (child["marks"] as? List<*>)?.isEmpty() == true
+        return (child["text"] as? String)?.takeIf { unmarked && CHILD_KEYS.containsAll(child.keys) }
     }
 
     // Read raw child values so unrecognized formula fields, including large numbers, survive byte for byte.
@@ -207,24 +269,22 @@ class NoteContentJsonCodec @Inject constructor() : NoteContentCodec {
     // code only, at most a language name.
     private fun codeParagraph(block: Map<*, *>, diagram: Boolean): NoteParagraph? {
         val id = (block["id"] as? String)?.takeIf { it.isNotBlank() }
-        val child = (block["children"] as? List<*>)?.singleOrNull() as? Map<*, *>
-        val text = child?.takeIf { CHILD_KEYS.containsAll(it.keys) }?.get("text") as? String
-        val unmarked = child != null && ("marks" !in child || (child["marks"] as? List<*>)?.isEmpty() == true)
+        val text = unmarkedText(block)
         val language = block["language"] as? String
         val keys = if (diagram) BLOCK_KEYS else CODE_KEYS
         val known = keys.containsAll(block.keys) && ("checked" !in block || block["checked"] == false) &&
             ("language" !in block || language != null)
-        return text?.takeIf { unmarked && known }?.let { code ->
+        return text?.takeIf { known }?.let { code ->
             id?.let { NoteParagraph(it, code, code = ParagraphCode(language, diagram)) }
         }
     }
 
     private fun paragraph(value: Any?, raw: String): NoteParagraph? {
         val type = (value as? Map<*, *>)?.get("type")
-        return if (type == CODE || type == MERMAID) {
-            codeParagraph(value as Map<*, *>, type == MERMAID)
-        } else {
-            lineParagraph(value, raw)
+        return when (type) {
+            CODE, MERMAID -> codeParagraph(value as Map<*, *>, type == MERMAID)
+            BOOKMARK -> bookmarkParagraph(value as Map<*, *>)
+            else -> lineParagraph(value, raw)
         }
     }
 

@@ -50,9 +50,7 @@ import com.example.notesapp.ui.components.SheetHeading
 import com.example.notesapp.ui.editor.viewmodel.FormulaSheetState
 import com.example.notesapp.ui.editor.viewmodel.FormulaValidation
 import com.example.notesapp.ui.items.screen.OptionsBottomSheet
-import com.example.notesapp.ui.items.screen.SheetPrimaryButton
 import com.example.notesapp.ui.items.screen.SheetPrimaryLabel
-import com.example.notesapp.ui.tabs.screen.SheetActionRow
 import com.example.notesapp.ui.tabs.screen.SheetErrorText
 import com.example.notesapp.ui.theme.AppColors
 
@@ -136,23 +134,12 @@ internal fun FormulaSheet(
             if (invalid) SheetErrorText(stringResource(R.string.editor_formula_validation_error), "formula_error")
             FormulaPreviewSection(sheet, callbacks.formulaRender)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            SheetActionRow(
-                topPadding = 16.dp,
-                onCancel = callbacks.formulaCancel,
-                cancelEnabled = true,
-                cancelTag = "formula_cancel"
-            ) {
-                SheetPrimaryButton(
-                    callbacks.formulaConfirm,
-                    sheet.validation == FormulaValidation.VALID,
-                    Modifier.weight(1f).testTag("formula_confirm")
-                ) {
-                    SheetPrimaryLabel(
-                        if (editing) R.string.editor_formula_update else R.string.editor_formula_insert
-                    )
-                }
-            }
+        EditorSheetButtons(
+            "formula_cancel",
+            callbacks.formulaCancel,
+            SheetConfirm(callbacks.formulaConfirm, sheet.validation == FormulaValidation.VALID, "formula_confirm")
+        ) {
+            SheetPrimaryLabel(if (editing) R.string.editor_formula_update else R.string.editor_formula_insert)
         }
     }
 }
