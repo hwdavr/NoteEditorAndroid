@@ -12,9 +12,11 @@ Platform index. Read the common `AGENTS.md` (mobile-harness-engineering root) fi
 bash harness/scripts/check-full-source-rules.sh
 ./gradlew assembleDebug testDebugUnitTest ktlintCheck detekt
 ./gradlew :app:koverXmlReportDebug && bash harness/scripts/check-coverage.sh app/build/reports/kover/reportDebug.xml
-ANDROID_SERIAL=<device> bash harness/scripts/run-android-instrumented-tests.sh --all
+ANDROID_SERIAL=<device> bash harness/scripts/run-android-instrumented-tests.sh --class <Class[#method]>
 ```
 
 ## Full UI test runs — only with approval
 - Run a full UI suite only when there is a need, and only after the user approves that run.
+- Run selected UI tests with that script and one `--class` each, not a hand-built Gradle or `adb` command. With
+  approval, the full suite is the same script with `--all`.
 - A change to both apps runs this suite at the same time as the iOS UI suite (separate devices), not one after the other.
