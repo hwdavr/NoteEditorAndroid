@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ internal fun OptionsBottomSheet(
     minBottomInset: Dp = 34.dp,
     // The tallest the content below the drag handle may grow.
     maxContentHeight: Dp = Dp.Unspecified,
+    containerColor: Color = AppColors.Background,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inFlight by rememberUpdatedState(busy)
@@ -74,7 +76,7 @@ internal fun OptionsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = AppColors.Background,
+        containerColor = containerColor,
         shape = RoundedCornerShape(topStart = topCornerRadius, topEnd = topCornerRadius),
         dragHandle = {
             Box(

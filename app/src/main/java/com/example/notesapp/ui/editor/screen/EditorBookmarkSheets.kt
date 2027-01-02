@@ -2,12 +2,15 @@ package com.example.notesapp.ui.editor.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -18,15 +21,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,8 +81,19 @@ internal fun BookmarkAddressSheet(
         onDismiss = callbacks.cancel,
         windowInsets = imeInsets,
         topCornerRadius = 16.dp,
-        minBottomInset = navigationBarHeight
+        minBottomInset = navigationBarHeight,
+        containerColor = AppColors.Surface
     ) {
+        // Read inside the sheet, which has a window of its own.
+        val keyboard = LocalSoftwareKeyboardController.current
+        val focus = LocalFocusManager.current
+        // The keyboard is dismissed when Save starts.
+        LaunchedEffect(session.lookingUp) {
+            if (session.lookingUp) {
+                keyboard?.hide()
+                focus.clearFocus()
+            }
+        }
         Column(
             Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
@@ -81,11 +107,12 @@ internal fun BookmarkAddressSheet(
             )
             AddressField(session, callbacks)
             if (session.showsError) AddressError()
+            if (session.lookingUp) LookupProgress()
         }
         EditorSheetButtons(
             "bookmark_cancel",
             callbacks.cancel,
-            SheetConfirm(callbacks.save, session.address != null, "bookmark_save")
+            SheetConfirm(callbacks.save, session.address != null && !session.lookingUp, "bookmark_save")
         ) { SheetPrimaryLabel(R.string.bookmark_save) }
     }
 }
@@ -95,6 +122,12 @@ private fun AddressField(session: BookmarkSession, callbacks: BookmarkCallbacks)
     val label = stringResource(R.string.bookmark_address_label)
     val error = stringResource(R.string.bookmark_address_invalid)
     val invalid = session.showsError
+    var focused by remember { mutableStateOf(false) }
+    val outline = when {
+        invalid -> AppColors.Error
+        focused -> AppColors.Primary
+        else -> AppColors.Border
+    }
     // The visible label is read as the field's own name.
     Text(
         label,
@@ -107,7 +140,12 @@ private fun AddressField(session: BookmarkSession, callbacks: BookmarkCallbacks)
         value = session.draft,
         onValueChange = callbacks.draft,
         singleLine = true,
-        textStyle = TextStyle(color = AppColors.Text, fontSize = 16.sp, textDirection = TextDirection.Ltr),
+        readOnly = session.lookingUp,
+        textStyle = TextStyle(
+            color = if (session.lookingUp) AppColors.Secondary else AppColors.Text,
+            fontSize = 16.sp,
+            textDirection = TextDirection.Ltr
+        ),
         cursorBrush = SolidColor(AppColors.Primary),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
@@ -117,8 +155,9 @@ private fun AddressField(session: BookmarkSession, callbacks: BookmarkCallbacks)
         ),
         keyboardActions = KeyboardActions(onDone = { callbacks.save() }),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .background(AppColors.Surface, FIELD_SHAPE)
-            .border(1.dp, if (invalid) AppColors.Error else AppColors.Border, FIELD_SHAPE)
+            .background(if (session.lookingUp) AppColors.Background else AppColors.Surface, FIELD_SHAPE)
+            .border(1.dp, outline, FIELD_SHAPE)
+            .onFocusChanged { focused = it.isFocused }
             .testTag("bookmark_address").semantics {
                 contentDescription = label
                 if (invalid) error(error)
@@ -144,12 +183,32 @@ private fun AddressError() {
     )
 }
 
+// Announced once, when the lookup starts.
+@Composable
+private fun LookupProgress() {
+    Row(
+        Modifier.padding(top = 10.dp).testTag("bookmark_preview_progress")
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(Modifier.size(16.dp), color = AppColors.Secondary, strokeWidth = 2.dp)
+        Text(stringResource(R.string.bookmark_preview_progress), color = AppColors.Secondary, fontSize = 13.sp)
+    }
+}
+
 /** Edit and Delete for the bookmark whose actions were asked for. */
 @Composable
 internal fun BookmarkActionsSheet(state: EditorUiState, callbacks: BookmarkCallbacks) {
     val id = (state.bookmarkPrompt as? BookmarkPrompt.Actions)?.id ?: return
     val range = state.body.bookmark(id)?.takeIf { state.formatEnabled } ?: return
-    OptionsBottomSheet(false, "bookmark_actions_sheet", callbacks.dismissPrompt) {
+    OptionsBottomSheet(
+        busy = false,
+        tag = "bookmark_actions_sheet",
+        onDismiss = callbacks.dismissPrompt,
+        topCornerRadius = 16.dp,
+        containerColor = AppColors.Surface
+    ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             SheetHeading(
                 range.bookmark?.title?.ifBlank { null } ?: state.body.codeText(range),

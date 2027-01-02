@@ -2,6 +2,7 @@ package com.example.notesapp
 
 import android.accessibilityservice.AccessibilityService
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -22,7 +23,7 @@ import org.junit.Test
 
 private const val WAIT_MILLIS = 20_000L
 private const val BACK_ATTEMPTS = 6
-private const val BACK_WAIT_MILLIS = 2_000L
+private const val BACK_EFFECT_MILLIS = 10_000L
 private const val BROWSER_PACKAGE = "com.android.chrome"
 
 // The shipped app handing a bookmark to the device's own browser, and coming back from it.
@@ -72,15 +73,17 @@ class NoteEditorBookmarkBrowserTest {
         }
     }
 
-    // The browser may show its own prompts first, so Back is sent until the note is in front again. The page can be
-    // requested before the browser has covered the note, so its arrival in front is waited for too.
+    // The browser may show its own prompts first, so Back is sent until the note is in front again. Each Back is given
+    // time to act before the next: one still queued when the note returns would leave the note, then the app. The page
+    // can be requested before the browser has covered the note, so its arrival in front is waited for too.
     private fun returnFromBrowser() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         compose.waitUntil(WAIT_MILLIS) { !inFront() }
         var attempts = 0
         while (!inFront() && attempts < BACK_ATTEMPTS) {
             automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            automation.waitForIdle(BACK_WAIT_MILLIS / 2, BACK_WAIT_MILLIS * 2)
+            val nextBackAt = SystemClock.uptimeMillis() + BACK_EFFECT_MILLIS
+            compose.waitUntil(WAIT_MILLIS) { inFront() || SystemClock.uptimeMillis() >= nextBackAt }
             attempts++
         }
         compose.waitUntil(WAIT_MILLIS) { inFront() }

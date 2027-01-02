@@ -16,6 +16,7 @@ import com.example.notesapp.domain.notes.editor.EditorDraft
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
@@ -454,7 +455,7 @@ class EditorViewModelFormattingTest {
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
         service,
-        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
+        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles(), FakePageDetailsLookup())
     )
 
     private fun note(paragraphs: List<NoteParagraph>) =

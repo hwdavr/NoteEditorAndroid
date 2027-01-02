@@ -1,23 +1,33 @@
 package com.example.notesapp
 
+import android.view.accessibility.AccessibilityWindowInfo
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notesapp.auth.InitialAccount
+import com.example.notesapp.auth.InitialAccountRule
 import com.example.notesapp.auth.SessionStorage
+import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 private const val WAIT_MILLIS = 20_000L
@@ -30,7 +40,19 @@ private const val SITE = "https://example.com/guide"
 // Web bookmarks in the shipped app on the real Android runtime: its keyboard and recreation.
 @HiltAndroidTest
 @OptIn(ExperimentalTestApi::class)
-class NoteEditorBookmarkJourneyTest : SheetKeyboardScreens() {
+class NoteEditorBookmarkJourneyTest {
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val initialAccount = InitialAccountRule(hiltRule)
+
+    @get:Rule(order = 2)
+    val notes = NotesFixtureRule()
+
+    @get:Rule(order = 3)
+    val compose = createAndroidComposeRule<MainActivity>()
+
     // TC-US-1-07. web-bookmarks#AC-005 note-editor#AC-030 note-editor#AC-160 note-editor#AC-188
     // state:bookmark-add-empty-keyboard keyboard-open:bookmark_address keyboard-dismiss:bookmark_address
     @Test
@@ -67,7 +89,7 @@ class NoteEditorBookmarkJourneyTest : SheetKeyboardScreens() {
         compose.waitUntil(WAIT_MILLIS) { gone(ADDRESS) }
     }
 
-    // note-editor#AC-030 state:bookmark-body-keyboard state:bookmark-title-keyboard
+    // note-editor#AC-030
     // keyboard-open:editor_body keyboard-dismiss:editor_body keyboard-open:editor_title keyboard-dismiss:editor_title
     @Test
     @InitialAccount(grant = "authorizationCodeGrant", storage = SessionStorage.DEVICE)
@@ -78,19 +100,17 @@ class NoteEditorBookmarkJourneyTest : SheetKeyboardScreens() {
 
         compose.onNodeWithTag(BODY).performClick()
         compose.waitUntil(WAIT_MILLIS) { keyboardShown() }
-        val root = compose.activity.window.decorView
-        val keyboardTop = root.height -
-            checkNotNull(ViewCompat.getRootWindowInsets(root)).getInsets(WindowInsetsCompat.Type.ime()).bottom
-        compose.waitUntil(WAIT_MILLIS) {
-            compose.onNodeWithTag("editor_tool_add").fetchSemanticsNode().boundsInWindow.bottom <= keyboardTop + 1
-        }
+        compose.waitUntil(WAIT_MILLIS) { onScreen("editor_tool_add").bottom <= keyboardTop(BODY) + 1 }
+        assertTrue("the toolbar is under the keyboard", onScreen("editor_tool_add").bottom <= keyboardTop(BODY) + 1)
         dismissKeyboard()
         compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
 
+        val title = textOf("editor_title")
         compose.onNodeWithTag("editor_title").performClick()
         compose.waitUntil(WAIT_MILLIS) { keyboardShown() && gone("editor_tool_add") }
         dismissKeyboard()
         compose.waitUntilAtLeastOneExists(hasTestTag("editor_tool_add"), WAIT_MILLIS)
+        assertEquals(title, textOf("editor_title"))
     }
 
     // TC-US-1-08. web-bookmarks#AC-008 web-bookmarks#AC-005 web-bookmarks#AC-019
@@ -119,6 +139,38 @@ class NoteEditorBookmarkJourneyTest : SheetKeyboardScreens() {
         compose.openGroceries()
         compose.waitUntilAtLeastOneExists(hasTestTag("bookmark_block"), WAIT_MILLIS)
         compose.onNodeWithTag("bookmark_saved_address", useUnmergedTree = true).assertTextEquals(SITE)
+    }
+
+    // A sheet has a window of its own, so the keyboard is also looked for among the system's windows.
+    private fun keyboardShown(): Boolean {
+        var shown = false
+        compose.runOnUiThread {
+            shown = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return shown || InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+            .any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    }
+
+    /** The top of the keyboard on screen, in dp, as the window that holds [tag] is told by its insets. */
+    private fun keyboardTop(tag: String): Float {
+        val view = (compose.onAllNodesWithTag(tag)[0].fetchSemanticsNode().root as ViewRootForTest).view
+        var inset = 0
+        compose.runOnUiThread {
+            inset = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        }
+        val screen = compose.activity.windowManager.maximumWindowMetrics.bounds.height()
+        return (screen - inset) / compose.activity.resources.displayMetrics.density
+    }
+
+    /** Where the tagged control is on the screen, in dp, whichever window holds it. */
+    private fun onScreen(tag: String): Rect {
+        val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+        val window = IntArray(2)
+        (node.root as ViewRootForTest).view.getLocationOnScreen(window)
+        val density = compose.activity.resources.displayMetrics.density
+        val bounds = node.boundsInWindow.translate(window[0].toFloat(), window[1].toFloat())
+        return Rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)
     }
 
     private fun click(tag: String) {

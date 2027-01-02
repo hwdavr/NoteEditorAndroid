@@ -1,15 +1,21 @@
 package com.example.notesapp
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import com.example.notesapp.domain.notes.editor.bookmark.BookmarkDetails
 import com.example.notesapp.domain.notes.editor.richtext.CodeRange
 import com.example.notesapp.domain.notes.editor.richtext.StyledText
@@ -21,6 +27,7 @@ import com.example.notesapp.ui.editor.viewmodel.BookmarkSession
 import com.example.notesapp.ui.editor.viewmodel.EditorAccess
 import com.example.notesapp.ui.editor.viewmodel.EditorUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,7 +135,7 @@ class EditorBookmarkScreenTest {
         assertEquals(listOf("edit:b1", "delete:b1"), calls)
     }
 
-    // state:bookmark-delete-confirm web-bookmarks#AC-012
+    // state:bookmark-delete web-bookmarks#AC-012
     @Test
     fun deletingIsConfirmedOrKept() {
         show(card().copy(bookmarkPrompt = BookmarkPrompt.ConfirmDelete("b1")))
@@ -150,7 +157,7 @@ class EditorBookmarkScreenTest {
         assertEquals(listOf("dismiss"), calls)
     }
 
-    // state:bookmark-card-readonly web-bookmarks#AC-010 note-editor#AC-029 note-editor#AC-163
+    // state:bookmark-readonly web-bookmarks#AC-010 note-editor#AC-029 note-editor#AC-163
     @Test
     fun aReadOnlyCardOpensAndOffersNoChange() {
         show(card().copy(access = EditorAccess.READ_ONLY, canUndo = false))
@@ -162,12 +169,113 @@ class EditorBookmarkScreenTest {
         assertEquals(listOf("open:b1"), calls)
     }
 
-    // state:bookmark-unavailable web-bookmarks#AC-024 note-editor#AC-028
+    // state:bookmark-unsupported web-bookmarks#AC-024 note-editor#AC-028
     @Test
     fun aBookmarkThatCannotBeKeptIsAPlaceholderThatOpensNothing() {
         show(card(BookmarkDetails.UNAVAILABLE).copy(access = EditorAccess.UNSUPPORTED, canUndo = false))
 
         compose.onNodeWithTag("bookmark_unavailable").assertIsDisplayed()
         compose.onNodeWithTag("bookmark_block").assertDoesNotExist()
+    }
+
+    // state:bookmark-panel note-editor#AC-160 note-editor#AC-187
+    @Test
+    fun thePanelOffersWebBookmarkAmongTheAdvancedBlocks() {
+        show(bookmarkReviewState("bookmark-panel"))
+
+        compose.onNodeWithTag("basic_blocks_panel").performScrollToNode(hasTestTag("editor_block_pie_chart"))
+        compose.onNodeWithTag("editor_block_web_bookmark").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("editor_block_code").assertIsEnabled()
+        compose.onNodeWithTag("editor_block_mermaid").assertIsEnabled()
+        compose.onNodeWithTag("editor_block_bar_chart").assertIsNotEnabled()
+        compose.onNodeWithTag("editor_block_pie_chart").assertIsNotEnabled()
+    }
+
+    // state:bookmark-add-empty-keyboard web-bookmarks#AC-018
+    @Test
+    fun anEmptyAddressSheetStacksHeadingFieldAndButtons() {
+        show(bookmarkReviewState("bookmark-add-empty-keyboard"))
+
+        assertSheetOrder("bookmark_address_heading", "bookmark_address", "bookmark_cancel")
+        compose.onNodeWithTag("bookmark_validation").assertDoesNotExist()
+        compose.onNodeWithTag("bookmark_save").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    // state:bookmark-address-invalid-keyboard web-bookmarks#AC-004
+    @Test
+    fun anInvalidAddressIsExplainedBetweenTheFieldAndTheButtons() {
+        show(bookmarkReviewState("bookmark-address-invalid-keyboard"))
+
+        assertSheetOrder("bookmark_address", "bookmark_validation", "bookmark_cancel")
+        compose.onNodeWithTag("bookmark_save").assertIsNotEnabled()
+    }
+
+    // state:bookmark-preview web-bookmarks#AC-031
+    @Test
+    fun aLookupShowsItsProgressBelowTheLockedAddress() {
+        // The progress turns for as long as the lookup runs, so the clock is stepped instead of waiting for idle.
+        compose.mainClock.autoAdvance = false
+        show(bookmarkReviewState("bookmark-preview"))
+        compose.mainClock.advanceTimeBy(1_000)
+
+        assertSheetOrder("bookmark_address", "bookmark_preview_progress", "bookmark_cancel")
+        compose.onNodeWithTag("bookmark_save").assertIsNotEnabled()
+        compose.onNodeWithTag("bookmark_cancel").assertIsEnabled()
+    }
+
+    // state:bookmark-body-keyboard web-bookmarks#AC-026
+    @Test
+    fun theBodyKeepsTheCardAndTheToolbar() {
+        showWithKeyboard("bookmark-body-keyboard")
+
+        compose.onAllNodesWithTag("editor_body")[0].performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        compose.onNodeWithTag("bookmark_block").assertIsDisplayed()
+        compose.onNodeWithTag("editor_tool_add").assertIsDisplayed()
+    }
+
+    // state:bookmark-title-keyboard note-editor#AC-030
+    @Test
+    fun theTitleHidesTheToolbarAndKeepsTheCard() {
+        showWithKeyboard("bookmark-title-keyboard")
+
+        compose.onNodeWithTag("editor_title").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor_tool_add").assertDoesNotExist()
+        compose.onNodeWithTag("bookmark_block").assertIsDisplayed()
+    }
+
+    // state:bookmark-save-error web-bookmarks#AC-022
+    @Test
+    fun aFailedSaveOffersRetryOverTheNote() {
+        show(bookmarkReviewState("bookmark-save-error"))
+
+        compose.onNodeWithTag("editor_save_error_dialog").assertIsDisplayed()
+        compose.onNodeWithTag("editor_retry").assertIsDisplayed()
+        compose.onNodeWithTag("bookmark_block").assertExists()
+    }
+
+    // state:bookmark-conflict web-bookmarks#AC-021 web-bookmarks#AC-023
+    @Test
+    fun aKeptDraftShowsItsCardAboveTheRecoveryActions() {
+        show(bookmarkReviewState("bookmark-conflict"))
+
+        compose.onNodeWithTag("bookmark_block").assertIsDisplayed()
+        compose.onNodeWithTag("bookmark_more", useUnmergedTree = true).assertDoesNotExist()
+        val card = compose.onNodeWithTag("bookmark_block").getBoundsInRoot()
+        compose.onNodeWithText("Copy").assertIsDisplayed()
+        assertTrue(card.bottom < compose.onNodeWithText("Copy").getBoundsInRoot().top)
+    }
+
+    // The toolbar follows the keyboard, so these states get the review frame's keyboard insets.
+    private fun showWithKeyboard(id: String) {
+        val state = NoteEditorReviewState(id, bookmarkReviewState(id), emptyList(), keyboard = true)
+        compose.setContent { NoteEditorReviewFrame(state) }
+        compose.waitForIdle()
+    }
+
+    private fun assertSheetOrder(vararg tags: String) {
+        val bounds = tags.map { compose.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot() }
+        bounds.zipWithNext { above, below -> assertTrue(above.bottom <= below.top) }
     }
 }

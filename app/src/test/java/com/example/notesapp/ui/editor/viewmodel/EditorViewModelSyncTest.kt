@@ -17,6 +17,7 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.KeptDraft
 import com.example.notesapp.domain.notes.editor.NoteParagraph
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
@@ -308,7 +309,7 @@ class EditorViewModelSyncTest {
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
         NativeFormulaValidator,
-        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
+        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles(), FakePageDetailsLookup())
     )
 
     private fun note(version: Long, favorite: Boolean = false) = EditorNote(

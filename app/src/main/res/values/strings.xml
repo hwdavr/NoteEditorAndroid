@@ -618,6 +618,7 @@
     <string name="bookmark_address_hint">https://example.com</string>
     <string name="bookmark_address_invalid">Enter a valid HTTP or HTTPS address.</string>
     <string name="bookmark_save">Save</string>
+    <string name="bookmark_preview_progress">Looking up page details…</string>
     <string name="bookmark_cancel">Cancel</string>
     <string name="bookmark_open_action">Open in browser</string>
     <string name="bookmark_actions_label">Bookmark actions</string>

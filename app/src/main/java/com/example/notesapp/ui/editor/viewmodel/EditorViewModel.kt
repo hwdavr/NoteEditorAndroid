@@ -32,6 +32,7 @@ import com.example.notesapp.domain.notes.repository.RemoteNote
 import com.example.notesapp.domain.notes.repository.RemoteRead
 import com.example.notesapp.domain.notes.usecase.BoundEditorDraftUseCase
 import com.example.notesapp.domain.notes.usecase.LoadEditorNoteUseCase
+import com.example.notesapp.domain.notes.usecase.LookUpBookmarkDetailsUseCase
 import com.example.notesapp.domain.notes.usecase.NoteSyncUseCase
 import com.example.notesapp.domain.notes.usecase.SyncOutcome
 import com.example.notesapp.ui.items.viewmodel.ItemTarget
@@ -266,7 +267,8 @@ class EditorViewModel(
             update = { mutableState.value = it },
             accepting = { accepting },
             commit = commit,
-            keeper = bookmarkKeeper
+            keeper = bookmarkKeeper,
+            lookups = BookmarkLookups(LookUpBookmarkDetailsUseCase(engines.pages), viewModelScope)
         )
     }
 
@@ -282,6 +284,8 @@ class EditorViewModel(
     init {
         viewModelScope.launch { mutableState.highlightCode(engines.highlighter) }
         viewModelScope.launch { mutableState.renderDiagrams(engines.diagrams) }
+        // A note that stops being changeable takes no late page details.
+        viewModelScope.launch { mutableState.collect { if (!it.formatEnabled) bookmarkActions.dropLookup() } }
         viewModelScope.launch {
             drafts.identityChanges.collect {
                 if (!drafts.isBoundSessionCurrent()) showSessionEnded()
@@ -292,6 +296,7 @@ class EditorViewModel(
 
     fun load() {
         if (mutableState.value.loading && loadStarted) return
+        bookmarkActions.dropLookup()
         history.clear()
         loadStarted = true
         mutableState.value = EditorUiState()
@@ -366,6 +371,7 @@ class EditorViewModel(
 
     private fun showSessionEnded() {
         history.clear()
+        bookmarkActions.dropLookup()
         bookmarkKeeper.keep(null)
         note = null
         latest = null

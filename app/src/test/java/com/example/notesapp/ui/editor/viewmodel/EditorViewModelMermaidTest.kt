@@ -13,6 +13,7 @@ import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.MermaidTemplate
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.ParagraphCode
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
@@ -74,7 +75,7 @@ class EditorViewModelMermaidTest {
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
             NativeFormulaValidator,
-            BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
+            BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles(), FakePageDetailsLookup())
         )
     }
 

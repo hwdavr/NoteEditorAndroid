@@ -164,7 +164,9 @@ internal data class NoteEditorReviewState(
     val keyboard: Boolean = false,
     val focusTag: String? = null,
     val reducedMotion: Boolean = false,
-    val formulaRenderFailure: Boolean = false
+    val formulaRenderFailure: Boolean = false,
+    // A dialog window's dimming, which Robolectric does not draw; a sheet draws its own.
+    val dialogScrim: Boolean = false
 )
 
 private fun editorState(
@@ -661,7 +663,7 @@ internal fun NoteEditorReviewFrame(state: NoteEditorReviewState) {
                 EditorScreenContent(
                     state.ui,
                     callbacks,
-                    formulaImeInsets = if (state.ui.formulaSheet != null && state.keyboard) {
+                    formulaImeInsets = if (state.keyboard && state.ui.hasInputSheet()) {
                         WindowInsets(bottom = NOTE_EDITOR_REVIEW_KEYBOARD_DP.dp)
                     } else {
                         WindowInsets.ime
@@ -681,6 +683,13 @@ internal fun NoteEditorReviewFrame(state: NoteEditorReviewState) {
                 Icon(Icons.Filled.Wifi, contentDescription = null, modifier = Modifier.size(16.dp))
                 Icon(Icons.Filled.BatteryFull, contentDescription = null, modifier = Modifier.size(16.dp))
             }
+            if (state.dialogScrim) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = REVIEW_SCRIM_ALPHA)))
+            }
         }
     }
 }
+
+private fun EditorUiState.hasInputSheet() = formulaSheet != null || bookmarkSession != null
+
+private const val REVIEW_SCRIM_ALPHA = 0.26f

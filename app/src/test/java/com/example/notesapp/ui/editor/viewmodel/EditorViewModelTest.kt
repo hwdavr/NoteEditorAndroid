@@ -16,6 +16,7 @@ import com.example.notesapp.domain.notes.editor.EditorNoteLoadException
 import com.example.notesapp.domain.notes.editor.EditorNoteLoadFailure
 import com.example.notesapp.domain.notes.editor.PendingSave
 import com.example.notesapp.domain.notes.editor.VerifiedDraftAccount
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.FakeCodeHighlighter
@@ -293,7 +294,7 @@ class EditorViewModelTest {
         LoadEditorNoteUseCase(repository),
         NoteSyncUseCase(UnreachableSyncRepository(), NoteContentJsonCodec(), ItemChangeBus()),
         NativeFormulaValidator,
-        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles())
+        BlockEngines(FakeCodeHighlighter(), FakeDiagramRenderer(), FakeDiagramFiles(), FakePageDetailsLookup())
     )
 
     // The service never answers, so drafts stay on the device.

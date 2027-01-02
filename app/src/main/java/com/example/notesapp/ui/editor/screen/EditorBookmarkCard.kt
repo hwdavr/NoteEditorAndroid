@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Icon
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,12 +88,12 @@ internal fun BookmarkCard(details: BookmarkDetails, address: String, actions: Bo
 }
 
 @Composable
-private fun BookmarkBadge() {
+private fun BookmarkBadge(icon: ImageVector = Icons.Outlined.Language, tint: Color = AppColors.IconGlobe) {
     Box(
         Modifier.size(36.dp).background(AppColors.Purple, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Outlined.Language, contentDescription = null, Modifier.size(20.dp), tint = AppColors.IconGlobe)
+        Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = tint)
     }
 }
 
@@ -148,7 +151,12 @@ private fun BookmarkPlaceholder() {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BookmarkBadge()
-        Text(stringResource(R.string.bookmark_unavailable), color = AppColors.Secondary, fontSize = 14.sp)
+        BookmarkBadge(Icons.Outlined.BookmarkBorder, AppColors.Secondary)
+        Text(
+            stringResource(R.string.bookmark_unavailable),
+            color = AppColors.Text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

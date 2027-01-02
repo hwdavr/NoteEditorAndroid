@@ -11,6 +11,7 @@ import com.example.notesapp.domain.notes.ItemChangeBus
 import com.example.notesapp.domain.notes.editor.BlockEngines
 import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
 import com.example.notesapp.domain.notes.editor.highlight.CodeHighlight
@@ -82,7 +83,7 @@ class EditorViewModelHighlightTest {
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, codec, ItemChangeBus()),
             NativeFormulaValidator,
-            BlockEngines(highlighter, FakeDiagramRenderer(), FakeDiagramFiles())
+            BlockEngines(highlighter, FakeDiagramRenderer(), FakeDiagramFiles(), FakePageDetailsLookup())
         )
     }
 

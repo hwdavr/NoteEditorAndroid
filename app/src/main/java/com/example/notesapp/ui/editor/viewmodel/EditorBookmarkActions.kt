@@ -10,15 +10,20 @@ import com.example.notesapp.domain.notes.editor.richtext.codeText
 import com.example.notesapp.domain.notes.editor.richtext.insertBookmark
 import com.example.notesapp.domain.notes.editor.richtext.removeCodeBlock
 import com.example.notesapp.domain.notes.editor.richtext.withBookmark
+import com.example.notesapp.domain.notes.usecase.LookUpBookmarkDetailsUseCase
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 
 /**
  * The address being added or edited, apart from the note until it is saved. [targetId] is the bookmark being edited;
- * [focus] is where the body had the cursor when Add was chosen, null when it had no focus.
+ * [focus] is where the body had the cursor when Add was chosen, null when it had no focus. While [lookingUp] the saved
+ * address's page is being looked up and the address cannot change.
  */
-data class BookmarkSession(val targetId: String?, val draft: String, val focus: Int?) {
+data class BookmarkSession(val targetId: String?, val draft: String, val focus: Int?, val lookingUp: Boolean = false) {
     /** What Save would store; null while it cannot. */
     val address: String? get() = bookmarkAddress(draft)
 
@@ -64,13 +69,34 @@ internal class BookmarkSessionKeeper(private val saved: SavedStateHandle) {
 internal fun StyledText.bookmark(id: String): CodeRange? =
     codes.firstOrNull { it.id == id && it.bookmark?.available == true }
 
-/** Bookmarks: the address session, the card's actions and the handoff to a browser. */
+/** The one page lookup that may be out. Dropping it cancels it before its result can be delivered. */
+internal class BookmarkLookups(private val lookUp: LookUpBookmarkDetailsUseCase, private val scope: CoroutineScope) {
+    private var pending: Job? = null
+
+    fun start(address: String, done: (BookmarkDetails) -> Unit) {
+        pending = scope.launch { done(lookUp(address)) }
+    }
+
+    /** True when a lookup was out. */
+    fun drop(): Boolean {
+        val lookup = pending?.takeIf { it.isActive }
+        pending = null
+        lookup?.cancel()
+        return lookup != null
+    }
+}
+
+/**
+ * Bookmarks: the address session and its page lookup, the card's actions and the handoff to a browser. One lookup is
+ * out at a time, and dropping it keeps its result from ever reaching the note (web-bookmarks#AC-017, AC-032).
+ */
 internal class EditorBookmarkActions(
     private val current: () -> EditorUiState,
     private val update: (EditorUiState) -> Unit,
     private val accepting: () -> Boolean,
     private val commit: (EditorUiState, StyledEdit) -> Unit,
-    private val keeper: BookmarkSessionKeeper
+    private val keeper: BookmarkSessionKeeper,
+    private val lookups: BookmarkLookups
 ) {
     private val addresses = Channel<String>(Channel.BUFFERED)
 
@@ -85,25 +111,42 @@ internal class EditorBookmarkActions(
     }
 
     fun draftChanged(draft: String) {
-        val session = current().bookmarkSession ?: return
+        val session = current().bookmarkSession?.takeUnless { it.lookingUp } ?: return
         show(current(), session.copy(draft = draft))
     }
 
-    fun cancel() = show(current(), null)
+    fun cancel() {
+        dropLookup()
+        show(current(), null)
+    }
 
+    /** A new or changed address is committed once its lookup is over; an unchanged one keeps its details (AC-004). */
     fun save() {
         val state = current()
-        val session = state.bookmarkSession ?: return
-        val address = session.address ?: return
-        if (!accepting()) return
-        show(state, null)
+        val session = state.bookmarkSession?.takeUnless { it.lookingUp } ?: return
+        val address = session.address?.takeIf { accepting() } ?: return
+        val unchanged = session.targetId?.let(state.body::bookmark)?.let(state.body::codeText) == address
+        show(state, session.copy(lookingUp = true).takeUnless { unchanged })
+        if (!unchanged) lookups.start(address) { commitBookmark(address, it) }
+    }
+
+    /** Leaves the lookup that is out, closing its address sheet; its result is never used. */
+    fun dropLookup() {
+        if (!lookups.drop()) return
+        if (current().bookmarkSession?.lookingUp == true) show(current(), null)
+    }
+
+    // One step of history, in the session that asked and only while the note can still be changed.
+    private fun commitBookmark(address: String, details: BookmarkDetails) {
+        val session = current().bookmarkSession ?: return
+        val allowed = accepting()
+        show(current(), null)
+        if (!allowed) return
         val closed = current()
-        val details = BookmarkDetails.hostOnly(address)
         val target = session.targetId
         val edit = if (target == null) {
             closed.body.insertBookmark(session.focus, UUID.randomUUID().toString(), address, details)
         } else {
-            // An unchanged address keeps its details and makes no step of history.
             closed.body.withBookmark(target, address, details)
         }
         edit?.let { commit(closed, it) }

@@ -12,6 +12,7 @@ import com.example.notesapp.domain.notes.editor.EditorContentAccess
 import com.example.notesapp.domain.notes.editor.EditorNote
 import com.example.notesapp.domain.notes.editor.NoteParagraph
 import com.example.notesapp.domain.notes.editor.ParagraphCode
+import com.example.notesapp.domain.notes.editor.bookmark.FakePageDetailsLookup
 import com.example.notesapp.domain.notes.editor.diagram.DiagramRender
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramFiles
 import com.example.notesapp.domain.notes.editor.diagram.FakeDiagramRenderer
@@ -76,7 +77,7 @@ class EditorViewModelDiagramViewTest {
             LoadEditorNoteUseCase(repository),
             NoteSyncUseCase(remote, NoteContentJsonCodec(), ItemChangeBus()),
             NativeFormulaValidator,
-            BlockEngines(FakeCodeHighlighter(), renderer, files)
+            BlockEngines(FakeCodeHighlighter(), renderer, files, FakePageDetailsLookup())
         )
     }
 
